@@ -17,7 +17,12 @@
 - Keyboard konsisten (21.11 WIB): setelah isi nama pemain lalu pencet
   centang/Enter, keyboard langsung off; Enter di kolom chat mengirim pesan
   lalu keyboard off seperti sebelumnya.
-- Cache-busting CSS/JS diperbarui ke `?v=202612182111`.
+- Aset karakter cewek diperbarui (21.12 WIB): dada membulat halus
+  (dua belahan bola menyatu di baju pink, sopan proporsional, bukan kotak),
+  sisanya tetap kotak-kotak. GLB, preview 360, dan contact sheet 8 sudut
+  dirender ulang; player cewek dan spawn cewek memakai GLB baru dengan
+  cache-busting aset.
+- Cache-busting CSS/JS diperbarui ke `?v=202612182112`.
 
 ## 18 Desember 2026, 21.02 WIB — Kamera POV + keyboard tanpa bar autofill
 - Kamera POV/FPP: zoom in (cubit di HP / scroll di laptop) sampai sangat

@@ -3,6 +3,8 @@
 Karakter cewek default blocky (kotak-kotak gaya Minecraft) untuk Kampung Sosial 3D.
 Spek Haru 18 Des 2026: rambut panjang hitam, baju pink lengan pendek,
 celana panjang cream, sepatu merah, kulit sawo matang, wajah pixel sederhana.
+Dada membulat halus (bola terpotong menyatu di baju pink, sopan proporsional),
+sisanya tetap kotak-kotak.
 Output: GLB statis (origin di tanah tengah kaki, tinggi 1.8 unit),
 preview contact sheet 8 sudut, dan turntable 360 MP4.
 Ubah warna/ukuran di bagian PARTS lalu jalankan ulang script ini.
@@ -69,6 +71,13 @@ PARTS = [
     ("shoe_right", (0.155, 0.06, 0.035), (0.27, 0.12, 0.40), RED, 0, None),
 ]
 
+# Dada membulat: (nama, pusat xyz, jari-jari xyz, warna)
+# Dua belahan bola menyatu di dada baju pink, menonjol halus saja.
+SPHERES = [
+    ("bust_left", (-0.145, 1.08, 0.13), (0.145, 0.135, 0.13), PINK),
+    ("bust_right", (0.145, 1.08, 0.13), (0.145, 0.135, 0.13), PINK),
+]
+
 # ---------- geometri kotak ----------
 FACES = [  # (normal, indeks sudut) sudut: 0..7 = kombinasi +/- x,y,z
     ((0, 0, 1), (4, 5, 7, 6)), ((0, 0, -1), (1, 0, 2, 3)),
@@ -97,6 +106,30 @@ def part_corners(part):
     _, c, s, _, deg, pivot = part
     return [rot_z(p, deg, pivot) for p in corners(c, s)]
 
+def sphere_geometry(center, radii, lon_seg=28, lat_seg=18):
+    """Ellipsoid halus: posisi, normal, indeks segitiga."""
+    cx, cy, cz = center; rx, ry, rz = radii
+    pos, nor, idx = [], [], []
+    for j in range(lat_seg + 1):
+        phi = -math.pi / 2 + math.pi * j / lat_seg
+        for i in range(lon_seg + 1):
+            theta = 2 * math.pi * i / lon_seg
+            ux = math.cos(phi) * math.sin(theta)
+            uy = math.sin(phi)
+            uz = math.cos(phi) * math.cos(theta)
+            pos.append((cx + rx * ux, cy + ry * uy, cz + rz * uz))
+            n = (ux / rx, uy / ry, uz / rz)
+            nl = math.sqrt(sum(v * v for v in n)) or 1
+            nor.append(tuple(v / nl for v in n))
+    for j in range(lat_seg):
+        for i in range(lon_seg):
+            a = j * (lon_seg + 1) + i
+            b = a + 1
+            c = a + lon_seg + 1
+            d = c + 1
+            idx += [a, c, b, b, c, d]
+    return pos, nor, idx
+
 # ---------- tulis GLB ----------
 def srgb_to_linear(c):
     v = c / 255.0
@@ -118,16 +151,7 @@ def build_glb():
         offset += len(data) + pad
         return len(buffer_views) - 1
 
-    for name, center, size, color, deg, pivot in PARTS:
-        pts = part_corners((name, center, size, color, deg, pivot))
-        pos, nor, idx = [], [], []
-        for normal, quad in FACES:
-            base = len(pos)
-            # normal ikut rotasi Z lengan
-            n = rot_z((normal[0], normal[1], normal[2]), deg, (0, 0, 0)) if deg else normal
-            for ci in quad:
-                pos.append(pts[ci]); nor.append(n)
-            idx += [base, base + 1, base + 2, base, base + 2, base + 3]
+    def add_mesh(name, pos, nor, idx, color):
         pos_data = b"".join(struct.pack("<3f", *p) for p in pos)
         nor_data = b"".join(struct.pack("<3f", *n) for n in nor)
         idx_data = b"".join(struct.pack("<H", i) for i in idx)
@@ -149,6 +173,22 @@ def build_glb():
             "attributes": {"POSITION": pa, "NORMAL": na},
             "indices": ia, "material": mat_index[color]}]})
         nodes.append({"name": name, "mesh": len(meshes) - 1})
+
+    for name, center, size, color, deg, pivot in PARTS:
+        pts = part_corners((name, center, size, color, deg, pivot))
+        pos, nor, idx = [], [], []
+        for normal, quad in FACES:
+            base = len(pos)
+            # normal ikut rotasi Z lengan
+            n = rot_z((normal[0], normal[1], normal[2]), deg, (0, 0, 0)) if deg else normal
+            for ci in quad:
+                pos.append(pts[ci]); nor.append(n)
+            idx += [base, base + 1, base + 2, base, base + 2, base + 3]
+        add_mesh(name, pos, nor, idx, color)
+
+    for name, center, radii, color in SPHERES:
+        pos, nor, idx = sphere_geometry(center, radii)
+        add_mesh(name, pos, nor, idx, color)
 
     gltf = {"asset": {"version": "2.0", "generator": "build_female_default_blocky.py"},
             "scene": 0, "scenes": [{"name": "female_default_blocky",
@@ -196,9 +236,28 @@ def render(angle_deg, w=560, h=700):
             shade = 0.62 + 0.38 * max(0.0, sum(rn[i] * light[i] for i in range(3)))
             col = tuple(min(255, int(c * shade)) for c in color)
             screen = [(cx + p[0] * scale, ground - p[1] * scale) for p in rpts]
-            polys.append((depth, screen, col))
-    for _, screen, col in sorted(polys, key=lambda t: t[0]):
-        d.polygon(screen, fill=col, outline=tuple(int(c * 0.72) for c in col), width=2)
+            polys.append((depth, screen, col, True))
+    # Dada membulat dirender sebagai permukaan bola halus (tanpa garis kotak)
+    for _name, center, radii, color in SPHERES:
+        pos, nor, idx = sphere_geometry(center, radii, lon_seg=36, lat_seg=24)
+        def ry2(p):
+            return (p[0] * math.cos(a) + p[2] * math.sin(a), p[1],
+                    -p[0] * math.sin(a) + p[2] * math.cos(a))
+        rpos = [ry2(p) for p in pos]
+        rnor = [ry2(n) for n in nor]
+        for t in range(0, len(idx), 3):
+            tri = idx[t:t + 3]
+            if sum(rnor[i][2] for i in tri) / 3 <= 0.01:
+                continue
+            depth = sum(rpos[i][2] for i in tri) / 3
+            shade = 0.62 + 0.38 * max(0.0, sum(
+                (sum(rnor[i][k] for i in tri) / 3) * light[k] for k in range(3)))
+            col = tuple(min(255, int(c * shade)) for c in color)
+            screen = [(cx + rpos[i][0] * scale, ground - rpos[i][1] * scale)
+                      for i in tri]
+            polys.append((depth, screen, col, False))
+    for _, screen, col, outlined in sorted(polys, key=lambda t: t[0]):
+        d.polygon(screen, fill=col, outline=tuple(int(c * 0.72) for c in col) if outlined else col, width=2 if outlined else 1)
     return img
 
 def build_sheet():
