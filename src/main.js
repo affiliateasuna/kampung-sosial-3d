@@ -52,6 +52,8 @@ let walkPhase = 0;
 let facing = 0;          // sudut hadap karakter
 let torso = null;        // dada untuk animasi bernapas
 let eyePivots = [];      // pivot mata untuk berkedip
+let mouthPivot = null;   // pivot mulut untuk animasi ngomong saat bubble chat tampil
+let playerName = 'Pemain';
 let blinkTimer = 2 + Math.random() * 3; // kedip pertama 2-5 detik
 let blinkPhase = -1;     // -1 = mata terbuka; >=0 = sedang berkedip
 let velY = 0;            // kecepatan vertikal lompat
@@ -117,6 +119,7 @@ async function loadCharacter(kind) {
       .map(n => makeCenterPivot(model, n)).filter(Boolean);
     blinkTimer = 2 + Math.random() * 3;
     blinkPhase = -1;
+    mouthPivot = makeCenterPivot(model, 'mouth');
     player.add(model);
   } catch (e) {
     console.error('Gagal memuat karakter', e);
@@ -163,6 +166,8 @@ canvas.addEventListener('wheel', e => {
 // ---------- Input gerak: keyboard + joystick ----------
 const keys = {};
 addEventListener('keydown', e => {
+  // Saat mengetik chat/nama, tombol keyboard tidak menggerakkan karakter
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
   keys[e.key.toLowerCase()] = true;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); }
 });
@@ -201,6 +206,110 @@ const joyEnd = () => {
 joyEl.addEventListener('pointerup', joyEnd);
 joyEl.addEventListener('pointercancel', joyEnd);
 
+// ---------- Chat lokal (struktur siap disambung Firebase/multiplayer) ----------
+const CHAT_MAX = 60;
+const chatPanel = document.getElementById('chat-panel');
+const chatHistory = document.getElementById('chat-history');
+const chatInput = document.getElementById('chat-input');
+const chatCount = document.getElementById('chat-count');
+const btnChatKirim = document.getElementById('btn-chat-kirim');
+const chatStatus = document.getElementById('chat-status');
+const chatBubble = document.getElementById('chat-bubble');
+let bubbleTimer = 0;          // sisa durasi bubble di atas kepala
+let chatCooldownUntil = 0;    // anti spam: tidak bisa kirim sampai waktu ini
+let chatCooldownTimer = 0;
+const chatSentAt = [];        // waktu kirim terakhir untuk deteksi spam
+const chatSentText = [];      // teks terakhir untuk deteksi pesan sama berulang
+
+function updateChatCount() {
+  chatCount.textContent = String(CHAT_MAX - chatInput.value.length);
+}
+chatInput.addEventListener('input', updateChatCount);
+chatInput.addEventListener('focus', () => {
+  for (const k in keys) keys[k] = false; // jangan jalan sendiri saat mengetik
+  joyEnd();
+});
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); kirimChat(); }
+});
+btnChatKirim.addEventListener('click', kirimChat);
+document.getElementById('btn-chat-lipat').addEventListener('click', e => {
+  const lipat = chatPanel.classList.toggle('lipat');
+  e.currentTarget.textContent = lipat ? '+' : '−';
+  e.currentTarget.setAttribute('aria-expanded', String(!lipat));
+  e.currentTarget.setAttribute('aria-label', lipat ? 'Buka kolom chat' : 'Lipat kolom chat');
+});
+
+// Tampilkan satu pesan ke history + bubble. Nanti pesan pemain lain dari
+// Firebase cukup masuk lewat fungsi ini juga.
+function tampilkanPesan({ nama, teks, waktu = new Date(), lokal = true }) {
+  chatHistory.querySelector('.chat-kosong')?.remove();
+  const row = document.createElement('div');
+  row.className = 'chat-pesan';
+  const nameEl = document.createElement('b');
+  nameEl.textContent = nama + ': ';
+  const textEl = document.createElement('span');
+  textEl.textContent = teks;
+  const timeEl = document.createElement('span');
+  timeEl.className = 'chat-jam';
+  timeEl.textContent = waktu.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  row.append(nameEl, textEl, timeEl);
+  chatHistory.appendChild(row);
+  chatHistory.scrollTop = chatHistory.scrollHeight;
+  if (lokal) {
+    chatBubble.textContent = teks;
+    chatBubble.classList.remove('hidden');
+    // Makin panjang teks makin lama tampil: 2 dtk + 0,08 dtk/karakter, maks ±7 dtk
+    bubbleTimer = Math.min(2 + teks.length * 0.08, 7);
+  }
+}
+
+function mulaiCooldownChat() {
+  chatCooldownUntil = performance.now() + 5000;
+  btnChatKirim.disabled = true;
+  clearInterval(chatCooldownTimer);
+  const tick = () => {
+    const sisa = Math.ceil((chatCooldownUntil - performance.now()) / 1000);
+    if (sisa <= 0) {
+      clearInterval(chatCooldownTimer);
+      btnChatKirim.disabled = false;
+      btnChatKirim.textContent = 'Kirim';
+      chatStatus.textContent = '';
+      chatInput.placeholder = 'Ketik pesan…';
+      return;
+    }
+    btnChatKirim.textContent = `Tunggu ${sisa}`;
+    chatStatus.textContent = `Terlalu cepat, tunggu ${sisa} detik ya.`;
+    chatInput.placeholder = `Tunggu ${sisa} detik…`;
+  };
+  tick();
+  chatCooldownTimer = setInterval(tick, 200);
+}
+
+function kirimChat() {
+  if (!started) return;
+  if (performance.now() < chatCooldownUntil) return; // selama jeda pesan tidak terkirim
+  const teks = chatInput.value.trim().slice(0, CHAT_MAX);
+  if (!teks) return;
+  const now = performance.now();
+  while (chatSentAt.length && now - chatSentAt[0] > 5000) {
+    chatSentAt.shift(); chatSentText.shift();
+  }
+  const dalam3Detik = chatSentAt.filter(t => now - t <= 3000).length;
+  const samaBerulang = chatSentText.filter(t => t === teks).length;
+  // Anti spam: pesan ke-4 dalam 3 detik, atau pesan sama ke-4 dalam 5 detik
+  if (dalam3Detik >= 3 || samaBerulang >= 3) {
+    mulaiCooldownChat();
+    return;
+  }
+  chatSentAt.push(now);
+  chatSentText.push(teks);
+  tampilkanPesan({ nama: playerName, teks });
+  chatInput.value = '';
+  updateChatCount();
+}
+updateChatCount();
+
 // ---------- UI pilih karakter + Mulai Main (fullscreen otomatis) ----------
 let started = false;
 let pilihanKarakter = 'cowok';
@@ -218,9 +327,17 @@ btnCewek.onclick = () => pilihKarakter('cewek');
 
 async function start(kind) {
   const nama = document.getElementById('nama').value.trim();
-  document.getElementById('nama-pemain').textContent = nama || (kind === 'cowok' ? 'Cowok' : 'Cewek');
+  playerName = nama || (kind === 'cowok' ? 'Cowok' : 'Cewek');
+  document.getElementById('nama-pemain').textContent = playerName;
   document.getElementById('pilih').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
+  chatPanel.classList.remove('hidden');
+  if (!chatHistory.children.length) {
+    const kosong = document.createElement('div');
+    kosong.className = 'chat-kosong';
+    kosong.textContent = 'Belum ada pesan. Sapa dulu yuk!';
+    chatHistory.appendChild(kosong);
+  }
   if ('ontouchstart' in window) joyEl.classList.remove('hidden');
   btnLompat.classList.remove('hidden');
   btnLompat.style.display = 'flex'; // selalu tampil saat game jalan, semua perangkat
@@ -237,6 +354,9 @@ document.getElementById('btn-mulai').onclick = async () => {
 document.getElementById('btn-ganti').onclick = () => {
   document.getElementById('pilih').classList.remove('hidden');
   document.getElementById('hud').classList.add('hidden');
+  chatPanel.classList.add('hidden');
+  chatBubble.classList.add('hidden');
+  bubbleTimer = 0;
   btnLompat.classList.add('hidden');
   btnLompat.style.display = '';
 };
@@ -424,6 +544,26 @@ function animate() {
     target.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
   );
   camera.lookAt(target);
+
+  // Bubble chat mengikuti kepala karakter; mulut buka-tutup selama bubble tampil
+  if (bubbleTimer > 0) {
+    bubbleTimer -= dt;
+    if (bubbleTimer <= 0) {
+      chatBubble.classList.add('hidden');
+      if (mouthPivot) mouthPivot.scale.y = 1;
+    } else {
+      const headPos = player.position.clone().add(new THREE.Vector3(0, 2.02, 0)).project(camera);
+      chatBubble.style.left = `${(headPos.x * 0.5 + 0.5) * innerWidth}px`;
+      chatBubble.style.top = `${(-headPos.y * 0.5 + 0.5) * innerHeight}px`;
+      if (mouthPivot) {
+        // Ngomong: mulut membuka-menutup cepat dengan jeda kecil alami
+        const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));
+        mouthPivot.scale.y = 0.55 + talk * 1.9;
+      }
+    }
+  } else if (mouthPivot && mouthPivot.scale.y !== 1) {
+    mouthPivot.scale.y = 1;
+  }
 
   renderer.render(scene, camera);
 }

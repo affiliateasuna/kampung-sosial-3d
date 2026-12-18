@@ -3,6 +3,22 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 18 Desember 2026, 20.38 WIB — Bubble chat, mulut ngomong, anti spam, history chat
+- Kolom ketik pesan + tombol **Kirim** besar (atau Enter), maksimal 60 karakter
+  dengan hitungan sisa karakter.
+- Pesan muncul sebagai bubble chat di atas kepala player mengikuti posisi
+  karakter; durasi tampil sesuai panjang teks (2 detik + 0,08 detik/karakter,
+  maksimal ±7 detik).
+- Selama bubble tampil, mulut karakter buka-tutup seperti ngomong; berhenti
+  saat teks hilang (cowok dan cewek).
+- Anti spam: pesan ke-4 dalam 3 detik atau pesan sama ke-4 dalam 5 detik
+  memicu jeda kirim 5 detik dengan hitung mundur di tombol/kolom chat;
+  pesan selama jeda tidak terkirim.
+- Kolom chat history di kiri layar (nama + teks + jam), bisa discroll dan
+  dilipat/dibuka. Chat masih lokal satu player, struktur siap disambung
+  Firebase/multiplayer.
+- Cache-busting CSS/JS diperbarui ke `?v=202612182038`.
+
 ## 18 Desember 2026, 20.27 WIB — Perbaikan tombol Lompat tidak muncul
 - Bug dari screenshot Haru: tombol Lompat kanan bawah tidak terlihat padahal
   game jalan. Penyebabnya HP memuat campuran file lama dari cache browser
