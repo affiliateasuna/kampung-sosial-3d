@@ -14,7 +14,10 @@
   berkedip; tidak jalan, tidak chat, dan tanpa tabrakan dengan player.
 - Jumlah bot dibatasi maksimal 20 agar HP tidak berat, dengan pesan bila
   penuh dan tombol spawn nonaktif.
-- Cache-busting CSS/JS diperbarui ke `?v=202612182109`.
+- Keyboard konsisten (21.11 WIB): setelah isi nama pemain lalu pencet
+  centang/Enter, keyboard langsung off; Enter di kolom chat mengirim pesan
+  lalu keyboard off seperti sebelumnya.
+- Cache-busting CSS/JS diperbarui ke `?v=202612182111`.
 
 ## 18 Desember 2026, 21.02 WIB — Kamera POV + keyboard tanpa bar autofill
 - Kamera POV/FPP: zoom in (cubit di HP / scroll di laptop) sampai sangat

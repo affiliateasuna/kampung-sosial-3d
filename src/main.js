@@ -455,6 +455,10 @@ function pilihKarakter(kind) {
 }
 btnCowok.onclick = () => pilihKarakter('cowok');
 btnCewek.onclick = () => pilihKarakter('cewek');
+// Selesai isi nama lalu pencet centang/Enter di keyboard: keyboard langsung off.
+document.getElementById('nama').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+});
 
 async function start(kind) {
   const nama = document.getElementById('nama').value.trim();
