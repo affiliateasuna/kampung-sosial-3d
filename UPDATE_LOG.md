@@ -3,6 +3,17 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 18 Desember 2026, 23.31 WIB — Lengan/kaki cewek lebih ramping, kulit lebih cerah
+- Lengan dan kaki karakter cewek dibuat sekitar 15-20% lebih ramping
+  daripada karakter cowok, tetap proporsional dan blocky. Lengan baju
+  pink pendek, celana cream panjang, dan sepatu merah menyesuaikan.
+- Warna kulit cewek dicerahkan secukupnya menjadi cerah natural,
+  tidak putih pucat; karakter cowok tetap sawo matang. Wajah, tangan,
+  dan bagian kulit lain konsisten memakai warna baru.
+- Rambut panjang hitam dan dada lekuk halus seolah memakai bra tetap
+  dipertahankan. GLB, preview 360, dan contact sheet 8 sudut dirender
+  ulang. Cache-busting diperbarui ke `?v=202612182331`.
+
 ## 18 Desember 2026, 21.18 WIB — Dada karakter cewek natural seolah memakai bra
 - Kritik Haru: dada versi dua belahan bola sangat tidak realistis.
   Diganti permukaan dada terintegrasi ke mesh torso baju pink (satu node

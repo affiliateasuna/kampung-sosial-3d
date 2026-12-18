@@ -2,10 +2,11 @@
 """
 Karakter cewek default blocky (kotak-kotak gaya Minecraft) untuk Kampung Sosial 3D.
 Spek Haru 18 Des 2026: rambut panjang hitam, baju pink lengan pendek,
-celana panjang cream, sepatu merah, kulit sawo matang, wajah pixel sederhana.
+celana panjang cream, sepatu merah, kulit cerah natural, wajah pixel sederhana.
 Dada membulat natural terintegrasi ke permukaan depan torso baju pink
 (bukan bola tempelan): tonjolan lebar landai, transisi lembut ke dada atas
-dan perut, sopan proporsional. Sisanya tetap kotak-kotak.
+dan perut, sopan proporsional. Lengan dan kaki sekitar 15-20% lebih
+ramping daripada karakter cowok, tetap proporsional. Sisanya kotak-kotak.
 Output: GLB statis (origin di tanah tengah kaki, tinggi 1.8 unit),
 preview contact sheet 8 sudut, dan turntable 360 MP4.
 Ubah warna/ukuran di bagian PARTS lalu jalankan ulang script ini.
@@ -20,8 +21,8 @@ SHEET_PATH = ROOT / "preview/female_default_blocky.png"
 VIDEO_PATH = ROOT / "preview/female_default_blocky_360.mp4"
 
 # Warna (sRGB 0-255)
-SKIN = (176, 118, 72)      # sawo matang, sama dengan karakter cowok
-SKIN_DARK = (150, 98, 58)
+SKIN = (205, 151, 105)     # cerah natural, lebih terang dari cowok
+SKIN_DARK = (176, 122, 80)
 HAIR = (32, 27, 30)        # rambut hitam
 PINK = (240, 120, 175)     # baju pink
 CREAM = (243, 231, 200)    # celana cream
@@ -56,20 +57,22 @@ PARTS = [
     ("mouth", (0, 1.39, 0.265), (0.15, 0.045, 0.02), MOUTH, 0, None),
     # Badan baju pink dibuat khusus di torso_geometry() agar dada
     # membulat menyatu dengan permukaan depan torso.
-    # Lengan kiri: lengan pendek pink di atas, kulit di bawah (sedikit miring keluar)
-    ("sleeve_left", (-0.43, 1.16, 0), (0.23, 0.26, 0.27), PINK, 7, (-0.42, 1.28, 0)),
-    ("arm_left", (-0.475, 0.83, 0), (0.21, 0.42, 0.25), SKIN, 7, (-0.42, 1.28, 0)),
+    # Lengan kiri lebih ramping dari cowok: lengan pendek pink di atas,
+    # kulit di bawah (sedikit miring keluar)
+    ("sleeve_left", (-0.405, 1.16, 0), (0.19, 0.26, 0.225), PINK, 7, (-0.40, 1.28, 0)),
+    ("arm_left", (-0.44, 0.83, 0), (0.175, 0.42, 0.21), SKIN, 7, (-0.40, 1.28, 0)),
     # Lengan kanan
-    ("sleeve_right", (0.43, 1.16, 0), (0.23, 0.26, 0.27), PINK, -7, (0.42, 1.28, 0)),
-    ("arm_right", (0.475, 0.83, 0), (0.21, 0.42, 0.25), SKIN, -7, (0.42, 1.28, 0)),
+    ("sleeve_right", (0.405, 1.16, 0), (0.19, 0.26, 0.225), PINK, -7, (0.40, 1.28, 0)),
+    ("arm_right", (0.44, 0.83, 0), (0.175, 0.42, 0.21), SKIN, -7, (0.40, 1.28, 0)),
     # Pinggang celana cream
     ("pants_waist", (0, 0.635, 0), (0.60, 0.09, 0.35), CREAM, 0, None),
-    # Kaki kiri: celana panjang cream sampai mata kaki, sepatu merah
-    ("pants_left", (-0.155, 0.37, 0), (0.27, 0.50, 0.31), CREAM, 0, None),
-    ("shoe_left", (-0.155, 0.06, 0.035), (0.27, 0.12, 0.40), RED, 0, None),
+    # Kaki kiri lebih ramping: celana panjang cream sampai mata kaki,
+    # sepatu merah menyesuaikan lebar kaki
+    ("pants_left", (-0.14, 0.37, 0), (0.225, 0.50, 0.26), CREAM, 0, None),
+    ("shoe_left", (-0.14, 0.06, 0.03), (0.23, 0.12, 0.36), RED, 0, None),
     # Kaki kanan
-    ("pants_right", (0.155, 0.37, 0), (0.27, 0.50, 0.31), CREAM, 0, None),
-    ("shoe_right", (0.155, 0.06, 0.035), (0.27, 0.12, 0.40), RED, 0, None),
+    ("pants_right", (0.14, 0.37, 0), (0.225, 0.50, 0.26), CREAM, 0, None),
+    ("shoe_right", (0.14, 0.06, 0.03), (0.23, 0.12, 0.36), RED, 0, None),
 ]
 
 # Torso baju pink: balok 0.62 x 0.62 x 0.34, pusat y 0.97.

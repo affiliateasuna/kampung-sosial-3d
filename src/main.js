@@ -62,7 +62,7 @@ let grounded = true;     // menempel tanah (tidak bisa double jump)
 const loader = new GLTFLoader();
 const FILES = {
   cowok: 'assets/characters/male_default_blocky.glb',
-  cewek: 'assets/characters/female_default_blocky.glb?v=202612182118'
+  cewek: 'assets/characters/female_default_blocky.glb?v=202612182331'
 };
 
 // Bungkus bagian tubuh ke pivot di bahu/pinggul supaya bisa diayun.
