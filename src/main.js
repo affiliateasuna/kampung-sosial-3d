@@ -50,6 +50,12 @@ let model = null;        // grup model GLB
 let limbs = null;        // pivot lengan/kaki untuk animasi jalan
 let walkPhase = 0;
 let facing = 0;          // sudut hadap karakter
+let torso = null;        // dada untuk animasi bernapas
+let eyePivots = [];      // pivot mata untuk berkedip
+let blinkTimer = 2 + Math.random() * 3; // kedip pertama 2-5 detik
+let blinkPhase = -1;     // -1 = mata terbuka; >=0 = sedang berkedip
+let velY = 0;            // kecepatan vertikal lompat
+let grounded = true;     // menempel tanah (tidak bisa double jump)
 
 const loader = new GLTFLoader();
 const FILES = {
@@ -76,6 +82,21 @@ function makePivot(root, names) {
   return pivot;
 }
 
+// Pivot di titik tengah bagian (untuk mata berkedip tanpa bergeser)
+function makeCenterPivot(root, name) {
+  const part = root.getObjectByName(name);
+  if (!part) return null;
+  const box = new THREE.Box3().expandByObject(part);
+  const center = box.getCenter(new THREE.Vector3());
+  const pivot = new THREE.Group();
+  pivot.position.copy(center);
+  root.add(pivot);
+  root.remove(part);
+  part.position.sub(pivot.position);
+  pivot.add(part);
+  return pivot;
+}
+
 async function loadCharacter(kind) {
   const loading = document.getElementById('loading');
   loading.classList.remove('hidden');
@@ -90,6 +111,12 @@ async function loadCharacter(kind) {
       legL: makePivot(model, ['shorts_left', 'calf_left', 'pants_left', 'shoe_left']),
       legR: makePivot(model, ['shorts_right', 'calf_right', 'pants_right', 'shoe_right'])
     };
+    torso = model.getObjectByName('torso_shirt') || null;
+    // Mata dibungkus pivot di tengah mata supaya berkedip = skala Y mengecil di tempat
+    eyePivots = ['eye_left', 'eye_right', 'eye_glint_left', 'eye_glint_right']
+      .map(n => makeCenterPivot(model, n)).filter(Boolean);
+    blinkTimer = 2 + Math.random() * 3;
+    blinkPhase = -1;
     player.add(model);
   } catch (e) {
     console.error('Gagal memuat karakter', e);
@@ -135,8 +162,22 @@ canvas.addEventListener('wheel', e => {
 
 // ---------- Input gerak: keyboard + joystick ----------
 const keys = {};
-addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); }
+});
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+// Lompat: hanya dari tanah, gravitasi menarik turun lagi (tidak terbang/double jump)
+const GRAVITY = -18;
+const JUMP_VEL = 6.2;
+function jump() {
+  if (!started || pausedPortrait || !grounded) return;
+  velY = JUMP_VEL;
+  grounded = false;
+}
+const btnLompat = document.getElementById('btn-lompat');
+btnLompat.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
 
 const joy = { x: 0, y: 0, active: false };
 const joyEl = document.getElementById('joystick');
@@ -181,6 +222,7 @@ async function start(kind) {
   document.getElementById('pilih').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   if ('ontouchstart' in window) joyEl.classList.remove('hidden');
+  btnLompat.classList.remove('hidden');
   started = true;
   await loadCharacter(kind);
 }
@@ -320,15 +362,56 @@ function animate() {
   }
   player.rotation.y = facing;
 
+  // Gravitasi: lompat naik, lalu tertarik turun sampai menempel tanah lagi
+  if (!grounded) {
+    velY += GRAVITY * dt;
+    player.position.y += velY * dt;
+    if (player.position.y <= 0) {
+      player.position.y = 0;
+      velY = 0;
+      grounded = true; // mendarat
+    }
+  }
+
   // Animasi jalan: ayun lengan/kaki berlawanan
+  const t = clock.elapsedTime;
   if (limbs) {
     const s = Math.sin(walkPhase) * (moving ? 0.65 : 0);
-    if (limbs.armL) limbs.armL.rotation.x = s;
-    if (limbs.armR) limbs.armR.rotation.x = -s;
+    // Bernapas: bahu/lengan naik-turun sangat halus saat diam
+    const breathArm = moving ? 0 : Math.sin(t * 1.9) * 0.035;
+    if (limbs.armL) { limbs.armL.rotation.x = s; limbs.armL.rotation.z = breathArm; }
+    if (limbs.armR) { limbs.armR.rotation.x = -s; limbs.armR.rotation.z = -breathArm; }
     if (limbs.legL) limbs.legL.rotation.x = -s * 0.85;
     if (limbs.legR) limbs.legR.rotation.x = s * 0.85;
   }
-  if (model) model.position.y = moving ? Math.abs(Math.sin(walkPhase)) * 0.05 : 0;
+  // Bernapas: dada mengembang kecil + badan naik-turun halus; saat jalan menyatu bobbing
+  const breath = Math.sin(t * 1.9);
+  if (torso) {
+    const amp = moving ? 0.006 : 0.018;
+    torso.scale.set(1 + breath * amp, 1, 1 + breath * amp * 1.4);
+  }
+  if (model) {
+    model.position.y = moving
+      ? Math.abs(Math.sin(walkPhase)) * 0.05
+      : (breath * 0.5 + 0.5) * 0.012;
+  }
+
+  // Berkedip: tiap 2-5 detik acak, mata menutup sebentar lalu terbuka
+  if (eyePivots.length) {
+    if (blinkPhase < 0) {
+      blinkTimer -= dt;
+      if (blinkTimer <= 0) blinkPhase = 0;
+    } else {
+      blinkPhase += dt / 0.22; // satu kedipan 0,22 detik
+      const k = blinkPhase >= 1 ? 1 : 1 - Math.sin(Math.min(blinkPhase, 1) * Math.PI) * 0.92;
+      eyePivots.forEach(p => { p.scale.y = Math.max(k, 0.08); });
+      if (blinkPhase >= 1) {
+        eyePivots.forEach(p => { p.scale.y = 1; });
+        blinkPhase = -1;
+        blinkTimer = 2 + Math.random() * 3;
+      }
+    }
+  }
 
   // Kamera mengelilingi karakter
   const target = player.position.clone().add(new THREE.Vector3(0, 1.45, 0));

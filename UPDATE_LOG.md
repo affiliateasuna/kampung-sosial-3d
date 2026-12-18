@@ -1,0 +1,41 @@
+# Update Log — Kampung Sosial 3D
+
+> **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
+> lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
+
+## 18 Desember 2026, 20.24 WIB — Napas, kedip, lompat + gravitasi
+- Karakter bergerak seperti bernapas saat diam: dada mengembang kecil, bahu dan badan
+  naik-turun halus; saat jalan menyatu dengan bobbing langkah.
+- Mata player berkedip berkala acak tiap 2–5 detik (karakter cowok dan cewek).
+- Tombol **Lompat** besar di kanan bawah (enak dipencet) + tombol Space di keyboard.
+- Efek gravitasi: lompat naik lalu turun lagi ke tanah, tidak terbang,
+  tidak bisa lompat dua kali di udara (double jump), mendarat di tanah.
+- File catatan update ini (`UPDATE_LOG.md`) dibuat atas permintaan Haru.
+
+## 18 Desember 2026, 20.09 WIB — Tombol diperbesar
+- Semua tombol dibuat jauh lebih besar dan enak dipencet jempol: Mulai Main,
+  pilihan karakter, tombol HUD, dan joystick. Sebelumnya tombol kekecilan
+  sampai susah dipencet.
+
+## 18 Desember 2026, 20.07 WIB — Fullscreen sekali tap + animasi putar HP
+- Sekali tap tombol **Mulai Main** langsung masuk layar penuh dan mengunci
+  landscape bila browser mengizinkan (browser melarang fullscreen tanpa gestur,
+  jadi tap itu gesturnya).
+- Bila HP masih portrait, muncul overlay "Putar HP-mu jadi landscape ya"
+  dengan animasi ikon HP berputar; game pause sampai landscape.
+
+## 18 Desember 2026, 20.05 WIB — Wajib landscape + tombol Layar Penuh
+- Main harus landscape; layar portrait menampilkan pengingat memutar HP.
+- Tombol **Layar Penuh** agar bar/tombol browser tidak mengganggu.
+
+## 18 Desember 2026, 19.55 WIB — Beta pertama tayang
+- Peta kecil 3×3 petak, tanah polos hijau, langit polos biru muda.
+- Karakter blocky kotak-kotak gaya Minecraft ukuran normal (tinggi 1,8 unit):
+  cowok default (baju biru lengan pendek polos, celana pendek navy, sepatu putih,
+  botak, kulit sawo matang) dan cewek default (rambut panjang hitam, baju pink
+  lengan pendek, celana panjang cream, sepatu merah, kulit sawo matang).
+- Player bergerak maju/mundur/kanan/kiri (WASD/panah/joystick sentuh),
+  kamera bisa digerakkan (seret) untuk menentukan arah maju, zoom scroll/cubit,
+  karakter tidak bisa keluar petak, animasi ayun lengan/kaki saat jalan.
+- Deploy GitHub Pages: https://affiliateasuna.github.io/kampung-sosial-3d/
+  Repo: https://github.com/affiliateasuna/kampung-sosial-3d
