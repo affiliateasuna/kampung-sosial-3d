@@ -5,29 +5,29 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
 .hidden{display:none!important}
 #title{position:absolute;top:12px;left:14px;font-weight:800;font-size:18px;color:#14532d;text-shadow:0 1px 0 rgba(255,255,255,.7)}
 #title span{font-size:11px;background:#f59e0b;color:#fff;padding:2px 7px;border-radius:99px;vertical-align:middle}
-#pilih{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.94);border-radius:18px;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.25);pointer-events:auto;width:min(88vw,340px)}
+#pilih{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.94);border-radius:20px;padding:24px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.25);pointer-events:auto;width:min(92vw,390px)}
 .pilih-judul{font-size:20px;font-weight:800;color:#14532d;margin-bottom:14px}
-#nama{width:100%;padding:11px 14px;border:2px solid #bbf7d0;border-radius:12px;font-size:16px;text-align:center;outline:none;margin-bottom:14px}
+#nama{width:100%;min-height:56px;padding:14px 16px;border:2px solid #bbf7d0;border-radius:12px;font-size:16px;text-align:center;outline:none;margin-bottom:14px}
 #nama:focus{border-color:#22c55e}
-.pilih-tombol{display:flex;gap:12px}
-.pilih-tombol button{flex:1;padding:16px 8px;font-size:17px;font-weight:700;border:none;border-radius:14px;cursor:pointer;color:#fff}
+.pilih-tombol{display:flex;gap:16px}
+.pilih-tombol button{flex:1;min-height:76px;padding:20px 10px;font-size:20px;font-weight:700;border:none;border-radius:14px;cursor:pointer;color:#fff}
 #btn-cowok{background:#2563eb}
 #btn-cewek{background:#ec4899}
 .pilih-tombol button:active{transform:scale(.96)}
 .pilih-tombol button{opacity:.55;outline:3px solid transparent;outline-offset:2px}
 .pilih-tombol button.terpilih{opacity:1;outline-color:#14532d}
-#btn-mulai{width:100%;margin-top:14px;padding:17px 8px;font-size:19px;font-weight:900;border:none;border-radius:14px;cursor:pointer;color:#fff;background:#16a34a;box-shadow:0 6px 18px rgba(22,163,74,.45);animation:denyut-mulai 1.6s ease-in-out infinite}
+#btn-mulai{width:100%;min-height:80px;margin-top:18px;padding:22px 10px;font-size:23px;font-weight:900;border:none;border-radius:14px;cursor:pointer;color:#fff;background:#16a34a;box-shadow:0 6px 18px rgba(22,163,74,.45);animation:denyut-mulai 1.6s ease-in-out infinite}
 #btn-mulai:active{transform:scale(.97)}
 @keyframes denyut-mulai{0%,100%{box-shadow:0 6px 18px rgba(22,163,74,.35)}50%{box-shadow:0 6px 26px rgba(22,163,74,.75)}}
 .pilih-sub{margin-top:9px;font-size:12px;color:#166534}
-#hud{position:absolute;top:44px;left:14px;display:flex;gap:10px;align-items:center;pointer-events:auto}
-#nama-pemain{font-weight:700;color:#14532d;background:rgba(255,255,255,.85);padding:5px 12px;border-radius:99px;font-size:14px}
-#btn-ganti{border:none;background:rgba(255,255,255,.9);padding:7px 13px;border-radius:99px;font-weight:700;font-size:13px;cursor:pointer;color:#14532d;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#hud{position:absolute;top:48px;left:14px;display:flex;gap:14px;align-items:center;pointer-events:auto}
+#nama-pemain{font-weight:700;color:#14532d;background:rgba(255,255,255,.85);padding:12px 16px;border-radius:99px;font-size:15px}
+#btn-ganti{border:none;background:rgba(255,255,255,.95);min-height:56px;padding:14px 22px;border-radius:99px;font-weight:800;font-size:16px;cursor:pointer;color:#14532d;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 #petunjuk{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.45);color:#fff;font-size:12px;padding:7px 14px;border-radius:99px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
-#joystick{position:absolute;left:26px;bottom:64px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.6);pointer-events:auto;touch-action:none}
-#joy-knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.9);transform:translate(-50%,-50%);box-shadow:0 3px 10px rgba(0,0,0,.25)}
+#joystick{position:absolute;left:26px;bottom:64px;width:154px;height:154px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.6);pointer-events:auto;touch-action:none}
+#joy-knob{position:absolute;left:50%;top:50%;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.9);transform:translate(-50%,-50%);box-shadow:0 3px 10px rgba(0,0,0,.25)}
 #loading{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;padding:9px 18px;border-radius:99px;font-size:14px}
-#btn-fullscreen{position:absolute;top:12px;right:14px;pointer-events:auto;border:none;background:#14532d;color:#fff;padding:10px 16px;border-radius:99px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.25)}
+#btn-fullscreen{position:absolute;top:12px;right:14px;pointer-events:auto;border:none;background:#14532d;color:#fff;min-height:56px;padding:14px 22px;border-radius:99px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.25)}
 #btn-fullscreen:active{transform:scale(.96)}
 #toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;font-size:13px;line-height:1.4;padding:10px 16px;border-radius:14px;max-width:min(92vw,440px);text-align:center;z-index:30}
 #rotate-overlay{position:absolute;inset:0;z-index:40;pointer-events:auto;background:linear-gradient(180deg,#7dd3fc,#aee2ff 55%,#bbf7d0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px}
@@ -42,15 +42,15 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
 /* Landscape HP: UI lebih ringkas, joystick tetap gampang dijangkau jempol */
 @media (orientation:landscape) and (max-height:500px){
   #title{top:8px;left:12px;font-size:15px}
-  #hud{top:36px;left:12px}
-  #btn-fullscreen{top:8px;right:12px;padding:8px 13px;font-size:13px}
-  #pilih{padding:14px 18px;width:min(70vw,340px)}
+  #hud{top:40px;left:12px}
+  #btn-fullscreen{top:8px;right:12px;min-height:52px;padding:12px 20px;font-size:15px}
+  #pilih{padding:16px 20px;width:min(76vw,390px)}
   .pilih-judul{font-size:17px;margin-bottom:9px}
-  #nama{padding:8px 12px;margin-bottom:9px}
-  .pilih-tombol button{padding:11px 8px;font-size:15px}
-  #btn-mulai{margin-top:10px;padding:12px 8px;font-size:17px}
+  #nama{min-height:52px;padding:12px 14px;margin-bottom:10px}
+  .pilih-tombol button{min-height:68px;padding:16px 10px;font-size:19px}
+  #btn-mulai{min-height:72px;margin-top:14px;padding:18px 10px;font-size:21px}
   .pilih-sub{margin-top:6px}
-  #joystick{left:20px;bottom:34px;width:112px;height:112px}
+  #joystick{left:22px;bottom:36px;width:144px;height:144px}
   #petunjuk{bottom:8px;font-size:11px;padding:5px 12px}
   #toast{bottom:44px}
 }
