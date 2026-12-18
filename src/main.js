@@ -1,0 +1,249 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ---------- Renderer / Scene ----------
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xaee2ff); // langit polos biru muda
+scene.fog = new THREE.Fog(0xaee2ff, 30, 70);
+
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+
+// Cahaya
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7ec850, 0.95));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(8, 14, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -8; sun.shadow.camera.right = 8;
+sun.shadow.camera.top = 8; sun.shadow.camera.bottom = -8;
+scene.add(sun);
+
+// ---------- Peta 3x3 petak, tanah polos ----------
+const TILE = 4;                 // 1 petak = 4 unit, peta total 12x12
+const MAP = TILE * 3;
+const BOUND = MAP / 2 - 0.45;   // batas gerak karakter
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(MAP, MAP),
+  new THREE.MeshLambertMaterial({ color: 0x58b368 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Garis petak tipis biar petak 3x3 kebaca (tanah tetap polos satu warna)
+const grid = new THREE.GridHelper(MAP, 3, 0xffffff, 0xffffff);
+grid.material.transparent = true;
+grid.material.opacity = 0.28;
+grid.position.y = 0.01;
+scene.add(grid);
+
+// ---------- Player ----------
+const player = new THREE.Group();
+scene.add(player);
+let model = null;        // grup model GLB
+let limbs = null;        // pivot lengan/kaki untuk animasi jalan
+let walkPhase = 0;
+let facing = 0;          // sudut hadap karakter
+
+const loader = new GLTFLoader();
+const FILES = {
+  cowok: 'assets/characters/male_default_blocky.glb',
+  cewek: 'assets/characters/female_default_blocky.glb'
+};
+
+// Bungkus bagian tubuh ke pivot di bahu/pinggul supaya bisa diayun.
+// Geometri GLB sudah di koordinat dunia, jadi anak digeser -pivot.
+function makePivot(root, names) {
+  const parts = names.map(n => root.getObjectByName(n)).filter(Boolean);
+  if (!parts.length) return null;
+  const box = new THREE.Box3();
+  parts.forEach(p => box.expandByObject(p));
+  const center = box.getCenter(new THREE.Vector3());
+  const pivot = new THREE.Group();
+  pivot.position.set(center.x, box.max.y, center.z); // poros di ujung atas bagian
+  root.add(pivot);
+  parts.forEach(p => {
+    root.remove(p);
+    p.position.sub(pivot.position);
+    pivot.add(p);
+  });
+  return pivot;
+}
+
+async function loadCharacter(kind) {
+  const loading = document.getElementById('loading');
+  loading.classList.remove('hidden');
+  try {
+    const gltf = await loader.loadAsync(FILES[kind]);
+    if (model) { player.remove(model); }
+    model = gltf.scene;
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+    limbs = {
+      armL: makePivot(model, ['sleeve_left', 'arm_left']),
+      armR: makePivot(model, ['sleeve_right', 'arm_right']),
+      legL: makePivot(model, ['shorts_left', 'calf_left', 'pants_left', 'shoe_left']),
+      legR: makePivot(model, ['shorts_right', 'calf_right', 'pants_right', 'shoe_right'])
+    };
+    player.add(model);
+  } catch (e) {
+    console.error('Gagal memuat karakter', e);
+    loading.textContent = 'Gagal memuat karakter, coba muat ulang halaman.';
+    return;
+  }
+  loading.classList.add('hidden');
+}
+
+// ---------- Kamera orbit (drag) + zoom ----------
+let camYaw = Math.PI;      // kamera di belakang karakter, hadap -Z awal
+let camPitch = 0.42;
+let camDist = 7;
+const pointers = new Map();
+let lastPinch = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+});
+canvas.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    camYaw -= dx * 0.005;
+    camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, 0.08, 1.25);
+  } else if (pointers.size === 2) {
+    const pts = [...pointers.values()];
+    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (lastPinch) camDist = THREE.MathUtils.clamp(camDist * lastPinch / d, 3.5, 14);
+    lastPinch = d;
+  }
+});
+const endPointer = e => { pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.01, 3.5, 14);
+}, { passive: false });
+
+// ---------- Input gerak: keyboard + joystick ----------
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+const joy = { x: 0, y: 0, active: false };
+const joyEl = document.getElementById('joystick');
+const knob = document.getElementById('joy-knob');
+function joyMove(e) {
+  const r = joyEl.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2);
+  let dy = e.clientY - (r.top + r.height / 2);
+  const max = r.width / 2 - 8;
+  const len = Math.hypot(dx, dy);
+  if (len > max) { dx *= max / len; dy *= max / len; }
+  knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joy.x = dx / max; joy.y = dy / max;
+}
+joyEl.addEventListener('pointerdown', e => { joy.active = true; joyEl.setPointerCapture(e.pointerId); joyMove(e); });
+joyEl.addEventListener('pointermove', e => { if (joy.active) joyMove(e); });
+const joyEnd = () => {
+  joy.active = false; joy.x = 0; joy.y = 0;
+  knob.style.transform = 'translate(-50%,-50%)';
+};
+joyEl.addEventListener('pointerup', joyEnd);
+joyEl.addEventListener('pointercancel', joyEnd);
+
+// ---------- UI pilih karakter ----------
+let started = false;
+async function start(kind) {
+  const nama = document.getElementById('nama').value.trim();
+  document.getElementById('nama-pemain').textContent = nama || (kind === 'cowok' ? 'Cowok' : 'Cewek');
+  document.getElementById('pilih').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  if ('ontouchstart' in window) joyEl.classList.remove('hidden');
+  started = true;
+  await loadCharacter(kind);
+}
+document.getElementById('btn-cowok').onclick = () => start('cowok');
+document.getElementById('btn-cewek').onclick = () => start('cewek');
+document.getElementById('btn-ganti').onclick = () => {
+  document.getElementById('pilih').classList.remove('hidden');
+  document.getElementById('hud').classList.add('hidden');
+};
+
+// ---------- Resize ----------
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- Loop ----------
+const clock = new THREE.Clock();
+const SPEED = 3.2;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // Arah input relatif kamera
+  let ix = 0, iz = 0;
+  if (keys['w'] || keys['arrowup']) iz += 1;
+  if (keys['s'] || keys['arrowdown']) iz -= 1;
+  if (keys['a'] || keys['arrowleft']) ix -= 1;
+  if (keys['d'] || keys['arrowright']) ix += 1;
+  if (joy.active) { ix += joy.x; iz -= joy.y; }
+  const mag = Math.hypot(ix, iz);
+  const moving = started && mag > 0.12;
+
+  if (moving) {
+    const nx = ix / Math.max(mag, 1), nz = iz / Math.max(mag, 1);
+    // forward kamera di bidang tanah
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+    const rx = -fz, rz = fx;
+    const vx = fx * nz + rx * nx;
+    const vz = fz * nz + rz * nx;
+    player.position.x = THREE.MathUtils.clamp(player.position.x + vx * SPEED * dt, -BOUND, BOUND);
+    player.position.z = THREE.MathUtils.clamp(player.position.z + vz * SPEED * dt, -BOUND, BOUND);
+    const target = Math.atan2(vx, vz);
+    let diff = target - facing;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    facing += diff * Math.min(1, dt * 12);
+    walkPhase += dt * 9;
+  } else {
+    walkPhase += (Math.round(walkPhase / Math.PI) * Math.PI - walkPhase) * Math.min(1, dt * 10);
+  }
+  player.rotation.y = facing;
+
+  // Animasi jalan: ayun lengan/kaki berlawanan
+  if (limbs) {
+    const s = Math.sin(walkPhase) * (moving ? 0.65 : 0);
+    if (limbs.armL) limbs.armL.rotation.x = s;
+    if (limbs.armR) limbs.armR.rotation.x = -s;
+    if (limbs.legL) limbs.legL.rotation.x = -s * 0.85;
+    if (limbs.legR) limbs.legR.rotation.x = s * 0.85;
+  }
+  if (model) model.position.y = moving ? Math.abs(Math.sin(walkPhase)) * 0.05 : 0;
+
+  // Kamera mengelilingi karakter
+  const target = player.position.clone().add(new THREE.Vector3(0, 1.45, 0));
+  camera.position.set(
+    target.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+    target.y + Math.sin(camPitch) * camDist,
+    target.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+  );
+  camera.lookAt(target);
+
+  renderer.render(scene, camera);
+}
+animate();

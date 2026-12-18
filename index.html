@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kampung Sosial 3D — Beta</title>
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="ui">
+  <div id="title">Kampung Sosial 3D <span>beta</span></div>
+  <div id="pilih">
+    <div class="pilih-judul">Pilih karaktermu</div>
+    <input id="nama" type="text" maxlength="16" placeholder="Nama pemain (boleh kosong)">
+    <div class="pilih-tombol">
+      <button id="btn-cowok">👦 Cowok</button>
+      <button id="btn-cewek">👧 Cewek</button>
+    </div>
+  </div>
+  <div id="hud" class="hidden">
+    <div id="nama-pemain"></div>
+    <button id="btn-ganti">Ganti karakter</button>
+  </div>
+  <div id="petunjuk">Gerak: WASD / panah / joystick &nbsp;•&nbsp; Kamera: seret layar &nbsp;•&nbsp; Zoom: scroll / cubit</div>
+  <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
+  <div id="loading" class="hidden">Memuat karakter…</div>
+</div>
+<canvas id="game"></canvas>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

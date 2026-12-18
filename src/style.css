@@ -1,0 +1,23 @@
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#aee2ff}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none;z-index:10}
+.hidden{display:none!important}
+#title{position:absolute;top:12px;left:14px;font-weight:800;font-size:18px;color:#14532d;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+#title span{font-size:11px;background:#f59e0b;color:#fff;padding:2px 7px;border-radius:99px;vertical-align:middle}
+#pilih{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.94);border-radius:18px;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.25);pointer-events:auto;width:min(88vw,340px)}
+.pilih-judul{font-size:20px;font-weight:800;color:#14532d;margin-bottom:14px}
+#nama{width:100%;padding:11px 14px;border:2px solid #bbf7d0;border-radius:12px;font-size:16px;text-align:center;outline:none;margin-bottom:14px}
+#nama:focus{border-color:#22c55e}
+.pilih-tombol{display:flex;gap:12px}
+.pilih-tombol button{flex:1;padding:16px 8px;font-size:17px;font-weight:700;border:none;border-radius:14px;cursor:pointer;color:#fff}
+#btn-cowok{background:#2563eb}
+#btn-cewek{background:#ec4899}
+.pilih-tombol button:active{transform:scale(.96)}
+#hud{position:absolute;top:44px;left:14px;display:flex;gap:10px;align-items:center;pointer-events:auto}
+#nama-pemain{font-weight:700;color:#14532d;background:rgba(255,255,255,.85);padding:5px 12px;border-radius:99px;font-size:14px}
+#btn-ganti{border:none;background:rgba(255,255,255,.9);padding:7px 13px;border-radius:99px;font-weight:700;font-size:13px;cursor:pointer;color:#14532d;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#petunjuk{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.45);color:#fff;font-size:12px;padding:7px 14px;border-radius:99px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+#joystick{position:absolute;left:26px;bottom:64px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.6);pointer-events:auto;touch-action:none}
+#joy-knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.9);transform:translate(-50%,-50%);box-shadow:0 3px 10px rgba(0,0,0,.25)}
+#loading{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;padding:9px 18px;border-radius:99px;font-size:14px}
