@@ -3,6 +3,18 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 18 Desember 2026, 21.18 WIB — Dada karakter cewek natural seolah memakai bra
+- Kritik Haru: dada versi dua belahan bola sangat tidak realistis.
+  Diganti permukaan dada terintegrasi ke mesh torso baju pink (satu node
+  `torso_shirt`, ikut animasi bernapas), bukan tempelan bola terpisah.
+- Bentuk seolah memakai bra: tertopang rapi di balik baju, membulat
+  lembut, lebih rata dan menyatu, tonjolan halus saja, tidak
+  menggantung, tidak dua bola mencolok. Transisi lembut ke dada atas
+  dan perut, rata di semua tepi torso tanpa seam.
+- GLB, preview 360, dan contact sheet 8 sudut dirender ulang dan
+  diperiksa dari depan/samping/3-4. Cache-busting diperbarui ke
+  `?v=202612182118` agar player dan spawn cewek memakai GLB baru.
+
 ## 18 Desember 2026, 21.09 WIB — Mod menu sementara: spawn bot idle
 - Tombol besar **MOD** di sisi kanan layar membuka/tutup mod menu sementara.
 - Isi menu: **Spawn Cowok +1**, **Spawn Cewek +1**, dan

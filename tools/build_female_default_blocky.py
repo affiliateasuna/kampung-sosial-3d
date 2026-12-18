@@ -3,8 +3,9 @@
 Karakter cewek default blocky (kotak-kotak gaya Minecraft) untuk Kampung Sosial 3D.
 Spek Haru 18 Des 2026: rambut panjang hitam, baju pink lengan pendek,
 celana panjang cream, sepatu merah, kulit sawo matang, wajah pixel sederhana.
-Dada membulat halus (bola terpotong menyatu di baju pink, sopan proporsional),
-sisanya tetap kotak-kotak.
+Dada membulat natural terintegrasi ke permukaan depan torso baju pink
+(bukan bola tempelan): tonjolan lebar landai, transisi lembut ke dada atas
+dan perut, sopan proporsional. Sisanya tetap kotak-kotak.
 Output: GLB statis (origin di tanah tengah kaki, tinggi 1.8 unit),
 preview contact sheet 8 sudut, dan turntable 360 MP4.
 Ubah warna/ukuran di bagian PARTS lalu jalankan ulang script ini.
@@ -53,8 +54,8 @@ PARTS = [
     ("cheek_left", (-0.19, 1.45, 0.265), (0.09, 0.05, 0.015), CHEEK, 0, None),
     ("cheek_right", (0.19, 1.45, 0.265), (0.09, 0.05, 0.015), CHEEK, 0, None),
     ("mouth", (0, 1.39, 0.265), (0.15, 0.045, 0.02), MOUTH, 0, None),
-    # Badan: baju pink
-    ("torso_shirt", (0, 0.97, 0), (0.62, 0.62, 0.34), PINK, 0, None),
+    # Badan baju pink dibuat khusus di torso_geometry() agar dada
+    # membulat menyatu dengan permukaan depan torso.
     # Lengan kiri: lengan pendek pink di atas, kulit di bawah (sedikit miring keluar)
     ("sleeve_left", (-0.43, 1.16, 0), (0.23, 0.26, 0.27), PINK, 7, (-0.42, 1.28, 0)),
     ("arm_left", (-0.475, 0.83, 0), (0.21, 0.42, 0.25), SKIN, 7, (-0.42, 1.28, 0)),
@@ -71,12 +72,67 @@ PARTS = [
     ("shoe_right", (0.155, 0.06, 0.035), (0.27, 0.12, 0.40), RED, 0, None),
 ]
 
-# Dada membulat: (nama, pusat xyz, jari-jari xyz, warna)
-# Dua belahan bola menyatu di dada baju pink, menonjol halus saja.
-SPHERES = [
-    ("bust_left", (-0.145, 1.08, 0.13), (0.145, 0.135, 0.13), PINK),
-    ("bust_right", (0.145, 1.08, 0.13), (0.145, 0.135, 0.13), PINK),
-]
+# Torso baju pink: balok 0.62 x 0.62 x 0.34, pusat y 0.97.
+# Permukaan depan dibentuk ulang sebagai grid halus: dada membulat
+# terintegrasi (dua tonjolan lebar landai + swell dada keseluruhan),
+# memudar sampai rata di semua tepi torso sehingga tidak ada seam.
+TORSO = {"center": (0, 0.97, 0), "size": (0.62, 0.62, 0.34), "color": PINK}
+
+def _smoothstep(edge0, edge1, x):
+    t = min(1.0, max(0.0, (x - edge0) / (edge1 - edge0)))
+    return t * t * (3 - 2 * t)
+
+def chest_bump(x, y):
+    """Tonjolan dada (satuan unit) di titik (x, y) permukaan depan torso."""
+    # Jendela tepi: nol di pinggir torso, penuh di area dada.
+    window = (_smoothstep(0.31, 0.23, abs(x))
+              * _smoothstep(0.66, 0.82, y)
+              * _smoothstep(1.28, 1.19, y))
+    total = 0.0
+    for cx in (-0.135, 0.135):
+        # Seolah memakai bra: tertopang rapi, tidak menggantung,
+        # tonjolan halus dan lebih rata menyatu dengan baju.
+        total += 0.045 * math.exp(-(((x - cx) / 0.11) ** 2
+                                    + ((y - 1.08) / 0.11) ** 2) / 2)
+    # Swell dada keseluruhan agar transisi ke bahu/perut lembut.
+    total += 0.012 * math.exp(-(((x) / 0.24) ** 2
+                                + ((y - 1.09) / 0.17) ** 2) / 2)
+    return total * window
+
+def torso_geometry(cols=56, rows=48):
+    """Mesh torso utuh: sisi/belakang/atas/bawah balok + depan berlekuk dada."""
+    cx, cy, cz = TORSO["center"]; sx, sy, sz = TORSO["size"]
+    hx, hy, hz = sx / 2, sy / 2, sz / 2
+    pos, nor, idx = [], [], []
+    # Sisi balok selain depan (+Z diganti grid dada)
+    pts = corners(TORSO["center"], TORSO["size"])
+    for normal, quad in FACES:
+        if normal == (0, 0, 1):
+            continue
+        base = len(pos)
+        for ci in quad:
+            pos.append(pts[ci]); nor.append(normal)
+        idx += [base, base + 1, base + 2, base, base + 2, base + 3]
+    # Grid permukaan depan dengan lekuk dada
+    base = len(pos)
+    eps = 0.004
+    for j in range(rows + 1):
+        y = cy - hy + sy * j / rows
+        for i in range(cols + 1):
+            x = cx - hx + sx * i / cols
+            z = cz + hz + chest_bump(x, y)
+            dzdx = (chest_bump(x + eps, y) - chest_bump(x - eps, y)) / (2 * eps)
+            dzdy = (chest_bump(x, y + eps) - chest_bump(x, y - eps)) / (2 * eps)
+            n = (-dzdx, -dzdy, 1.0)
+            nl = math.sqrt(sum(v * v for v in n))
+            pos.append((x, y, z))
+            nor.append(tuple(v / nl for v in n))
+    for j in range(rows):
+        for i in range(cols):
+            a = base + j * (cols + 1) + i
+            b, c, d = a + 1, a + cols + 1, a + cols + 2
+            idx += [a, b, c, b, d, c]
+    return pos, nor, idx
 
 # ---------- geometri kotak ----------
 FACES = [  # (normal, indeks sudut) sudut: 0..7 = kombinasi +/- x,y,z
@@ -186,9 +242,8 @@ def build_glb():
             idx += [base, base + 1, base + 2, base, base + 2, base + 3]
         add_mesh(name, pos, nor, idx, color)
 
-    for name, center, radii, color in SPHERES:
-        pos, nor, idx = sphere_geometry(center, radii)
-        add_mesh(name, pos, nor, idx, color)
+    pos, nor, idx = torso_geometry()
+    add_mesh("torso_shirt", pos, nor, idx, TORSO["color"])
 
     gltf = {"asset": {"version": "2.0", "generator": "build_female_default_blocky.py"},
             "scene": 0, "scenes": [{"name": "female_default_blocky",
@@ -237,9 +292,9 @@ def render(angle_deg, w=560, h=700):
             col = tuple(min(255, int(c * shade)) for c in color)
             screen = [(cx + p[0] * scale, ground - p[1] * scale) for p in rpts]
             polys.append((depth, screen, col, True))
-    # Dada membulat dirender sebagai permukaan bola halus (tanpa garis kotak)
-    for _name, center, radii, color in SPHERES:
-        pos, nor, idx = sphere_geometry(center, radii, lon_seg=36, lat_seg=24)
+    # Torso dengan dada terintegrasi dirender sebagai permukaan halus
+    for _name, (pos, nor, idx), color in [
+            ("torso_shirt", torso_geometry(), TORSO["color"])]:
         def ry2(p):
             return (p[0] * math.cos(a) + p[2] * math.sin(a), p[1],
                     -p[0] * math.sin(a) + p[2] * math.cos(a))
