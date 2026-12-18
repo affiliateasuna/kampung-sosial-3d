@@ -14,6 +14,12 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
 #btn-cowok{background:#2563eb}
 #btn-cewek{background:#ec4899}
 .pilih-tombol button:active{transform:scale(.96)}
+.pilih-tombol button{opacity:.55;outline:3px solid transparent;outline-offset:2px}
+.pilih-tombol button.terpilih{opacity:1;outline-color:#14532d}
+#btn-mulai{width:100%;margin-top:14px;padding:17px 8px;font-size:19px;font-weight:900;border:none;border-radius:14px;cursor:pointer;color:#fff;background:#16a34a;box-shadow:0 6px 18px rgba(22,163,74,.45);animation:denyut-mulai 1.6s ease-in-out infinite}
+#btn-mulai:active{transform:scale(.97)}
+@keyframes denyut-mulai{0%,100%{box-shadow:0 6px 18px rgba(22,163,74,.35)}50%{box-shadow:0 6px 26px rgba(22,163,74,.75)}}
+.pilih-sub{margin-top:9px;font-size:12px;color:#166534}
 #hud{position:absolute;top:44px;left:14px;display:flex;gap:10px;align-items:center;pointer-events:auto}
 #nama-pemain{font-weight:700;color:#14532d;background:rgba(255,255,255,.85);padding:5px 12px;border-radius:99px;font-size:14px}
 #btn-ganti{border:none;background:rgba(255,255,255,.9);padding:7px 13px;border-radius:99px;font-weight:700;font-size:13px;cursor:pointer;color:#14532d;box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -25,8 +31,12 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
 #btn-fullscreen:active{transform:scale(.96)}
 #toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;font-size:13px;line-height:1.4;padding:10px 16px;border-radius:14px;max-width:min(92vw,440px);text-align:center;z-index:30}
 #rotate-overlay{position:absolute;inset:0;z-index:40;pointer-events:auto;background:linear-gradient(180deg,#7dd3fc,#aee2ff 55%,#bbf7d0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px}
-.rotate-icon{width:92px;height:92px;fill:none;stroke:#14532d;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;animation:putar-hp 1.8s ease-in-out infinite}
-@keyframes putar-hp{0%,25%{transform:rotate(0deg)}60%,100%{transform:rotate(90deg)}}
+.rotate-icon{width:128px;height:128px;fill:none;stroke:#14532d;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.rotate-phone{transform-origin:48px 36px;animation:putar-hp 2.4s ease-in-out infinite}
+.rotate-screen{fill:rgba(255,255,255,.65);stroke-width:2}
+.rotate-arc{stroke:#f59e0b;stroke-dasharray:5 6;animation:panah-putar 2.4s ease-in-out infinite}
+@keyframes putar-hp{0%,18%{transform:rotate(0deg)}45%,72%{transform:rotate(-90deg)}96%,100%{transform:rotate(0deg)}}
+@keyframes panah-putar{0%,18%{opacity:.25}45%,72%{opacity:1}96%,100%{opacity:.25}}
 .rotate-judul{font-size:24px;font-weight:800;color:#14532d;max-width:320px}
 .rotate-sub{font-size:15px;line-height:1.5;color:#166534;max-width:320px}
 /* Landscape HP: UI lebih ringkas, joystick tetap gampang dijangkau jempol */
@@ -38,6 +48,8 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
   .pilih-judul{font-size:17px;margin-bottom:9px}
   #nama{padding:8px 12px;margin-bottom:9px}
   .pilih-tombol button{padding:11px 8px;font-size:15px}
+  #btn-mulai{margin-top:10px;padding:12px 8px;font-size:17px}
+  .pilih-sub{margin-top:6px}
   #joystick{left:20px;bottom:34px;width:112px;height:112px}
   #petunjuk{bottom:8px;font-size:11px;padding:5px 12px}
   #toast{bottom:44px}

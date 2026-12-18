@@ -160,8 +160,21 @@ const joyEnd = () => {
 joyEl.addEventListener('pointerup', joyEnd);
 joyEl.addEventListener('pointercancel', joyEnd);
 
-// ---------- UI pilih karakter ----------
+// ---------- UI pilih karakter + Mulai Main (fullscreen otomatis) ----------
 let started = false;
+let pilihanKarakter = 'cowok';
+const btnCowok = document.getElementById('btn-cowok');
+const btnCewek = document.getElementById('btn-cewek');
+function pilihKarakter(kind) {
+  pilihanKarakter = kind;
+  btnCowok.classList.toggle('terpilih', kind === 'cowok');
+  btnCewek.classList.toggle('terpilih', kind === 'cewek');
+  btnCowok.setAttribute('aria-pressed', String(kind === 'cowok'));
+  btnCewek.setAttribute('aria-pressed', String(kind === 'cewek'));
+}
+btnCowok.onclick = () => pilihKarakter('cowok');
+btnCewek.onclick = () => pilihKarakter('cewek');
+
 async function start(kind) {
   const nama = document.getElementById('nama').value.trim();
   document.getElementById('nama-pemain').textContent = nama || (kind === 'cowok' ? 'Cowok' : 'Cewek');
@@ -171,8 +184,13 @@ async function start(kind) {
   started = true;
   await loadCharacter(kind);
 }
-document.getElementById('btn-cowok').onclick = () => start('cowok');
-document.getElementById('btn-cewek').onclick = () => start('cewek');
+// Satu tap "Mulai Main": fullscreen + kunci landscape + game mulai.
+// Browser melarang fullscreen tanpa gestur, jadi tap ini gesturnya.
+document.getElementById('btn-mulai').onclick = async () => {
+  const masuk = enterFullscreen();
+  await start(pilihanKarakter);
+  await masuk;
+};
 document.getElementById('btn-ganti').onclick = () => {
   document.getElementById('pilih').classList.remove('hidden');
   document.getElementById('hud').classList.add('hidden');
@@ -216,29 +234,38 @@ async function lockLandscape() {
     }
   } catch (e) { /* browser tidak mengizinkan: overlay portrait tetap jadi penjamin */ }
 }
-btnFullscreen.onclick = async () => {
+async function enterFullscreen() {
+  if (isFullscreen()) { await lockLandscape(); return true; }
   try {
-    if (isFullscreen()) {
-      if (document.exitFullscreen) await document.exitFullscreen();
-      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    const el = document.documentElement;
+    if (el.requestFullscreen) {
+      try { await el.requestFullscreen({ navigationUI: 'hide' }); }
+      catch (e) { await el.requestFullscreen(); }
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
     } else {
-      const el = document.documentElement;
-      if (el.requestFullscreen) {
-        try { await el.requestFullscreen({ navigationUI: 'hide' }); }
-        catch (e) { await el.requestFullscreen(); }
-      } else if (el.webkitRequestFullscreen) {
-        el.webkitRequestFullscreen();
-      } else {
-        throw new Error('fullscreen tidak didukung');
-      }
-      await lockLandscape();
+      throw new Error('fullscreen tidak didukung');
     }
+    await lockLandscape();
+    updateFullscreenButton();
+    return true;
   } catch (e) {
-    showToast('Browser ini menolak layar penuh. Coba putar HP jadi landscape, atau buka pakai Chrome ya.');
+    // Game tetap jalan; petunjuk singkat saja.
+    showToast('Layar penuh ditolak browser ini. Putar HP jadi landscape ya, atau buka pakai Chrome.');
+    updateFullscreenButton();
+    return false;
   }
+}
+async function exitFullscreen() {
+  try {
+    if (document.exitFullscreen) await document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+  } catch (e) { /* abaikan */ }
   updateFullscreenButton();
-};
+  updateOrientation(); // portrait setelah keluar fullscreen: overlay putar HP muncul
+}
+btnFullscreen.onclick = () => { isFullscreen() ? exitFullscreen() : enterFullscreen(); };
 document.addEventListener('fullscreenchange', () => { updateFullscreenButton(); updateOrientation(); resize(); });
 document.addEventListener('webkitfullscreenchange', () => { updateFullscreenButton(); updateOrientation(); resize(); });
 
