@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Kampung Sosial 3D — Beta</title>
 <link rel="stylesheet" href="src/style.css">
 <script type="importmap">
@@ -27,9 +27,21 @@
     <div id="nama-pemain"></div>
     <button id="btn-ganti">Ganti karakter</button>
   </div>
+  <button id="btn-fullscreen" type="button" aria-label="Layar penuh">⛶ Layar Penuh</button>
   <div id="petunjuk">Gerak: WASD / panah / joystick &nbsp;•&nbsp; Kamera: seret layar &nbsp;•&nbsp; Zoom: scroll / cubit</div>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
   <div id="loading" class="hidden">Memuat karakter…</div>
+  <div id="toast" class="hidden" role="status"></div>
+  <div id="rotate-overlay" class="hidden" role="alertdialog" aria-label="Putar HP jadi landscape">
+    <svg class="rotate-icon" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="22" y="6" width="20" height="38" rx="4"></rect>
+      <line x1="29" y1="39" x2="35" y2="39"></line>
+      <path d="M14 50a20 20 0 0 0 34 4"></path>
+      <polyline points="48,46 48,55 39,55"></polyline>
+    </svg>
+    <div class="rotate-judul">Putar HP-mu jadi landscape ya</div>
+    <div class="rotate-sub">Game ini enaknya dimainkan miring. Begitu landscape, game langsung lanjut.</div>
+  </div>
 </div>
 <canvas id="game"></canvas>
 <script type="module" src="src/main.js"></script>

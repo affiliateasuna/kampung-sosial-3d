@@ -21,3 +21,24 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
 #joystick{position:absolute;left:26px;bottom:64px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.6);pointer-events:auto;touch-action:none}
 #joy-knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.9);transform:translate(-50%,-50%);box-shadow:0 3px 10px rgba(0,0,0,.25)}
 #loading{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;padding:9px 18px;border-radius:99px;font-size:14px}
+#btn-fullscreen{position:absolute;top:12px;right:14px;pointer-events:auto;border:none;background:#14532d;color:#fff;padding:10px 16px;border-radius:99px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.25)}
+#btn-fullscreen:active{transform:scale(.96)}
+#toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;font-size:13px;line-height:1.4;padding:10px 16px;border-radius:14px;max-width:min(92vw,440px);text-align:center;z-index:30}
+#rotate-overlay{position:absolute;inset:0;z-index:40;pointer-events:auto;background:linear-gradient(180deg,#7dd3fc,#aee2ff 55%,#bbf7d0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px}
+.rotate-icon{width:92px;height:92px;fill:none;stroke:#14532d;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;animation:putar-hp 1.8s ease-in-out infinite}
+@keyframes putar-hp{0%,25%{transform:rotate(0deg)}60%,100%{transform:rotate(90deg)}}
+.rotate-judul{font-size:24px;font-weight:800;color:#14532d;max-width:320px}
+.rotate-sub{font-size:15px;line-height:1.5;color:#166534;max-width:320px}
+/* Landscape HP: UI lebih ringkas, joystick tetap gampang dijangkau jempol */
+@media (orientation:landscape) and (max-height:500px){
+  #title{top:8px;left:12px;font-size:15px}
+  #hud{top:36px;left:12px}
+  #btn-fullscreen{top:8px;right:12px;padding:8px 13px;font-size:13px}
+  #pilih{padding:14px 18px;width:min(70vw,340px)}
+  .pilih-judul{font-size:17px;margin-bottom:9px}
+  #nama{padding:8px 12px;margin-bottom:9px}
+  .pilih-tombol button{padding:11px 8px;font-size:15px}
+  #joystick{left:20px;bottom:34px;width:112px;height:112px}
+  #petunjuk{bottom:8px;font-size:11px;padding:5px 12px}
+  #toast{bottom:44px}
+}

@@ -178,14 +178,81 @@ document.getElementById('btn-ganti').onclick = () => {
   document.getElementById('hud').classList.add('hidden');
 };
 
+// ---------- Landscape wajib + Layar Penuh ----------
+let pausedPortrait = false;
+const rotateOverlay = document.getElementById('rotate-overlay');
+function updateOrientation() {
+  pausedPortrait = innerHeight > innerWidth;
+  rotateOverlay.classList.toggle('hidden', !pausedPortrait);
+  if (pausedPortrait) {
+    // Berhentikan input supaya karakter tidak jalan sendiri di balik overlay
+    for (const k in keys) keys[k] = false;
+    joyEnd();
+    pointers.clear();
+    lastPinch = 0;
+  }
+}
+
+const toastEl = document.getElementById('toast');
+let toastTimer = 0;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 4200);
+}
+
+const btnFullscreen = document.getElementById('btn-fullscreen');
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function updateFullscreenButton() {
+  btnFullscreen.textContent = isFullscreen() ? '⛶ Keluar Layar Penuh' : '⛶ Layar Penuh';
+}
+async function lockLandscape() {
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape');
+    }
+  } catch (e) { /* browser tidak mengizinkan: overlay portrait tetap jadi penjamin */ }
+}
+btnFullscreen.onclick = async () => {
+  try {
+    if (isFullscreen()) {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    } else {
+      const el = document.documentElement;
+      if (el.requestFullscreen) {
+        try { await el.requestFullscreen({ navigationUI: 'hide' }); }
+        catch (e) { await el.requestFullscreen(); }
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      } else {
+        throw new Error('fullscreen tidak didukung');
+      }
+      await lockLandscape();
+    }
+  } catch (e) {
+    showToast('Browser ini menolak layar penuh. Coba putar HP jadi landscape, atau buka pakai Chrome ya.');
+  }
+  updateFullscreenButton();
+};
+document.addEventListener('fullscreenchange', () => { updateFullscreenButton(); updateOrientation(); resize(); });
+document.addEventListener('webkitfullscreenchange', () => { updateFullscreenButton(); updateOrientation(); resize(); });
+
 // ---------- Resize ----------
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  updateOrientation();
 }
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 60));
 resize();
+updateFullscreenButton();
 
 // ---------- Loop ----------
 const clock = new THREE.Clock();
@@ -194,6 +261,7 @@ const SPEED = 3.2;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (pausedPortrait) return; // portrait: game pause di balik overlay putar HP
 
   // Arah input relatif kamera
   let ix = 0, iz = 0;
