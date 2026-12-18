@@ -3,6 +3,22 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 18 Desember 2026, 20.51 WIB — Tombol chat kanan, history teks polos gaya Roblox
+- Tombol balon chat besar di sisi kanan layar, di bawah tombol Keluar Layar
+  Penuh, persis coretan screenshot Haru. Tap tombol itu membuka kolom ketik
+  dan memunculkan keyboard.
+- History chat tidak lagi memakai kotak/panel putih: hanya teks menyatu
+  dengan layar mirip Roblox (nama kuning + teks putih berbayang), maksimal
+  6 baris terakhir, pesan lama memudar dan hilang perlahan setelah ±9 detik.
+- Kolom ketik hanya muncul saat tombol chat dipencet (bar di atas tengah,
+  maksimal 60 karakter + hitungan + tombol Kirim dan tutup besar). Setelah
+  pesan terkirim kolom tertutup dan keyboard otomatis off; keyboard muncul
+  lagi hanya bila tombol chat ditap lagi. Tap di luar/tombol ✕/Escape juga
+  membatalkan dan menutup keyboard.
+- Bubble di atas kepala, mulut ngomong, durasi sesuai panjang teks, dan
+  anti spam jeda 5 detik tetap seperti sebelumnya.
+- Cache-busting CSS/JS diperbarui ke `?v=202612182051`.
+
 ## 18 Desember 2026, 20.38 WIB — Bubble chat, mulut ngomong, anti spam, history chat
 - Kolom ketik pesan + tombol **Kirim** besar (atau Enter), maksimal 60 karakter
   dengan hitungan sisa karakter.

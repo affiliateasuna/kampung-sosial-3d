@@ -208,7 +208,8 @@ joyEl.addEventListener('pointercancel', joyEnd);
 
 // ---------- Chat lokal (struktur siap disambung Firebase/multiplayer) ----------
 const CHAT_MAX = 60;
-const chatPanel = document.getElementById('chat-panel');
+const btnChat = document.getElementById('btn-chat');
+const chatBar = document.getElementById('chat-bar');
 const chatHistory = document.getElementById('chat-history');
 const chatInput = document.getElementById('chat-input');
 const chatCount = document.getElementById('chat-count');
@@ -233,29 +234,54 @@ chatInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); kirimChat(); }
 });
 btnChatKirim.addEventListener('click', kirimChat);
-document.getElementById('btn-chat-lipat').addEventListener('click', e => {
-  const lipat = chatPanel.classList.toggle('lipat');
-  e.currentTarget.textContent = lipat ? '+' : '−';
-  e.currentTarget.setAttribute('aria-expanded', String(!lipat));
-  e.currentTarget.setAttribute('aria-label', lipat ? 'Buka kolom chat' : 'Lipat kolom chat');
+
+// Kolom ketik hanya muncul saat tombol balon chat dipencet; setelah kirim
+// atau batal, kolom tertutup dan keyboard otomatis off (blur).
+function bukaChat() {
+  if (!started) return;
+  chatBar.classList.remove('hidden');
+  btnChat.setAttribute('aria-expanded', 'true');
+  for (const k in keys) keys[k] = false;
+  joyEnd();
+  // Fokus di dalam gestur tap agar keyboard HP muncul.
+  chatInput.focus({ preventScroll: true });
+}
+function tutupChat() {
+  chatBar.classList.add('hidden');
+  btnChat.setAttribute('aria-expanded', 'false');
+  chatInput.blur(); // keyboard otomatis off
+}
+btnChat.addEventListener('click', () => {
+  if (chatBar.classList.contains('hidden')) bukaChat(); else tutupChat();
+});
+document.getElementById('btn-chat-tutup').addEventListener('click', tutupChat);
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); tutupChat(); }
+});
+// Tap di luar bar ketik = batal, keyboard ikut tertutup.
+document.addEventListener('pointerdown', e => {
+  if (chatBar.classList.contains('hidden')) return;
+  if (chatBar.contains(e.target) || btnChat.contains(e.target)) return;
+  tutupChat();
 });
 
 // Tampilkan satu pesan ke history + bubble. Nanti pesan pemain lain dari
 // Firebase cukup masuk lewat fungsi ini juga.
-function tampilkanPesan({ nama, teks, waktu = new Date(), lokal = true }) {
-  chatHistory.querySelector('.chat-kosong')?.remove();
+function tampilkanPesan({ nama, teks, lokal = true }) {
+  // History gaya Roblox: teks polos menyatu dengan layar, tanpa kotak.
   const row = document.createElement('div');
   row.className = 'chat-pesan';
   const nameEl = document.createElement('b');
   nameEl.textContent = nama + ': ';
   const textEl = document.createElement('span');
   textEl.textContent = teks;
-  const timeEl = document.createElement('span');
-  timeEl.className = 'chat-jam';
-  timeEl.textContent = waktu.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-  row.append(nameEl, textEl, timeEl);
+  row.append(nameEl, textEl);
   chatHistory.appendChild(row);
-  chatHistory.scrollTop = chatHistory.scrollHeight;
+  // Maksimal 6 baris terakhir agar layar tidak penuh.
+  while (chatHistory.children.length > 6) chatHistory.firstChild.remove();
+  // Pesan lama memudar lalu hilang perlahan seperti Roblox.
+  setTimeout(() => row.classList.add('memudar'), 9000);
+  setTimeout(() => row.remove(), 10500);
   if (lokal) {
     chatBubble.textContent = teks;
     chatBubble.classList.remove('hidden');
@@ -290,7 +316,7 @@ function kirimChat() {
   if (!started) return;
   if (performance.now() < chatCooldownUntil) return; // selama jeda pesan tidak terkirim
   const teks = chatInput.value.trim().slice(0, CHAT_MAX);
-  if (!teks) return;
+  if (!teks) { tutupChat(); return; }
   const now = performance.now();
   while (chatSentAt.length && now - chatSentAt[0] > 5000) {
     chatSentAt.shift(); chatSentText.shift();
@@ -307,6 +333,7 @@ function kirimChat() {
   tampilkanPesan({ nama: playerName, teks });
   chatInput.value = '';
   updateChatCount();
+  tutupChat(); // selesai kirim: kolom tertutup, keyboard otomatis off
 }
 updateChatCount();
 
@@ -331,13 +358,9 @@ async function start(kind) {
   document.getElementById('nama-pemain').textContent = playerName;
   document.getElementById('pilih').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
-  chatPanel.classList.remove('hidden');
-  if (!chatHistory.children.length) {
-    const kosong = document.createElement('div');
-    kosong.className = 'chat-kosong';
-    kosong.textContent = 'Belum ada pesan. Sapa dulu yuk!';
-    chatHistory.appendChild(kosong);
-  }
+  btnChat.classList.remove('hidden');
+  btnChat.style.display = 'flex';
+  chatHistory.classList.remove('hidden');
   if ('ontouchstart' in window) joyEl.classList.remove('hidden');
   btnLompat.classList.remove('hidden');
   btnLompat.style.display = 'flex'; // selalu tampil saat game jalan, semua perangkat
@@ -354,7 +377,10 @@ document.getElementById('btn-mulai').onclick = async () => {
 document.getElementById('btn-ganti').onclick = () => {
   document.getElementById('pilih').classList.remove('hidden');
   document.getElementById('hud').classList.add('hidden');
-  chatPanel.classList.add('hidden');
+  btnChat.classList.add('hidden');
+  btnChat.style.display = '';
+  chatHistory.classList.add('hidden');
+  tutupChat();
   chatBubble.classList.add('hidden');
   bubbleTimer = 0;
   btnLompat.classList.add('hidden');
