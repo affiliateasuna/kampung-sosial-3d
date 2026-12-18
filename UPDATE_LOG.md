@@ -3,6 +3,19 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 18 Desember 2026, 21.09 WIB — Mod menu sementara: spawn bot idle
+- Tombol besar **MOD** di sisi kanan layar membuka/tutup mod menu sementara.
+- Isi menu: **Spawn Cowok +1**, **Spawn Cewek +1**, dan
+  **Delete Bot (All)** untuk menghapus semua bot spawn sekaligus, lengkap
+  dengan hitungan bot saat ini.
+- Bot muncul tepat di posisi player saat tombol dipencet, arah hadap sama
+  dengan player; spawn beruntun digeser sangat kecil melingkar agar tidak
+  bertumpuk persis. Bot hanya idle: berdiri, bernapas halus, dan mata
+  berkedip; tidak jalan, tidak chat, dan tanpa tabrakan dengan player.
+- Jumlah bot dibatasi maksimal 20 agar HP tidak berat, dengan pesan bila
+  penuh dan tombol spawn nonaktif.
+- Cache-busting CSS/JS diperbarui ke `?v=202612182109`.
+
 ## 18 Desember 2026, 21.02 WIB — Kamera POV + keyboard tanpa bar autofill
 - Kamera POV/FPP: zoom in (cubit di HP / scroll di laptop) sampai sangat
   dekat ke karakter membuat kamera berubah halus jadi POV orang pertama

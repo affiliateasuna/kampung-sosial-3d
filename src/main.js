@@ -345,6 +345,102 @@ function kirimChat() {
 }
 updateChatCount();
 
+// ---------- Mod menu sementara: spawn bot idle ----------
+const BOT_MAX = 20;
+const bots = [];
+let botPending = 0;
+const btnMod = document.getElementById('btn-mod');
+const modMenu = document.getElementById('mod-menu');
+const modCount = document.getElementById('mod-count');
+const btnSpawnCowok = document.getElementById('btn-spawn-cowok');
+const btnSpawnCewek = document.getElementById('btn-spawn-cewek');
+const btnDeleteBot = document.getElementById('btn-delete-bot');
+
+function updateModMenu() {
+  const total = bots.length + botPending;
+  modCount.textContent = `Bot: ${total}/${BOT_MAX}`;
+  const penuh = total >= BOT_MAX;
+  btnSpawnCowok.disabled = penuh;
+  btnSpawnCewek.disabled = penuh;
+  btnDeleteBot.disabled = bots.length === 0;
+}
+function tutupModMenu() {
+  modMenu.classList.add('hidden');
+  btnMod.setAttribute('aria-expanded', 'false');
+}
+btnMod.addEventListener('click', () => {
+  const buka = modMenu.classList.toggle('hidden') === false;
+  btnMod.setAttribute('aria-expanded', String(buka));
+  if (buka) updateModMenu();
+});
+
+async function spawnBot(kind) {
+  if (!started || pausedPortrait) return;
+  if (bots.length + botPending >= BOT_MAX) {
+    showToast(`Bot sudah penuh (${BOT_MAX}). Hapus dulu pakai Delete Bot (All) ya.`);
+    updateModMenu();
+    return;
+  }
+  botPending++;
+  updateModMenu();
+  // Tepat di posisi player saat tombol dipencet. Spawn beruntun digeser
+  // sangat kecil melingkar agar tidak bertumpuk persis di titik yang sama.
+  const urutan = bots.length + botPending - 1;
+  const sudutGeser = urutan * 2.399963; // sudut emas, sebaran rapi
+  const jarakGeser = urutan === 0 ? 0 : Math.min(0.32 + urutan * 0.035, 0.85);
+  const spawnX = THREE.MathUtils.clamp(
+    player.position.x + Math.sin(sudutGeser) * jarakGeser, -BOUND, BOUND);
+  const spawnZ = THREE.MathUtils.clamp(
+    player.position.z + Math.cos(sudutGeser) * jarakGeser, -BOUND, BOUND);
+  const spawnFacing = facing;
+  try {
+    const gltf = await loader.loadAsync(FILES[kind]);
+    const botModel = gltf.scene;
+    botModel.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    const bot = {
+      group: new THREE.Group(),
+      model: botModel,
+      torso: botModel.getObjectByName('torso_shirt') || null,
+      armL: makePivot(botModel, ['sleeve_left', 'arm_left']),
+      armR: makePivot(botModel, ['sleeve_right', 'arm_right']),
+      eyePivots: ['eye_left', 'eye_right', 'eye_glint_left', 'eye_glint_right']
+        .map(n => makeCenterPivot(botModel, n)).filter(Boolean),
+      blinkTimer: 1 + Math.random() * 4,
+      blinkPhase: -1,
+      phase: Math.random() * Math.PI * 2
+    };
+    bot.group.position.set(spawnX, 0, spawnZ);
+    bot.group.rotation.y = spawnFacing;
+    bot.group.add(botModel);
+    scene.add(bot.group);
+    bots.push(bot);
+  } catch (e) {
+    console.error('Gagal spawn bot', e);
+    showToast('Gagal spawn bot, coba lagi ya.');
+  } finally {
+    botPending--;
+    updateModMenu();
+  }
+}
+btnSpawnCowok.addEventListener('click', () => spawnBot('cowok'));
+btnSpawnCewek.addEventListener('click', () => spawnBot('cewek'));
+btnDeleteBot.addEventListener('click', () => {
+  if (!bots.length) return;
+  for (const bot of bots) {
+    scene.remove(bot.group);
+    bot.group.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry?.dispose();
+      const materials = Array.isArray(o.material) ? o.material : [o.material];
+      materials.forEach(m => m?.dispose());
+    });
+  }
+  bots.length = 0;
+  updateModMenu();
+  showToast('Semua bot sudah dihapus.');
+});
+updateModMenu();
+
 // ---------- UI pilih karakter + Mulai Main (fullscreen otomatis) ----------
 let started = false;
 let pilihanKarakter = 'cowok';
@@ -368,6 +464,9 @@ async function start(kind) {
   document.getElementById('hud').classList.remove('hidden');
   btnChat.classList.remove('hidden');
   btnChat.style.display = 'flex';
+  btnMod.classList.remove('hidden');
+  tutupModMenu();
+  updateModMenu();
   chatHistory.classList.remove('hidden');
   if ('ontouchstart' in window) joyEl.classList.remove('hidden');
   btnLompat.classList.remove('hidden');
@@ -387,6 +486,8 @@ document.getElementById('btn-ganti').onclick = () => {
   document.getElementById('hud').classList.add('hidden');
   btnChat.classList.add('hidden');
   btnChat.style.display = '';
+  btnMod.classList.add('hidden');
+  tutupModMenu();
   chatHistory.classList.add('hidden');
   tutupChat();
   chatBubble.classList.add('hidden');
@@ -562,6 +663,36 @@ function animate() {
     model.position.y = moving
       ? Math.abs(Math.sin(walkPhase)) * 0.05
       : (breath * 0.5 + 0.5) * 0.012;
+  }
+
+  // Bot spawn hanya idle: bernapas halus + berkedip, tidak jalan/chat,
+  // dan tidak mengganggu gerak player (tanpa tabrakan).
+  for (const bot of bots) {
+    const botBreath = Math.sin(t * 1.9 + bot.phase);
+    if (bot.torso) {
+      bot.torso.scale.set(1 + botBreath * 0.018, 1, 1 + botBreath * 0.025);
+    }
+    bot.model.position.y = (botBreath * 0.5 + 0.5) * 0.012;
+    const botArm = botBreath * 0.035;
+    if (bot.armL) bot.armL.rotation.z = botArm;
+    if (bot.armR) bot.armR.rotation.z = -botArm;
+    if (bot.eyePivots.length) {
+      if (bot.blinkPhase < 0) {
+        bot.blinkTimer -= dt;
+        if (bot.blinkTimer <= 0) bot.blinkPhase = 0;
+      } else {
+        bot.blinkPhase += dt / 0.22;
+        const k = bot.blinkPhase >= 1
+          ? 1
+          : 1 - Math.sin(Math.min(bot.blinkPhase, 1) * Math.PI) * 0.92;
+        bot.eyePivots.forEach(p => { p.scale.y = Math.max(k, 0.08); });
+        if (bot.blinkPhase >= 1) {
+          bot.eyePivots.forEach(p => { p.scale.y = 1; });
+          bot.blinkPhase = -1;
+          bot.blinkTimer = 2 + Math.random() * 3;
+        }
+      }
+    }
   }
 
   // Berkedip: tiap 2-5 detik acak, mata menutup sebentar lalu terbuka
