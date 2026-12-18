@@ -129,10 +129,17 @@ async function loadCharacter(kind) {
   loading.classList.add('hidden');
 }
 
-// ---------- Kamera orbit (drag) + zoom ----------
+// ---------- Kamera orbit (drag) + zoom, zoom sangat dekat = POV ----------
+// camDist boleh sampai 0,2: di bawah ±0,6 kamera penuh jadi POV orang
+// pertama dari mata karakter, 0,6-2,4 transisi halus, di atasnya orang ketiga.
 let camYaw = Math.PI;      // kamera di belakang karakter, hadap -Z awal
-let camPitch = 0.42;
+let camPitch = 0.42;       // positif = pandang ke bawah, negatif = pandang ke atas (POV)
 let camDist = 7;
+let povBlend = 0;          // 0 = orang ketiga, 1 = POV penuh
+let povActive = false;
+const POV_FULL_DIST = 0.6;
+const POV_BLEND_DIST = 2.4;
+const povIndikator = document.getElementById('pov-indikator');
 const pointers = new Map();
 let lastPinch = 0;
 
@@ -147,11 +154,12 @@ canvas.addEventListener('pointermove', e => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 1) {
     camYaw -= dx * 0.005;
-    camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, 0.08, 1.25);
+    // Seret ke bawah = pandang ke bawah, seret ke atas = pandang ke atas (enak di POV).
+    camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, -1.15, 1.25);
   } else if (pointers.size === 2) {
     const pts = [...pointers.values()];
     const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-    if (lastPinch) camDist = THREE.MathUtils.clamp(camDist * lastPinch / d, 3.5, 14);
+    if (lastPinch) camDist = THREE.MathUtils.clamp(camDist * lastPinch / d, 0.2, 14);
     lastPinch = d;
   }
 });
@@ -160,7 +168,7 @@ canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.01, 3.5, 14);
+  camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.01, 0.2, 14);
 }, { passive: false });
 
 // ---------- Input gerak: keyboard + joystick ----------
@@ -382,7 +390,10 @@ document.getElementById('btn-ganti').onclick = () => {
   chatHistory.classList.add('hidden');
   tutupChat();
   chatBubble.classList.add('hidden');
+  chatBubble.style.visibility = 'visible';
   bubbleTimer = 0;
+  camDist = 7; // kembali ke kamera orang ketiga saat ganti karakter
+  if (model) model.visible = true;
   btnLompat.classList.add('hidden');
   btnLompat.style.display = '';
 };
@@ -509,6 +520,14 @@ function animate() {
   } else {
     walkPhase += (Math.round(walkPhase / Math.PI) * Math.PI - walkPhase) * Math.min(1, dt * 10);
   }
+  // Di POV badan karakter mengikuti arah pandang kamera, gerak maju = arah pandang.
+  if (povActive) {
+    const target = Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
+    let diff = target - facing;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    facing += diff * Math.min(1, dt * 14);
+  }
   player.rotation.y = facing;
 
   // Gravitasi: lompat naik, lalu tertarik turun sampai menempel tanah lagi
@@ -562,22 +581,44 @@ function animate() {
     }
   }
 
-  // Kamera mengelilingi karakter
+  // Kamera: orang ketiga mengelilingi karakter, zoom sangat dekat berubah
+  // halus jadi POV orang pertama dari mata karakter.
   const target = player.position.clone().add(new THREE.Vector3(0, 1.45, 0));
-  camera.position.set(
-    target.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-    target.y + Math.sin(camPitch) * camDist,
-    target.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+  const rawBlend = THREE.MathUtils.clamp(
+    (POV_BLEND_DIST - camDist) / (POV_BLEND_DIST - POV_FULL_DIST), 0, 1);
+  const targetBlend = started ? rawBlend * rawBlend * (3 - 2 * rawBlend) : 0; // smoothstep
+  povBlend += (targetBlend - povBlend) * Math.min(1, dt * 10);
+  if (Math.abs(targetBlend - povBlend) < 0.001) povBlend = targetBlend;
+  povActive = povBlend > 0.8;
+  povIndikator.classList.toggle('hidden', !povActive);
+  // Karakter sendiri disembunyikan saat POV agar tidak menghalangi pandangan.
+  if (model) model.visible = povBlend <= 0.8;
+
+  const orbitPitch = Math.max(camPitch, 0.08); // kamera orang ketiga tidak masuk tanah
+  const orbitPos = new THREE.Vector3(
+    target.x + Math.sin(camYaw) * Math.cos(orbitPitch) * camDist,
+    target.y + Math.sin(orbitPitch) * camDist,
+    target.z + Math.cos(camYaw) * Math.cos(orbitPitch) * camDist
   );
-  camera.lookAt(target);
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+  const bobPov = moving ? Math.abs(Math.sin(walkPhase)) * 0.035 : Math.sin(t * 1.9) * 0.006;
+  const eyePos = player.position.clone().add(new THREE.Vector3(fx * 0.12, 1.58 + bobPov, fz * 0.12));
+  const lookDir = new THREE.Vector3(
+    fx * Math.cos(camPitch), -Math.sin(camPitch), fz * Math.cos(camPitch));
+  const povLook = eyePos.clone().add(lookDir.multiplyScalar(10));
+  camera.position.lerpVectors(orbitPos, eyePos, povBlend);
+  camera.lookAt(target.clone().lerp(povLook, povBlend));
 
   // Bubble chat mengikuti kepala karakter; mulut buka-tutup selama bubble tampil
   if (bubbleTimer > 0) {
     bubbleTimer -= dt;
     if (bubbleTimer <= 0) {
       chatBubble.classList.add('hidden');
+      chatBubble.style.visibility = 'visible';
       if (mouthPivot) mouthPivot.scale.y = 1;
     } else {
+      // Di POV bubble sendiri disembunyikan (di atas kepala sendiri), timer tetap jalan.
+      chatBubble.style.visibility = povActive ? 'hidden' : 'visible';
       const headPos = player.position.clone().add(new THREE.Vector3(0, 2.02, 0)).project(camera);
       chatBubble.style.left = `${(headPos.x * 0.5 + 0.5) * innerWidth}px`;
       chatBubble.style.top = `${(-headPos.y * 0.5 + 0.5) * innerHeight}px`;

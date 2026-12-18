@@ -3,6 +3,22 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 18 Desember 2026, 21.02 WIB — Kamera POV + keyboard tanpa bar autofill
+- Kamera POV/FPP: zoom in (cubit di HP / scroll di laptop) sampai sangat
+  dekat ke karakter membuat kamera berubah halus jadi POV orang pertama
+  dari mata karakter; karakter sendiri disembunyikan agar tidak menghalangi,
+  arah pandang mengikuti seretan kamera (bisa pandang ke atas/bawah),
+  gerak maju mengikuti arah pandang, ada indikator kecil "👁 POV".
+  Zoom out kembali ke kamera orang ketiga seperti semula. Bubble chat
+  sendiri disembunyikan selama POV, joystick/lompat/chat tetap jalan.
+- Keyboard tidak lagi seperti isi password: kolom nama pemain dan kolom
+  chat diberi `autocomplete="off"`, `autocorrect="off"`, `spellcheck="false"`,
+  `inputmode="text"`, nama field acak tidak menyerupai username/password,
+  dan penanda abaikan pengelola password, agar bar saran autofill
+  (ikon kunci/kartu/lokasi) tidak muncul. Sebagian bar itu berasal dari
+  keyboard/browser HP, jadi yang bisa dimatikan dari sisi web sudah dimatikan.
+- Cache-busting CSS/JS diperbarui ke `?v=202612182102`.
+
 ## 18 Desember 2026, 20.51 WIB — Tombol chat kanan, history teks polos gaya Roblox
 - Tombol balon chat besar di sisi kanan layar, di bawah tombol Keluar Layar
   Penuh, persis coretan screenshot Haru. Tap tombol itu membuka kolom ketik
