@@ -223,6 +223,7 @@ async function start(kind) {
   document.getElementById('hud').classList.remove('hidden');
   if ('ontouchstart' in window) joyEl.classList.remove('hidden');
   btnLompat.classList.remove('hidden');
+  btnLompat.style.display = 'flex'; // selalu tampil saat game jalan, semua perangkat
   started = true;
   await loadCharacter(kind);
 }
@@ -236,6 +237,8 @@ document.getElementById('btn-mulai').onclick = async () => {
 document.getElementById('btn-ganti').onclick = () => {
   document.getElementById('pilih').classList.remove('hidden');
   document.getElementById('hud').classList.add('hidden');
+  btnLompat.classList.add('hidden');
+  btnLompat.style.display = '';
 };
 
 // ---------- Landscape wajib + Layar Penuh ----------

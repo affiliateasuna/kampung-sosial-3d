@@ -3,6 +3,15 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 18 Desember 2026, 20.27 WIB — Perbaikan tombol Lompat tidak muncul
+- Bug dari screenshot Haru: tombol Lompat kanan bawah tidak terlihat padahal
+  game jalan. Penyebabnya HP memuat campuran file lama dari cache browser
+  (index baru, main.js/style.css lama) karena link CSS/JS tanpa penanda versi,
+  sehingga class `hidden` tombol tidak pernah dilepas.
+- Perbaikan: link CSS/JS di index.html diberi cache-busting `?v=202612182027`,
+  tombol Lompat dipaksa tampil (`display:flex`) saat game mulai di semua
+  perangkat, dan disembunyikan lagi saat kembali ke layar pilih karakter.
+
 ## 18 Desember 2026, 20.24 WIB — Napas, kedip, lompat + gravitasi
 - Karakter bergerak seperti bernapas saat diam: dada mengembang kecil, bahu dan badan
   naik-turun halus; saat jalan menyatu dengan bobbing langkah.
