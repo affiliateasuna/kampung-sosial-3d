@@ -3,6 +3,37 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 21.49 WIB — Muse kawaii + membalas chat, map luas, NPC membangun bangunan
+- Wajah Muse diperbaiki lebih feminin/kawaii: mata lebih besar berbinar
+  dengan iris, pupil, dua glint, bulu mata lentik, alis lembut, pipi
+  pink lebih jelas, hidung mungil, mulut kecil manis, poni berlapis dan
+  helai rambut membingkai wajah, dagu kecil agar rahang terasa lembut
+  walau tetap blocky. Rambut abu terang panjang, dress putih, ikat leher
+  hitam bersilang, kelinci hitam, dan tato dipertahankan. GLB, preview
+  360, dan contact sheet 8 sudut dirender ulang dan dilihat sendiri.
+- Muse sekarang membalas pesan player di dalam game lewat bubble di atas
+  kepala + history chat, dengan mulut buka-tutup selama bubble tampil.
+  Balasan lokal kontekstual sederhana untuk sapaan, kabar, ajakan
+  bangun/jalan, terima kasih, pamit, remedial, dan kata kunci umum;
+  fallback ramah bervariasi dan tidak mengulang persis. NPC lain dekat
+  player sesekali menimpali singkat dengan bubble sendiri. Jujur: ini
+  belum otak AI penuh, fungsi `balasMuse()` disiapkan untuk disambung
+  AI/Firebase tahap berikutnya.
+- Map diperbesar dari 3x3 petak (12x12 unit) menjadi 12x12 petak
+  (48x48 unit), tanah/langit tetap polos, blok tes tersebar lebih jauh,
+  garis petak dan batas map jelas, bayangan mengikuti player agar
+  performa dan ketajaman di HP tetap terjaga.
+- Batas tinggi build diperlebar seperti Minecraft: bisa memasang blok
+  sampai 32 blok ke atas (pusat blok tertinggi y=31,5), tidak mentok
+  6-7 blok lagi.
+- NPC bisa membangun bangunan prosedural bervariasi, bukan template:
+  rumah, menara, pagar, jembatan, tangga, atau kebun blok dengan
+  ukuran, bahan, orientasi, dan detail acak tiap proyek. NPC berjalan
+  ke tiap sel dan memasang blok satu per satu dengan animasi tangan
+  dan suara. Maksimal 2 NPC membangun bersamaan dan ada cooldown agar
+  map tidak cepat penuh.
+- Cache-busting CSS/JS dan GLB Muse diperbarui ke `?v=202612192149`.
+
 ## 19 Desember 2026, 21.34 WIB — Muse masuk kampung sebagai NPC spesial
 - Aset karakter Muse blocky baru (assets/characters/muse_default_blocky.glb,
   script tools/build_muse_default_blocky.py, preview 360 + 8 sudut di preview/):

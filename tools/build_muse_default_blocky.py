@@ -34,33 +34,53 @@ CREAM = (238, 240, 246)    # lapisan dress putih
 RED = (32, 30, 38)         # sepatu hitam
 WHITE = (245, 245, 245)
 DARK = (34, 28, 26)        # mata/mulut
-MOUTH = (180, 70, 90)
-CHEEK = (244, 150, 160)    # pipi pink tipis
+IRIS = (92, 58, 82)        # iris cokelat-ungu lembut agar mata berbinar
+BROW = (118, 112, 126)     # alis abu lembut
+MOUTH = (205, 92, 116)
+CHEEK = (249, 166, 178)    # pipi pink kawaii
 
 # (nama, pusat xyz, ukuran xyz, warna, rotasi Z derajat, pivot xyz atau None)
 # Sumbu: Y ke atas, Z ke depan (wajah menghadap +Z), origin di tanah.
 PARTS = [
-    # Kepala kubus + leher
-    ("head", (0, 1.54, 0), (0.52, 0.52, 0.52), SKIN, 0, None),
-    ("neck", (0, 1.29, 0), (0.22, 0.14, 0.22), SKIN, 0, None),
-    # Rambut panjang abu terang: atas, poni, sisi, panel belakang panjang
-    ("hair_top", (0, 1.74, -0.01), (0.58, 0.12, 0.58), HAIR, 0, None),
-    ("hair_bangs", (0, 1.70, 0.27), (0.56, 0.18, 0.06), HAIR, 0, None),
-    ("hair_side_left", (-0.29, 1.30, -0.02), (0.10, 0.94, 0.52), HAIR, 0, None),
-    ("hair_side_right", (0.29, 1.30, -0.02), (0.10, 0.94, 0.52), HAIR, 0, None),
-    ("hair_back", (0, 1.27, -0.28), (0.58, 1.02, 0.10), HAIR, 0, None),
-    ("hair_back_tip", (0, 0.72, -0.28), (0.46, 0.16, 0.09), HAIR_DARK, 0, None),
-    # Wajah pixel sederhana
-    ("eye_left", (-0.13, 1.56, 0.265), (0.08, 0.11, 0.02), DARK, 0, None),
-    ("eye_right", (0.13, 1.56, 0.265), (0.08, 0.11, 0.02), DARK, 0, None),
-    ("eye_glint_left", (-0.145, 1.585, 0.278), (0.03, 0.04, 0.01), WHITE, 0, None),
-    ("eye_glint_right", (0.115, 1.585, 0.278), (0.03, 0.04, 0.01), WHITE, 0, None),
-    ("lash_left", (-0.165, 1.635, 0.27), (0.10, 0.025, 0.02), DARK, 18, (-0.165, 1.635, 0.27)),
-    ("lash_right", (0.165, 1.635, 0.27), (0.10, 0.025, 0.02), DARK, -18, (0.165, 1.635, 0.27)),
-    ("nose", (0, 1.47, 0.27), (0.07, 0.09, 0.03), SKIN_DARK, 0, None),
-    ("cheek_left", (-0.19, 1.45, 0.265), (0.09, 0.05, 0.015), CHEEK, 0, None),
-    ("cheek_right", (0.19, 1.45, 0.265), (0.09, 0.05, 0.015), CHEEK, 0, None),
-    ("mouth", (0, 1.39, 0.265), (0.15, 0.045, 0.02), MOUTH, 0, None),
+    # Kepala kubus sedikit lebih ramping + dagu kecil agar rahang terasa
+    # lebih lembut/feminin walau tetap blocky.
+    ("head", (0, 1.55, 0), (0.50, 0.50, 0.50), SKIN, 0, None),
+    ("chin", (0, 1.315, 0.025), (0.34, 0.09, 0.42), SKIN, 0, None),
+    ("neck", (0, 1.27, 0), (0.20, 0.12, 0.20), SKIN, 0, None),
+    # Rambut panjang abu terang membingkai wajah: poni berlapis, helai
+    # depan di pipi, sisi, dan panel belakang panjang.
+    ("hair_top", (0, 1.75, -0.01), (0.57, 0.12, 0.57), HAIR, 0, None),
+    ("hair_bangs", (0, 1.705, 0.265), (0.54, 0.17, 0.06), HAIR, 0, None),
+    ("hair_bang_left", (-0.17, 1.635, 0.275), (0.17, 0.13, 0.045), HAIR, 8, (-0.17, 1.69, 0.275)),
+    ("hair_bang_right", (0.17, 1.635, 0.275), (0.17, 0.13, 0.045), HAIR, -8, (0.17, 1.69, 0.275)),
+    ("hair_bang_center", (0, 1.67, 0.275), (0.12, 0.09, 0.04), HAIR, 0, None),
+    ("hair_face_left", (-0.255, 1.34, 0.19), (0.085, 0.72, 0.16), HAIR, 3, (-0.255, 1.68, 0.19)),
+    ("hair_face_right", (0.255, 1.34, 0.19), (0.085, 0.72, 0.16), HAIR, -3, (0.255, 1.68, 0.19)),
+    ("hair_side_left", (-0.285, 1.30, -0.04), (0.10, 0.96, 0.50), HAIR, 0, None),
+    ("hair_side_right", (0.285, 1.30, -0.04), (0.10, 0.96, 0.50), HAIR, 0, None),
+    ("hair_back", (0, 1.27, -0.275), (0.57, 1.04, 0.10), HAIR, 0, None),
+    ("hair_back_tip", (0, 0.71, -0.275), (0.45, 0.16, 0.09), HAIR_DARK, 0, None),
+    # Wajah kawaii: mata besar berbinar, bulu mata lentik, alis lembut,
+    # pipi pink jelas, hidung mungil, mulut kecil manis.
+    ("eye_left", (-0.125, 1.535, 0.258), (0.105, 0.165, 0.025), IRIS, 0, None),
+    ("eye_right", (0.125, 1.535, 0.258), (0.105, 0.165, 0.025), IRIS, 0, None),
+    ("eye_pupil_left", (-0.125, 1.525, 0.275), (0.055, 0.105, 0.012), DARK, 0, None),
+    ("eye_pupil_right", (0.125, 1.525, 0.275), (0.055, 0.105, 0.012), DARK, 0, None),
+    ("eye_glint_left", (-0.145, 1.575, 0.286), (0.038, 0.052, 0.01), WHITE, 0, None),
+    ("eye_glint_right", (0.105, 1.575, 0.286), (0.038, 0.052, 0.01), WHITE, 0, None),
+    ("eye_sparkle_left", (-0.105, 1.49, 0.286), (0.025, 0.032, 0.01), WHITE, 0, None),
+    ("eye_sparkle_right", (0.145, 1.49, 0.286), (0.025, 0.032, 0.01), WHITE, 0, None),
+    ("lash_left", (-0.155, 1.625, 0.27), (0.145, 0.032, 0.022), DARK, 16, (-0.155, 1.625, 0.27)),
+    ("lash_right", (0.155, 1.625, 0.27), (0.145, 0.032, 0.022), DARK, -16, (0.155, 1.625, 0.27)),
+    ("lash_tip_left", (-0.215, 1.645, 0.27), (0.055, 0.024, 0.02), DARK, 42, (-0.215, 1.645, 0.27)),
+    ("lash_tip_right", (0.215, 1.645, 0.27), (0.055, 0.024, 0.02), DARK, -42, (0.215, 1.645, 0.27)),
+    ("brow_left", (-0.13, 1.665, 0.262), (0.13, 0.022, 0.018), BROW, 7, (-0.13, 1.665, 0.262)),
+    ("brow_right", (0.13, 1.665, 0.262), (0.13, 0.022, 0.018), BROW, -7, (0.13, 1.665, 0.262)),
+    ("nose", (0, 1.455, 0.265), (0.045, 0.055, 0.025), SKIN_DARK, 0, None),
+    ("cheek_left", (-0.185, 1.43, 0.258), (0.115, 0.065, 0.016), CHEEK, 0, None),
+    ("cheek_right", (0.185, 1.43, 0.258), (0.115, 0.065, 0.016), CHEEK, 0, None),
+    ("mouth", (0, 1.385, 0.262), (0.085, 0.038, 0.02), MOUTH, 0, None),
+    ("mouth_highlight", (0, 1.398, 0.276), (0.045, 0.014, 0.008), WHITE, 0, None),
     # Ikat leher hitam model tattoo bersilang: band leher + dua strip menyilang
     ("choker", (0, 1.335, 0), (0.27, 0.055, 0.27), BLACK, 0, None),
     ("neck_cross_a", (0, 1.235, 0.185), (0.045, 0.24, 0.025), BLACK, 38, (0, 1.235, 0.185)),

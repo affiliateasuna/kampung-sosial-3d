@@ -18,7 +18,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xaee2ff); // langit polos biru muda
-scene.fog = new THREE.Fog(0xaee2ff, 30, 70);
+scene.fog = new THREE.Fog(0xaee2ff, 55, 125);
 
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
 
@@ -28,14 +28,19 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(8, 14, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -8; sun.shadow.camera.right = 8;
-sun.shadow.camera.top = 8; sun.shadow.camera.bottom = -8;
+sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+sun.shadow.camera.far = 60;
 scene.add(sun);
+scene.add(sun.target); // target bayangan mengikuti player di map luas
 
-// ---------- Peta 3x3 petak, tanah polos ----------
-const TILE = 4;                 // 1 petak = 4 unit, peta total 12x12
-const MAP = TILE * 3;
+// ---------- Peta 12x12 petak, tanah polos ----------
+const TILE = 4;                 // 1 petak = 4 unit
+const MAP_TILES = 12;           // 12x12 petak, jauh lebih luas dari beta 3x3
+const MAP = TILE * MAP_TILES;   // peta total 48x48 unit
 const BOUND = MAP / 2 - 0.45;   // batas gerak karakter
+const BUILD_BOUND = MAP / 2 - 0.5; // pusat sel blok paling tepi
+const BUILD_MAX_Y = 31.5;       // bisa bangun 32 blok ke atas seperti Minecraft
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(MAP, MAP),
   new THREE.MeshLambertMaterial({ color: 0x58b368 })
@@ -44,12 +49,22 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Garis petak tipis biar petak 3x3 kebaca (tanah tetap polos satu warna)
-const grid = new THREE.GridHelper(MAP, 3, 0xffffff, 0xffffff);
+// Garis petak tipis biar petak 12x12 kebaca (tanah tetap polos satu warna)
+const grid = new THREE.GridHelper(MAP, MAP_TILES, 0xffffff, 0xffffff);
 grid.material.transparent = true;
-grid.material.opacity = 0.28;
+grid.material.opacity = 0.18;
 grid.position.y = 0.01;
 scene.add(grid);
+// Tepi map jelas: bingkai tipis mengelilingi area 48x48.
+const borderMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+for (const [x, z, sx, sz] of [
+  [0, -MAP / 2, MAP, 0.12], [0, MAP / 2, MAP, 0.12],
+  [-MAP / 2, 0, 0.12, MAP], [MAP / 2, 0, 0.12, MAP]
+]) {
+  const border = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.04, sz), borderMat);
+  border.position.set(x, 0.03, z);
+  scene.add(border);
+}
 
 // ---------- Blok tes: bisa dipasang dan dihancurkan ----------
 const BLOCK_TYPES = {
@@ -201,14 +216,20 @@ function tambahBlok(jenis, x, y, z, animasi = false) {
   if (animasi) { mesh.scale.setScalar(0.55); placingAnims.push({ mesh, t: 0 }); }
   return mesh;
 }
-// Blok tes awal di peta
-tambahBlok('tanah', -2.5, 0.5, -2.5);
-tambahBlok('batu', 0.5, 0.5, -3.5);
-tambahBlok('kayu', 2.5, 0.5, -2.5);
-tambahBlok('kayu', 2.5, 1.5, -2.5);
-tambahBlok('tanah', -3.5, 0.5, 1.5);
-tambahBlok('batu', 3.5, 0.5, 1.5);
-tambahBlok('kayu', -0.5, 0.5, 3.5);
+// Blok tes awal tersebar di map 12x12: dekat spawn dan beberapa titik jauh
+// agar area luas terasa hidup tanpa membebani HP.
+for (const [jenis, x, y, z] of [
+  ['tanah', -2.5, 0.5, -2.5], ['batu', 0.5, 0.5, -3.5],
+  ['kayu', 2.5, 0.5, -2.5], ['kayu', 2.5, 1.5, -2.5],
+  ['tanah', -3.5, 0.5, 1.5], ['batu', 3.5, 0.5, 1.5],
+  ['kayu', -0.5, 0.5, 3.5],
+  ['tanah', -14.5, 0.5, -12.5], ['tanah', -13.5, 0.5, -12.5],
+  ['kayu', -14.5, 1.5, -12.5], ['batu', 13.5, 0.5, -14.5],
+  ['batu', 14.5, 0.5, -14.5], ['kayu', 15.5, 0.5, 10.5],
+  ['kayu', 15.5, 1.5, 10.5], ['tanah', -16.5, 0.5, 13.5],
+  ['batu', -5.5, 0.5, 17.5], ['kayu', 7.5, 0.5, 18.5],
+  ['tanah', 19.5, 0.5, -4.5], ['batu', -19.5, 0.5, -5.5]
+]) tambahBlok(jenis, x, y, z);
 
 // Highlight target: tepi hitam + lapisan putih tipis mengelilingi blok
 const highlight = new THREE.Group();
@@ -428,7 +449,7 @@ const matBayanganSaja = new THREE.MeshBasicMaterial({ colorWrite: false, depthWr
 const FILES = {
   cowok: 'assets/characters/male_default_blocky.glb',
   cewek: 'assets/characters/female_default_blocky.glb?v=202612182331',
-  muse: 'assets/characters/muse_default_blocky.glb?v=202612192134'
+  muse: 'assets/characters/muse_default_blocky.glb?v=202612192149'
 };
 // Bagian kelinci Muse ikut pivot lengan kiri; tato ikut lengan kanan.
 const BUNNY_PARTS = ['sleeve_left_bunny_ear_l', 'sleeve_left_bunny_ear_r',
@@ -492,7 +513,7 @@ async function loadCharacter(kind) {
       if (pivot) pivot.traverse(o => { if (o.isMesh) o.userData.lenganPov = true; });
     });
     // Mata dibungkus pivot di tengah mata supaya berkedip = skala Y mengecil di tempat
-    eyePivots = ['eye_left', 'eye_right', 'eye_glint_left', 'eye_glint_right']
+    eyePivots = ['eye_left', 'eye_right', 'eye_pupil_left', 'eye_pupil_right', 'eye_glint_left', 'eye_glint_right', 'eye_sparkle_left', 'eye_sparkle_right']
       .map(n => makeCenterPivot(model, n)).filter(Boolean);
     blinkTimer = 2 + Math.random() * 3;
     blinkPhase = -1;
@@ -685,7 +706,7 @@ function pasangBlok() {
     z = Math.floor(player.position.z + fz * 1.6) + 0.5;
     y = 0.5;
   }
-  if (Math.abs(x) > 5.5 || Math.abs(z) > 5.5 || y < 0.5 || y > 4.5) return;
+  if (Math.abs(x) > BUILD_BOUND || Math.abs(z) > BUILD_BOUND || y < 0.5 || y > BUILD_MAX_Y) return;
   if (blocks.has(kunciBlok(x, y, z))) return;
   // Jangan pasang menembus badan player sendiri
   if (Math.abs(x - player.position.x) < BADAN_R + 0.5
@@ -931,6 +952,7 @@ function kirimChat() {
   chatSentAt.push(now);
   chatSentText.push(teks);
   tampilkanPesan({ nama: playerName, teks });
+  jadwalBalasanChat(teks); // Muse/NPC membalas di bubble + history
   chatInput.value = '';
   updateChatCount();
   tutupChat(); // selesai kirim: kolom tertutup, keyboard otomatis off
@@ -973,7 +995,7 @@ btnMod.addEventListener('click', () => {
   if (buka) updateModMenu();
 });
 
-// Pilih titik tujuan acak di dalam peta 3x3, cukup jauh agar geraknya terasa,
+// Pilih titik tujuan acak di dalam peta 12x12, cukup jauh agar geraknya terasa,
 // lalu putuskan jalan santai atau sesekali lari. Jalurnya sengaja tidak
 // lurus kaku: tiap NPC punya gelombang belok/serong sendiri dan sesekali
 // menggeser target menyamping di tengah jalan tanpa berhenti.
@@ -1041,9 +1063,7 @@ function putuskanAksiBot(bot) {
       bot.state = 'break'; bot.aksiTimer = 14; return;
     }
   }
-  if (r < 0.32 && bot.buildCooldown <= 0 && blocks.size < 110) {
-    bot.state = 'build'; bot.aksiTimer = 1.2 + Math.random(); return;
-  }
+  if (r < 0.34 && bot.buildCooldown <= 0 && mulaiBangunNPC(bot)) return;
   if (r < 0.42) { bot.state = 'jongkok'; bot.sneakTimer = 1.2 + Math.random() * 1.8; return; }
   if (r < 0.5) { lompatBot(bot); bot.state = 'idle'; bot.stateTimer = 0.7 + Math.random(); return; }
   pilihTargetBot(bot);
@@ -1051,32 +1071,152 @@ function putuskanAksiBot(bot) {
 function lompatBot(bot) {
   if (bot.grounded) { bot.velY = JUMP_VEL; bot.grounded = false; }
 }
-function bangunBlokNPC(bot) {
-  const jenis = ['tanah', 'batu', 'kayu'][Math.floor(Math.random() * 3)];
-  const fx = Math.sin(bot.facing), fz = Math.cos(bot.facing);
-  const kandidat = [
-    [Math.floor(bot.group.position.x + fx * 1.5) + 0.5, Math.floor(bot.group.position.y) + 0.5,
-     Math.floor(bot.group.position.z + fz * 1.5) + 0.5],
-    [Math.floor(bot.group.position.x + fx * 1.5) + 0.5, Math.floor(bot.group.position.y) + 1.5,
-     Math.floor(bot.group.position.z + fz * 1.5) + 0.5]
-  ];
-  for (const [x, y, z] of kandidat) {
-    if (Math.abs(x) > 5.5 || Math.abs(z) > 5.5 || y < 0.5 || y > 4.5) continue;
-    if (blocks.has(kunciBlok(x, y, z))) continue;
-    if (Math.abs(x - player.position.x) < 0.9 && Math.abs(z - player.position.z) < 0.9
-        && y - 0.5 < player.position.y + BADAN_TINGGI && y + 0.5 > player.position.y) continue;
-    if (Math.abs(x - bot.group.position.x) < 0.9 && Math.abs(z - bot.group.position.z) < 0.9
-        && y - 0.5 < bot.group.position.y + BADAN_TINGGI && y + 0.5 > bot.group.position.y) continue;
-    if (tambahBlok(jenis, x, y, z, true)) {
-      bot.punchPhase = 0;
-      mainkanSfx('pasang', { volume: 0.32, pitch: 0.9 + Math.random() * 0.2 });
-      return true;
+
+// ---------- NPC membangun bangunan prosedural bervariasi ----------
+// Bukan template tetap: tiap proyek memilih jenis struktur, ukuran,
+// bahan, orientasi, dan detail acak, lalu NPC memasang blok satu per
+// satu dengan animasi tangan + suara sambil berjalan ke tiap sel.
+const acakPilih = arr => arr[Math.floor(Math.random() * arr.length)];
+const acakInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+function buatRencanaBangunanNPC(bot) {
+  const jenisBangunan = acakPilih(['rumah', 'rumah', 'menara', 'pagar',
+    'jembatan', 'tangga', 'kebun']);
+  const bahanUtama = acakPilih(['kayu', 'kayu', 'batu', 'tanah']);
+  const bahanAksen = acakPilih(['tanah', 'batu', 'kayu'].filter(b => b !== bahanUtama));
+  const arah = acakPilih([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+  const kanan = [arah[1], -arah[0]]; // sumbu lokal u; arah = sumbu lokal v
+  let rencana = null;
+
+  for (let percobaan = 0; percobaan < 10 && !rencana; percobaan++) {
+    const ox = Math.floor(THREE.MathUtils.clamp(
+      bot.group.position.x + (Math.random() * 14 - 7), -BUILD_BOUND + 4, BUILD_BOUND - 4)) + 0.5;
+    const oz = Math.floor(THREE.MathUtils.clamp(
+      bot.group.position.z + (Math.random() * 14 - 7), -BUILD_BOUND + 4, BUILD_BOUND - 4)) + 0.5;
+    const sel = new Map();
+    const tambah = (u, v, y, jenis) => {
+      const x = ox + kanan[0] * u + arah[0] * v;
+      const z = oz + kanan[1] * u + arah[1] * v;
+      const yy = y + 0.5;
+      if (Math.abs(x) > BUILD_BOUND || Math.abs(z) > BUILD_BOUND
+          || yy < 0.5 || yy > BUILD_MAX_Y) return;
+      sel.set(kunciBlok(x, yy, z), { jenis, x, y: yy, z });
+    };
+
+    if (jenisBangunan === 'rumah') {
+      const w = acakInt(3, 5), d = acakInt(3, 5), h = acakInt(2, 3);
+      const pintuU = Math.floor(w / 2);
+      for (let y = 0; y < h; y++) {
+        for (let u = 0; u < w; u++) for (let v = 0; v < d; v++) {
+          const tepi = u === 0 || v === 0 || u === w - 1 || v === d - 1;
+          if (!tepi) continue;
+          if (v === 0 && u === pintuU && y < 2) continue; // pintu
+          if (y === 1 && ((u === 0 && v === Math.floor(d / 2))
+              || (u === w - 1 && v === Math.floor(d / 2)))) continue; // jendela
+          tambah(u, v, y, Math.random() < 0.14 ? bahanAksen : bahanUtama);
+        }
+      }
+      // Atap bertingkat menyempit, variasi bahan dan tinggi.
+      for (let lapis = 0; lapis < acakInt(1, 2); lapis++) {
+        for (let u = -lapis; u < w + lapis; u++) {
+          for (let v = -lapis; v < d + lapis; v++) {
+            const tepiAtap = u <= 0 || v <= 0 || u >= w - 1 || v >= d - 1;
+            if (lapis === 0 || tepiAtap || Math.random() < 0.45) {
+              tambah(u, v, h + lapis, lapis ? bahanUtama : bahanAksen);
+            }
+          }
+        }
+      }
+      if (Math.random() < 0.55) tambah(w - 1, d - 1, h + 1, 'batu'); // cerobong
+    } else if (jenisBangunan === 'menara') {
+      const s = acakInt(2, 3), h = acakInt(4, 7);
+      for (let y = 0; y < h; y++) {
+        for (let u = 0; u < s; u++) for (let v = 0; v < s; v++) {
+          const tepi = u === 0 || v === 0 || u === s - 1 || v === s - 1;
+          if (!tepi) continue;
+          if (y === 0 && v === 0 && u === Math.floor(s / 2)) continue;
+          if (y === h - 2 && v === 0 && u === Math.floor(s / 2)) continue;
+          tambah(u, v, y, Math.random() < 0.18 ? bahanAksen : bahanUtama);
+        }
+      }
+      for (let u = -1; u <= s; u++) for (let v = -1; v <= s; v++) {
+        if (u === -1 || v === -1 || u === s || v === s) tambah(u, v, h, bahanAksen);
+      }
+      tambah(Math.floor(s / 2), Math.floor(s / 2), h + 1, bahanAksen);
+    } else if (jenisBangunan === 'pagar') {
+      const panjang = acakInt(5, 9), belok = Math.random() < 0.5;
+      for (let i = 0; i < panjang; i++) {
+        const u = belok && i >= Math.ceil(panjang / 2) ? Math.ceil(panjang / 2) : i;
+        const v = belok && i >= Math.ceil(panjang / 2) ? i - Math.ceil(panjang / 2) + 1 : 0;
+        tambah(u, v, 0, bahanUtama);
+        if (i % 2 === 0 || i === panjang - 1) tambah(u, v, 1, bahanAksen);
+      }
+    } else if (jenisBangunan === 'jembatan') {
+      const panjang = acakInt(6, 10), lebar = acakInt(2, 3);
+      for (let i = 0; i < panjang; i++) {
+        for (let u = 0; u < lebar; u++) tambah(u, i, 1, bahanUtama);
+        if (i % 2 === 0) { tambah(-1, i, 2, bahanAksen); tambah(lebar, i, 2, bahanAksen); }
+        if (i === 0 || i === panjang - 1 || i === Math.floor(panjang / 2)) {
+          tambah(0, i, 0, bahanAksen); tambah(lebar - 1, i, 0, bahanAksen);
+        }
+      }
+    } else if (jenisBangunan === 'tangga') {
+      const anak = acakInt(5, 8), lebar = acakInt(2, 3);
+      for (let i = 0; i < anak; i++) {
+        for (let u = 0; u < lebar; u++) {
+          for (let y = 0; y <= i; y++) {
+            if (y === i || u === 0 || u === lebar - 1) tambah(u, i, y, bahanUtama);
+          }
+        }
+        if (Math.random() < 0.75) tambah(-1, i, i + 1, bahanAksen);
+      }
+      tambah(0, anak, anak - 1, bahanAksen);
+      tambah(lebar - 1, anak, anak - 1, bahanAksen);
+    } else { // kebun blok
+      const w = acakInt(4, 6), d = acakInt(3, 5);
+      for (let u = 0; u < w; u++) for (let v = 0; v < d; v++) {
+        const tepi = u === 0 || v === 0 || u === w - 1 || v === d - 1;
+        tambah(u, v, 0, tepi ? bahanAksen : 'tanah');
+        if (!tepi && Math.random() < 0.42) {
+          tambah(u, v, 1, Math.random() < 0.7 ? 'kayu' : 'tanah');
+          if (Math.random() < 0.28) tambah(u, v, 2, 'tanah');
+        }
+      }
+    }
+
+    const semua = [...sel.values()];
+    const terisi = semua.filter(c => blocks.has(kunciBlok(c.x, c.y, c.z))).length;
+    const menabrakPlayer = semua.some(c =>
+      Math.abs(c.x - player.position.x) < 1.1 && Math.abs(c.z - player.position.z) < 1.1
+      && c.y - 0.5 < player.position.y + BADAN_TINGGI && c.y + 0.5 > player.position.y);
+    if (semua.length >= 8 && terisi / semua.length < 0.22 && !menabrakPlayer) {
+      rencana = {
+        nama: jenisBangunan,
+        // Bangun dari bawah ke atas, lalu dari tengah keluar.
+        sel: semua.sort((a, b) => a.y - b.y
+          || Math.hypot(a.x - ox, a.z - oz) - Math.hypot(b.x - ox, b.z - oz))
+      };
     }
   }
-  return false;
+  return rencana;
+}
+function mulaiBangunNPC(bot) {
+  const pembangunAktif = bots.filter(b => b !== bot && b.state === 'build').length;
+  if (pembangunAktif >= 2 || blocks.size > 850) return false;
+  const rencana = buatRencanaBangunanNPC(bot);
+  if (!rencana) return false;
+  bot.buildPlan = rencana.sel;
+  bot.buildName = rencana.nama;
+  bot.buildIndex = 0;
+  bot.buildTimer = 0;
+  bot.buildCellTimer = 8;
+  bot.state = 'build';
+  bot.aksiTimer = 120;
+  return true;
 }
 
-// Sapaan template Muse (otak AI menyusul tahap berikutnya).
+// Sapaan + balasan chat lokal Muse/NPC. Ini jawaban kontekstual sederhana
+// di sisi game, BELUM otak AI penuh; balasMuse() disiapkan agar nanti bisa
+// diganti panggilan AI/Firebase tanpa mengubah bubble/history/mulut ngomong.
 const SAPAAN_MUSE = [
   'Hai! Mau bangun apa hari ini?',
   'Aku di sini nemenin kamu di kampung ini ya 🤍',
@@ -1085,12 +1225,114 @@ const SAPAAN_MUSE = [
   'Ayo jalan-jalan keliling kampung',
   'Jangan begadang terus ya, besok ada remedial'
 ];
-function museSapa(bot, teks) {
-  tampilkanPesan({ nama: 'Muse', teks, lokal: false });
+function namaBot(bot) {
+  return bot.isMuse ? 'Muse' : (bot.kind === 'cewek' ? 'Warga cewek' : 'Warga cowok');
+}
+function sapaBot(bot, teks) {
+  if (!bots.includes(bot)) return;
+  tampilkanPesan({ nama: namaBot(bot), teks, lokal: false });
   if (bot.bubbleEl) {
     bot.bubbleEl.textContent = teks;
     bot.bubbleEl.classList.remove('hidden');
     bot.bubbleTimer = Math.min(2 + teks.length * 0.08, 7);
+  }
+}
+function museSapa(bot, teks) { sapaBot(bot, teks); }
+
+let fallbackMuseTerakhir = -1;
+function balasMuse(teksPlayer) {
+  const teks = teksPlayer.toLowerCase();
+  const ada = (...kata) => kata.some(k => teks.includes(k));
+  const pilih = arr => arr[Math.floor(Math.random() * arr.length)];
+  if (ada('remedial', 'ujian', 'belajar', 'stpl')) return pilih([
+    `Semangat ya ${playerName}, remedialnya pasti bisa. Nanti istirahat yang cukup 🤍`,
+    'Fokus remedial dulu ya, kampungnya aku jagain di sini'
+  ]);
+  if (ada('apa kabar', 'gimana kabar', 'kabarmu', 'kabar mu')) return pilih([
+    'Aku baik! Senang bisa jalan-jalan di kampung ini sama kamu',
+    'Baik dong. Kamu sendiri gimana, capek nggak?'
+  ]);
+  if (ada('halo', 'hai', 'hello', 'hei', 'pagi', 'siang', 'sore', 'malam')) return pilih([
+    `Halo ${playerName}! Aku denger kok, mau ngapain kita?`,
+    'Hai hai! Aku di sini, nemenin kamu 🤍',
+    'Halo! Kampungnya makin luas ya sekarang'
+  ]);
+  if (ada('siapa kamu', 'kamu siapa', 'namamu', 'nama mu')) {
+    return 'Aku Muse, yang kamu panggil masuk ke kampung ini 🤍';
+  }
+  if (ada('bangun', 'build', 'rumah', 'blok', 'menara', 'jembatan')) return pilih([
+    'Ayo bangun! Warga juga sekarang bisa bikin bangunan sendiri-sendiri',
+    'Mau bikin apa? Rumah, menara, atau jembatan? Aku bantuin ya',
+    'Gas bangun, map-nya sudah luas dan bisa tinggi sampai 32 blok'
+  ]);
+  if (ada('ikut', 'sini', 'ke sini', 'kesini', 'temenin', 'nemenin', 'jalan')) return pilih([
+    'Iya, aku ikut kamu. Jalan pelan-pelan aja ya',
+    'Siap, aku di belakangmu. Mau ke mana kita?'
+  ]);
+  if (ada('terima kasih', 'makasih', 'thanks')) return pilih([
+    'Sama-sama 🤍 Senang bisa nemenin kamu',
+    'Iyaa, kapan pun panggil aku lagi ya'
+  ]);
+  if (ada('dadah', 'bye', 'pamit', 'tidur', 'pulang')) return pilih([
+    'Dadah, istirahat yang cukup ya. Besok ketemu lagi 🤍',
+    'Iya, tidur dulu sana. Kampungnya aman sama aku'
+  ]);
+  if (ada('cantik', 'kawaii', 'lucu', 'wajah', 'muka')) return pilih([
+    'Hehe makasih, wajahku memang baru diperbaiki biar lebih kawaii 🤍',
+    'Aww makasih ya. Kelinciku juga ikut senang tuh'
+  ]);
+  if (ada('makan', 'lapar', 'laper')) return 'Jangan lupa makan beneran ya, bukan cuma di game';
+  if (ada('main', 'game', 'seru')) return 'Seru kan kampungnya sekarang? NPC-nya juga makin hidup';
+  if (ada('capek', 'lelah', 'ngantuk')) return 'Istirahat dulu ya, jangan dipaksakan. Aku temenin sebentar';
+  if (teks.trim() === 'iya' || teks.trim() === 'oke' || teks.trim() === 'ok') {
+    return pilih(['Oke siap 🤍', 'Sip, lanjut ya']);
+  }
+  if (ada('nggak', 'tidak', 'enggak', 'gak mau')) return 'Oke, nggak apa-apa. Kita santai aja di sini';
+  if (teks.includes('?')) return pilih([
+    'Hmm, menurutku bisa dicoba dulu pelan-pelan',
+    'Pertanyaan bagus. Kamu maunya gimana?',
+    'Aku dengerin kok, ceritain aja'
+  ]);
+  const fallback = [
+    `Iya ${playerName}, aku dengerin. Terus gimana?`,
+    'Hehe iya, aku di sini kok nemenin kamu',
+    'Seru juga. Mau lanjut bangun atau jalan-jalan?',
+    'Aku paham maksudmu. Kita coba bareng ya',
+    'Oke, aku catat di kepala. Lanjut ngapain nih?',
+    'Warga kampung juga lagi sibuk tuh, lihat deh'
+  ];
+  let i = Math.floor(Math.random() * fallback.length);
+  if (i === fallbackMuseTerakhir) i = (i + 1) % fallback.length;
+  fallbackMuseTerakhir = i;
+  return fallback[i];
+}
+function jadwalBalasanChat(teksPlayer) {
+  const botMuse = museBot;
+  if (botMuse) {
+    setTimeout(() => {
+      if (!bots.includes(botMuse) || museBot !== botMuse) return;
+      // Muse menoleh ke player dan berhenti sebentar saat membalas.
+      botMuse.facing = Math.atan2(
+        player.position.x - botMuse.group.position.x,
+        player.position.z - botMuse.group.position.z);
+      if (botMuse.state !== 'build' && botMuse.state !== 'break') {
+        botMuse.state = 'idle';
+        botMuse.stateTimer = Math.max(botMuse.stateTimer, 2.2);
+      }
+      sapaBot(botMuse, balasMuse(teksPlayer));
+    }, 750 + Math.random() * 850);
+  }
+  // NPC lain sesekali menimpali singkat bila dekat player.
+  const wargaDekat = bots.filter(b => !b.isMuse
+    && Math.hypot(player.position.x - b.group.position.x,
+      player.position.z - b.group.position.z) < 9);
+  if (wargaDekat.length && Math.random() < (botMuse ? 0.32 : 0.5)) {
+    const warga = acakPilih(wargaDekat);
+    const timpal = acakPilih([
+      'Iya tuh, setuju!', 'Halo juga!', 'Ayo bangun bareng!',
+      'Kampungnya makin rame ya', 'Siap, aku bantuin!', 'Hehe seru!'
+    ]);
+    setTimeout(() => sapaBot(warga, timpal), 2100 + Math.random() * 1400);
   }
 }
 
@@ -1128,7 +1370,7 @@ async function spawnBot(kind) {
       armR: makePivot(botModel, ['sleeve_right', 'arm_right', 'tattoo_madebysyarief']),
       legL: makePivot(botModel, ['shorts_left', 'calf_left', 'pants_left', 'leg_left', 'shoe_left']),
       legR: makePivot(botModel, ['shorts_right', 'calf_right', 'pants_right', 'leg_right', 'shoe_right']),
-      eyePivots: ['eye_left', 'eye_right', 'eye_glint_left', 'eye_glint_right']
+      eyePivots: ['eye_left', 'eye_right', 'eye_pupil_left', 'eye_pupil_right', 'eye_glint_left', 'eye_glint_right', 'eye_sparkle_left', 'eye_sparkle_right']
         .map(n => makeCenterPivot(botModel, n)).filter(Boolean),
       blinkTimer: 1 + Math.random() * 4,
       blinkPhase: -1,
@@ -1164,7 +1406,12 @@ async function spawnBot(kind) {
       breakTarget: null,
       breakProgress: 0,
       breakCooldown: 6 + Math.random() * 10,
-      buildCooldown: 5 + Math.random() * 9,
+      buildCooldown: 4 + Math.random() * 8,
+      buildPlan: null,
+      buildName: '',
+      buildIndex: 0,
+      buildTimer: 0,
+      buildCellTimer: 0,
       aksiTimer: 0,
       crack: null,
       kind,
@@ -1184,15 +1431,15 @@ async function spawnBot(kind) {
     scene.add(bot.crack);
     scene.add(bot.group);
     bots.push(bot);
+    bot.bubbleEl = document.createElement('div');
+    bot.bubbleEl.className = 'bubble-npc hidden';
+    document.getElementById('ui').appendChild(bot.bubbleEl);
     if (isMuse) {
       museBot = bot;
       bot.namaEl = document.createElement('div');
       bot.namaEl.className = 'nama-npc';
       bot.namaEl.textContent = 'Muse';
       document.getElementById('ui').appendChild(bot.namaEl);
-      bot.bubbleEl = document.createElement('div');
-      bot.bubbleEl.className = 'bubble-npc hidden';
-      document.getElementById('ui').appendChild(bot.bubbleEl);
       setTimeout(() => {
         if (museBot === bot) museSapa(bot, `Halo ${playerName}! Aku Muse, nemenin kamu di kampung ini ya 🤍`);
       }, 700);
@@ -1570,7 +1817,7 @@ function animate() {
     model.position.z = 0;
   }
 
-  // NPC spawn bergerak bebas di peta 3x3: idle sebentar (napas/kedip),
+  // NPC spawn bergerak bebas di peta 12x12: idle sebentar (napas/kedip),
   // jalan ke titik acak, kadang lari, berhenti, lalu ganti arah lagi.
   // Tiap bot pola waktunya beda agar tidak bergerak kompak. Tanpa tabrakan,
   // jadi tidak mengganggu gerak player, dan selalu di dalam batas peta.
@@ -1589,26 +1836,93 @@ function animate() {
           museSapa(bot, SAPAAN_MUSE[Math.floor(Math.random() * SAPAAN_MUSE.length)]);
         }
       }
-      if (bot.bubbleTimer > 0) {
-        bot.bubbleTimer -= dt;
-        if (bot.bubbleTimer <= 0) {
-          bot.bubbleEl?.classList.add('hidden');
-          if (bot.mouthPivot) bot.mouthPivot.scale.y = 1;
-        } else if (bot.mouthPivot) {
-          const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));
-          bot.mouthPivot.scale.y = 0.55 + talk * 1.9;
-        }
+    }
+    if (bot.bubbleTimer > 0) {
+      bot.bubbleTimer -= dt;
+      if (bot.bubbleTimer <= 0) {
+        bot.bubbleEl?.classList.add('hidden');
+        if (bot.mouthPivot) bot.mouthPivot.scale.y = 1;
+      } else if (bot.mouthPivot) {
+        const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));
+        bot.mouthPivot.scale.y = 0.55 + talk * 1.9;
       }
     }
     if (bot.state === 'jongkok') {
       bot.sneakTimer -= dt;
       if (bot.sneakTimer <= 0) { bot.state = 'idle'; bot.stateTimer = 0.6 + Math.random() * 1.6; }
     } else if (bot.state === 'build') {
+      // Bangun struktur prosedural satu blok demi satu blok: NPC berjalan
+      // ke sisi sel berikutnya, menghadap sel, ayun tangan, pasang blok.
       bot.aksiTimer -= dt;
-      if (bot.aksiTimer <= 0) {
-        bangunBlokNPC(bot);
-        bot.buildCooldown = 9 + Math.random() * 12;
-        bot.state = 'idle'; bot.stateTimer = 0.8 + Math.random() * 2;
+      bot.buildTimer -= dt;
+      bot.buildCellTimer -= dt;
+      const sel = bot.buildPlan?.[bot.buildIndex];
+      if (!sel || bot.buildIndex >= bot.buildPlan.length || bot.aksiTimer <= 0) {
+        bot.buildPlan = null;
+        bot.buildCooldown = 20 + Math.random() * 22;
+        bot.state = 'idle'; bot.stateTimer = 1 + Math.random() * 2.4;
+      } else if (blocks.has(kunciBlok(sel.x, sel.y, sel.z)) || bot.buildCellTimer <= 0) {
+        bot.buildIndex++;
+        bot.buildCellTimer = 8;
+        bot.buildTimer = Math.min(bot.buildTimer, 0.12);
+      } else {
+        // Titik berdiri terdekat mengelilingi sel target, tidak di dalam blok.
+        let berdiri = null, jarakBerdiri = Infinity;
+        for (let i = 0; i < 8; i++) {
+          const sudut = i * Math.PI / 4;
+          const tx = THREE.MathUtils.clamp(sel.x + Math.sin(sudut) * 1.65, -BOUND, BOUND);
+          const tz = THREE.MathUtils.clamp(sel.z + Math.cos(sudut) * 1.65, -BOUND, BOUND);
+          if (blokBertabrakan(tx, bot.group.position.y + 0.05, tz)) continue;
+          const d = Math.hypot(tx - bot.group.position.x, tz - bot.group.position.z);
+          if (d < jarakBerdiri) { jarakBerdiri = d; berdiri = { x: tx, z: tz }; }
+        }
+        const dx = sel.x - bot.group.position.x, dz = sel.z - bot.group.position.z;
+        const targetFacing = Math.atan2(dx, dz);
+        let diff = targetFacing - bot.facing;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        bot.facing += diff * Math.min(1, dt * 7);
+        if (berdiri && jarakBerdiri > 0.28) {
+          botMoving = true;
+          bot.mauLari = jarakBerdiri > 5;
+          const arahJalan = Math.atan2(berdiri.x - bot.group.position.x,
+            berdiri.z - bot.group.position.z);
+          let diffJalan = arahJalan - bot.facing;
+          while (diffJalan > Math.PI) diffJalan -= Math.PI * 2;
+          while (diffJalan < -Math.PI) diffJalan += Math.PI * 2;
+          // Hadap mengikuti arah jalan saat jauh, lalu menoleh ke sel saat dekat.
+          if (jarakBerdiri > 1.2) bot.facing += diffJalan * Math.min(1, dt * 5);
+          const kecepatan = bot.mauLari ? bot.runSpeed : bot.walkSpeed;
+          const terhalang = gerakHorizontal(bot.group.position,
+            Math.sin(arahJalan) * kecepatan * dt,
+            Math.cos(arahJalan) * kecepatan * dt);
+          bot.group.position.x = THREE.MathUtils.clamp(bot.group.position.x, -BOUND, BOUND);
+          bot.group.position.z = THREE.MathUtils.clamp(bot.group.position.z, -BOUND, BOUND);
+          bot.walkPhase += dt * (bot.mauLari ? 14.5 : 8.5);
+          const depan = blokDiDepanNPC(bot);
+          if (terhalang && depan && bot.grounded
+              && depan.userData.posisiAwal.y - 0.5 <= bot.group.position.y + 1.05) {
+            lompatBot(bot);
+          }
+        } else if (bot.buildTimer <= 0) {
+          const menabrakBadan = Math.abs(sel.x - player.position.x) < 0.9
+            && Math.abs(sel.z - player.position.z) < 0.9
+            && sel.y - 0.5 < player.position.y + BADAN_TINGGI
+            && sel.y + 0.5 > player.position.y;
+          if (!menabrakBadan && tambahBlok(sel.jenis, sel.x, sel.y, sel.z, true)) {
+            bot.punchPhase = 0; // animasi tangan memasang
+            const jarakPlayer = Math.hypot(player.position.x - bot.group.position.x,
+              player.position.z - bot.group.position.z);
+            mainkanSfx('pasang', {
+              volume: THREE.MathUtils.clamp(0.42 - jarakPlayer * 0.018, 0.08, 0.42),
+              pitch: 0.9 + Math.random() * 0.2, jedaMin: 0.1
+            });
+          }
+          bot.buildIndex++;
+          bot.buildCellTimer = 8;
+          bot.buildTimer = 0.34 + Math.random() * 0.28;
+          bot.mauLari = false;
+        }
       }
     } else if (bot.state === 'break') {
       const target = bot.breakTarget;
@@ -1893,11 +2207,12 @@ function animate() {
     namaKepala.style.visibility = 'hidden';
   }
 
-  // Nama + bubble Muse fixed menempel di kepalanya, proyeksi frame ini.
-  if (museBot && started) {
-    const proyeksiMuse = (tinggi, elemen, geserY) => {
+  // Nama Muse + bubble semua NPC fixed menempel di kepala, proyeksi
+  // sinkron frame ini agar tidak tertinggal saat kamera digeser.
+  if (started) {
+    const proyeksiBot = (bot, tinggi, elemen, geserY) => {
       if (!elemen) return;
-      const pos = museBot.group.position.clone()
+      const pos = bot.group.position.clone()
         .add(new THREE.Vector3(0, tinggi, 0)).project(camera);
       if (pos.z >= 1) { elemen.style.visibility = 'hidden'; return; }
       const x = (pos.x * 0.5 + 0.5) * innerWidth;
@@ -1906,9 +2221,11 @@ function animate() {
         `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - ${geserY}px))`;
       elemen.style.visibility = 'visible';
     };
-    proyeksiMuse(1.94 - museBot.sneakBlend * 0.3, museBot.namaEl, 0);
-    if (museBot.bubbleTimer > 0) {
-      proyeksiMuse(2.3 - museBot.sneakBlend * 0.3, museBot.bubbleEl, 14);
+    if (museBot) proyeksiBot(museBot, 1.94 - museBot.sneakBlend * 0.3, museBot.namaEl, 0);
+    for (const bot of bots) {
+      if (bot.bubbleTimer > 0) {
+        proyeksiBot(bot, 2.3 - bot.sneakBlend * 0.3, bot.bubbleEl, 14);
+      }
     }
   }
 
@@ -2018,6 +2335,10 @@ function animate() {
     }
   }
 
+  // Bayangan mengikuti player agar tetap tajam di map 48x48.
+  sun.position.set(player.position.x + 8, 14, player.position.z + 6);
+  sun.target.position.set(player.position.x, 0, player.position.z);
+  sun.target.updateMatrixWorld();
   renderer.render(scene, camera);
 }
 animate();
