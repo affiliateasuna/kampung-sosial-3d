@@ -58,6 +58,8 @@ let blinkTimer = 2 + Math.random() * 3; // kedip pertama 2-5 detik
 let blinkPhase = -1;     // -1 = mata terbuka; >=0 = sedang berkedip
 let velY = 0;            // kecepatan vertikal lompat
 let grounded = true;     // menempel tanah (tidak bisa double jump)
+let jumpHeld = false;    // tombol Lompat/Space sedang ditahan = lompat terus saat mendarat
+let runBlend = 0;        // 0 = jalan, 1 = lari penuh (transisi halus)
 
 const loader = new GLTFLoader();
 const FILES = {
@@ -177,9 +179,17 @@ addEventListener('keydown', e => {
   // Saat mengetik chat/nama, tombol keyboard tidak menggerakkan karakter
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
   keys[e.key.toLowerCase()] = true;
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    jumpHeld = true; // ditahan = mendarat langsung lompat lagi
+    if (!e.repeat) jump();
+  }
 });
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('keyup', e => {
+  keys[e.key.toLowerCase()] = false;
+  if (e.code === 'Space') jumpHeld = false;
+});
+addEventListener('blur', () => { jumpHeld = false; for (const k in keys) keys[k] = false; });
 
 // Lompat: hanya dari tanah, gravitasi menarik turun lagi (tidak terbang/double jump)
 const GRAVITY = -18;
@@ -190,7 +200,15 @@ function jump() {
   grounded = false;
 }
 const btnLompat = document.getElementById('btn-lompat');
-btnLompat.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
+btnLompat.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  btnLompat.setPointerCapture(e.pointerId); // pointerup tetap ketangkap walau jari geser keluar tombol
+  jumpHeld = true; // ditahan = mendarat langsung lompat lagi, tanpa tekan ulang
+  jump();
+});
+const lepasLompat = () => { jumpHeld = false; };
+btnLompat.addEventListener('pointerup', lepasLompat);
+btnLompat.addEventListener('pointercancel', lepasLompat);
 
 const joy = { x: 0, y: 0, active: false };
 const joyEl = document.getElementById('joystick');
@@ -236,6 +254,7 @@ function updateChatCount() {
 chatInput.addEventListener('input', updateChatCount);
 chatInput.addEventListener('focus', () => {
   for (const k in keys) keys[k] = false; // jangan jalan sendiri saat mengetik
+  jumpHeld = false;
   joyEnd();
 });
 chatInput.addEventListener('keydown', e => {
@@ -512,6 +531,7 @@ function updateOrientation() {
   if (pausedPortrait) {
     // Berhentikan input supaya karakter tidak jalan sendiri di balik overlay
     for (const k in keys) keys[k] = false;
+    jumpHeld = false;
     joyEnd();
     pointers.clear();
     lastPinch = 0;
@@ -590,7 +610,8 @@ updateFullscreenButton();
 
 // ---------- Loop ----------
 const clock = new THREE.Clock();
-const SPEED = 3.2;
+const WALK_SPEED = 3.2;   // kecepatan jalan normal
+const RUN_SPEED = 5.8;    // kecepatan berlari (joystick penuh / Shift)
 
 function animate() {
   requestAnimationFrame(animate);
@@ -607,6 +628,14 @@ function animate() {
   const mag = Math.hypot(ix, iz);
   const moving = started && mag > 0.12;
 
+  // Berlari: joystick didorong penuh sampai tepi, atau Shift di keyboard.
+  // runBlend mengejar targetnya pelan-pelan supaya transisi jalan<->lari halus.
+  const joyMag = joy.active ? Math.hypot(joy.x, joy.y) : 0;
+  const mauLari = moving && (joyMag > 0.92 || keys['shift']);
+  runBlend += ((mauLari ? 1 : 0) - runBlend) * Math.min(1, dt * 6);
+  if (Math.abs(runBlend - (mauLari ? 1 : 0)) < 0.001) runBlend = mauLari ? 1 : 0;
+  const speed = THREE.MathUtils.lerp(WALK_SPEED, RUN_SPEED, runBlend);
+
   if (moving) {
     const nx = ix / Math.max(mag, 1), nz = iz / Math.max(mag, 1);
     // forward kamera di bidang tanah
@@ -614,14 +643,15 @@ function animate() {
     const rx = -fz, rz = fx;
     const vx = fx * nz + rx * nx;
     const vz = fz * nz + rz * nx;
-    player.position.x = THREE.MathUtils.clamp(player.position.x + vx * SPEED * dt, -BOUND, BOUND);
-    player.position.z = THREE.MathUtils.clamp(player.position.z + vz * SPEED * dt, -BOUND, BOUND);
+    player.position.x = THREE.MathUtils.clamp(player.position.x + vx * speed * dt, -BOUND, BOUND);
+    player.position.z = THREE.MathUtils.clamp(player.position.z + vz * speed * dt, -BOUND, BOUND);
     const target = Math.atan2(vx, vz);
     let diff = target - facing;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     facing += diff * Math.min(1, dt * 12);
-    walkPhase += dt * 9;
+    // Langkah lari lebih cepat daripada langkah jalan.
+    walkPhase += dt * THREE.MathUtils.lerp(9, 15, runBlend);
   } else {
     walkPhase += (Math.round(walkPhase / Math.PI) * Math.PI - walkPhase) * Math.min(1, dt * 10);
   }
@@ -645,11 +675,17 @@ function animate() {
       grounded = true; // mendarat
     }
   }
+  // Tombol Lompat/Space ditahan: begitu mendarat langsung lompat lagi
+  // terus-menerus, tanpa perlu tekan ulang. Lepas tombol = berhenti
+  // setelah lompatan terakhir mendarat. Tetap tidak bisa double jump.
+  if (jumpHeld && grounded) jump();
 
-  // Animasi jalan: ayun lengan/kaki berlawanan
+  // Animasi jalan/berlari: ayun lengan/kaki berlawanan; saat lari ayunannya
+  // lebih besar (runBlend 0 = jalan, 1 = lari penuh).
   const t = clock.elapsedTime;
   if (limbs) {
-    const s = Math.sin(walkPhase) * (moving ? 0.65 : 0);
+    const ampAyun = THREE.MathUtils.lerp(0.65, 1.05, runBlend);
+    const s = Math.sin(walkPhase) * (moving ? ampAyun : 0);
     // Bernapas: bahu/lengan naik-turun sangat halus saat diam
     const breathArm = moving ? 0 : Math.sin(t * 1.9) * 0.035;
     if (limbs.armL) { limbs.armL.rotation.x = s; limbs.armL.rotation.z = breathArm; }
@@ -664,9 +700,12 @@ function animate() {
     torso.scale.set(1 + breath * amp, 1, 1 + breath * amp * 1.4);
   }
   if (model) {
+    // Bobbing ringan saat jalan, lebih terasa saat berlari.
     model.position.y = moving
-      ? Math.abs(Math.sin(walkPhase)) * 0.05
+      ? Math.abs(Math.sin(walkPhase)) * THREE.MathUtils.lerp(0.05, 0.095, runBlend)
       : (breath * 0.5 + 0.5) * 0.012;
+    // Badan condong sedikit ke depan saat berlari, tegak lagi saat jalan/diam.
+    model.rotation.x = runBlend * 0.17;
   }
 
   // Bot spawn hanya idle: bernapas halus + berkedip, tidak jalan/chat,

@@ -3,6 +3,22 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 09.39 WIB — Animasi jalan/berlari + lompat ditahan
+- Animasi saat jalan: ayun lengan/kaki berlawanan natural dengan bobbing
+  ringan, kecepatan jalan normal.
+- Animasi saat berlari: joystick didorong penuh sampai tepi (atau Shift
+  di keyboard) membuat karakter berlari lebih cepat, ayunan lengan/kaki
+  lebih besar dan cepat, badan condong sedikit ke depan, bobbing lebih
+  terasa. Lepas dorongan penuh kembali jalan; transisi jalan-lari halus.
+  Bot spawn tetap idle, tidak berubah.
+- Tombol Lompat ditahan: selama tombol Lompat (sentuh) atau Space
+  ditahan, setiap karakter mendarat di tanah ia otomatis lompat lagi
+  terus-menerus tanpa perlu tekan ulang. Lepas tombol, lompatan terakhir
+  selesai mendarat lalu berhenti. Gravitasi tetap, tidak terbang, tidak
+  double jump di udara.
+- Petunjuk kontrol di layar diperbarui. Cache-busting CSS/JS diperbarui
+  ke `?v=202612190939`.
+
 ## 18 Desember 2026, 23.31 WIB — Lengan/kaki cewek lebih ramping, kulit lebih cerah
 - Lengan dan kaki karakter cewek dibuat sekitar 15-20% lebih ramping
   daripada karakter cowok, tetap proporsional dan blocky. Lengan baju
