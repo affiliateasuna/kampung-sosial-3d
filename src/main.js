@@ -242,6 +242,7 @@ const chatCount = document.getElementById('chat-count');
 const btnChatKirim = document.getElementById('btn-chat-kirim');
 const chatStatus = document.getElementById('chat-status');
 const chatBubble = document.getElementById('chat-bubble');
+const namaKepala = document.getElementById('nama-kepala');
 let bubbleTimer = 0;          // sisa durasi bubble di atas kepala
 let chatCooldownUntil = 0;    // anti spam: tidak bisa kirim sampai waktu ini
 let chatCooldownTimer = 0;
@@ -364,7 +365,7 @@ function kirimChat() {
 }
 updateChatCount();
 
-// ---------- Mod menu sementara: spawn bot idle ----------
+// ---------- Mod menu sementara: spawn NPC bergerak bebas ----------
 const BOT_MAX = 20;
 const bots = [];
 let botPending = 0;
@@ -392,6 +393,20 @@ btnMod.addEventListener('click', () => {
   btnMod.setAttribute('aria-expanded', String(buka));
   if (buka) updateModMenu();
 });
+
+// Pilih titik tujuan acak di dalam peta 3x3, cukup jauh agar geraknya terasa,
+// lalu putuskan jalan santai atau sesekali lari.
+function pilihTargetBot(bot) {
+  let tx = bot.group.position.x, tz = bot.group.position.z;
+  for (let i = 0; i < 8; i++) {
+    tx = THREE.MathUtils.randFloat(-BOUND, BOUND);
+    tz = THREE.MathUtils.randFloat(-BOUND, BOUND);
+    if (Math.hypot(tx - bot.group.position.x, tz - bot.group.position.z) > 1.6) break;
+  }
+  bot.target.set(tx, 0, tz);
+  bot.mauLari = Math.random() < bot.peluangLari;
+  bot.state = bot.mauLari ? 'lari' : 'jalan';
+}
 
 async function spawnBot(kind) {
   if (!started || pausedPortrait) return;
@@ -422,11 +437,26 @@ async function spawnBot(kind) {
       torso: botModel.getObjectByName('torso_shirt') || null,
       armL: makePivot(botModel, ['sleeve_left', 'arm_left']),
       armR: makePivot(botModel, ['sleeve_right', 'arm_right']),
+      legL: makePivot(botModel, ['shorts_left', 'calf_left', 'pants_left', 'shoe_left']),
+      legR: makePivot(botModel, ['shorts_right', 'calf_right', 'pants_right', 'shoe_right']),
       eyePivots: ['eye_left', 'eye_right', 'eye_glint_left', 'eye_glint_right']
         .map(n => makeCenterPivot(botModel, n)).filter(Boolean),
       blinkTimer: 1 + Math.random() * 4,
       blinkPhase: -1,
-      phase: Math.random() * Math.PI * 2
+      phase: Math.random() * Math.PI * 2,
+      // NPC bergerak bebas: idle -> jalan/lari ke titik acak -> idle lagi.
+      // Timer, kecepatan, dan peluang lari tiap bot beda agar tidak kompak.
+      facing: spawnFacing,
+      state: 'idle',
+      stateTimer: 0.8 + Math.random() * 2.4,
+      target: new THREE.Vector3(spawnX, 0, spawnZ),
+      walkPhase: Math.random() * Math.PI * 2,
+      moveBlend: 0,
+      runBlend: 0,
+      mauLari: false,
+      walkSpeed: 1.9 + Math.random() * 0.7,
+      runSpeed: 4.3 + Math.random() * 1.1,
+      peluangLari: 0.22 + Math.random() * 0.2
     };
     bot.group.position.set(spawnX, 0, spawnZ);
     bot.group.rotation.y = spawnFacing;
@@ -483,6 +513,8 @@ async function start(kind) {
   const nama = document.getElementById('nama').value.trim();
   playerName = nama || (kind === 'cowok' ? 'Cowok' : 'Cewek');
   document.getElementById('nama-pemain').textContent = playerName;
+  namaKepala.textContent = playerName;
+  namaKepala.classList.remove('hidden');
   document.getElementById('pilih').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   btnChat.classList.remove('hidden');
@@ -513,6 +545,7 @@ document.getElementById('btn-ganti').onclick = () => {
   tutupModMenu();
   chatHistory.classList.add('hidden');
   tutupChat();
+  namaKepala.classList.add('hidden');
   chatBubble.classList.add('hidden');
   chatBubble.style.visibility = 'visible';
   bubbleTimer = 0;
@@ -708,17 +741,63 @@ function animate() {
     model.rotation.x = runBlend * 0.17;
   }
 
-  // Bot spawn hanya idle: bernapas halus + berkedip, tidak jalan/chat,
-  // dan tidak mengganggu gerak player (tanpa tabrakan).
+  // NPC spawn bergerak bebas di peta 3x3: idle sebentar (napas/kedip),
+  // jalan ke titik acak, kadang lari, berhenti, lalu ganti arah lagi.
+  // Tiap bot pola waktunya beda agar tidak bergerak kompak. Tanpa tabrakan,
+  // jadi tidak mengganggu gerak player, dan selalu di dalam batas peta.
   for (const bot of bots) {
+    let botMoving = false;
+    if (bot.state === 'idle') {
+      bot.stateTimer -= dt;
+      if (bot.stateTimer <= 0) pilihTargetBot(bot);
+    } else {
+      const dx = bot.target.x - bot.group.position.x;
+      const dz = bot.target.z - bot.group.position.z;
+      const jarak = Math.hypot(dx, dz);
+      if (jarak < 0.16) {
+        bot.state = 'idle';
+        bot.stateTimer = 1 + Math.random() * 3.6;
+        bot.mauLari = false;
+      } else {
+        botMoving = true;
+        // Berputar halus menghadap arah gerak.
+        const targetFacing = Math.atan2(dx, dz);
+        let diff = targetFacing - bot.facing;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        bot.facing += diff * Math.min(1, dt * 7);
+        // Jalan/lari mengikuti arah hadap; melambat saat masih berputar jauh.
+        const searah = Math.max(0.25, Math.cos(diff));
+        const kecepatan = THREE.MathUtils.lerp(bot.walkSpeed, bot.runSpeed, bot.runBlend) * searah;
+        bot.group.position.x = THREE.MathUtils.clamp(
+          bot.group.position.x + Math.sin(bot.facing) * kecepatan * dt, -BOUND, BOUND);
+        bot.group.position.z = THREE.MathUtils.clamp(
+          bot.group.position.z + Math.cos(bot.facing) * kecepatan * dt, -BOUND, BOUND);
+        bot.walkPhase += dt * THREE.MathUtils.lerp(8.5, 14.5, bot.runBlend);
+      }
+    }
+    bot.group.rotation.y = bot.facing;
+    // Transisi halus idle<->bergerak dan jalan<->lari, sama seperti player.
+    bot.moveBlend += ((botMoving ? 1 : 0) - bot.moveBlend) * Math.min(1, dt * 7);
+    bot.runBlend += ((botMoving && bot.mauLari ? 1 : 0) - bot.runBlend) * Math.min(1, dt * 5);
+
     const botBreath = Math.sin(t * 1.9 + bot.phase);
     if (bot.torso) {
-      bot.torso.scale.set(1 + botBreath * 0.018, 1, 1 + botBreath * 0.025);
+      const amp = THREE.MathUtils.lerp(0.018, 0.006, bot.moveBlend);
+      bot.torso.scale.set(1 + botBreath * amp, 1, 1 + botBreath * amp * 1.4);
     }
-    bot.model.position.y = (botBreath * 0.5 + 0.5) * 0.012;
-    const botArm = botBreath * 0.035;
-    if (bot.armL) bot.armL.rotation.z = botArm;
-    if (bot.armR) bot.armR.rotation.z = -botArm;
+    // Animasi jalan/berlari: ayun lengan/kaki berlawanan, bobbing, condong saat lari.
+    const ampAyun = THREE.MathUtils.lerp(0.62, 1.02, bot.runBlend) * bot.moveBlend;
+    const ayun = Math.sin(bot.walkPhase) * ampAyun;
+    const botArm = botBreath * 0.035 * (1 - bot.moveBlend);
+    if (bot.armL) { bot.armL.rotation.x = ayun; bot.armL.rotation.z = botArm; }
+    if (bot.armR) { bot.armR.rotation.x = -ayun; bot.armR.rotation.z = -botArm; }
+    if (bot.legL) bot.legL.rotation.x = -ayun * 0.85;
+    if (bot.legR) bot.legR.rotation.x = ayun * 0.85;
+    bot.model.position.y = bot.moveBlend > 0.02
+      ? Math.abs(Math.sin(bot.walkPhase)) * THREE.MathUtils.lerp(0.05, 0.095, bot.runBlend) * bot.moveBlend
+      : (botBreath * 0.5 + 0.5) * 0.012;
+    bot.model.rotation.x = bot.runBlend * bot.moveBlend * 0.17;
     if (bot.eyePivots.length) {
       if (bot.blinkPhase < 0) {
         bot.blinkTimer -= dt;
@@ -783,6 +862,22 @@ function animate() {
   camera.position.lerpVectors(orbitPos, eyePos, povBlend);
   camera.lookAt(target.clone().lerp(povLook, povBlend));
 
+  // Nama melayang di atas kepala player mengikuti karakter; di POV nama
+  // sendiri disembunyikan. Bubble chat diproyeksikan lebih tinggi agar
+  // selalu berada di atas nama dan tidak bertabrakan.
+  if (started && !povActive) {
+    const namaPos = player.position.clone().add(new THREE.Vector3(0, 1.94, 0)).project(camera);
+    if (namaPos.z < 1) {
+      namaKepala.style.visibility = 'visible';
+      namaKepala.style.left = `${(namaPos.x * 0.5 + 0.5) * innerWidth}px`;
+      namaKepala.style.top = `${(-namaPos.y * 0.5 + 0.5) * innerHeight}px`;
+    } else {
+      namaKepala.style.visibility = 'hidden';
+    }
+  } else {
+    namaKepala.style.visibility = 'hidden';
+  }
+
   // Bubble chat mengikuti kepala karakter; mulut buka-tutup selama bubble tampil
   if (bubbleTimer > 0) {
     bubbleTimer -= dt;
@@ -793,7 +888,7 @@ function animate() {
     } else {
       // Di POV bubble sendiri disembunyikan (di atas kepala sendiri), timer tetap jalan.
       chatBubble.style.visibility = povActive ? 'hidden' : 'visible';
-      const headPos = player.position.clone().add(new THREE.Vector3(0, 2.02, 0)).project(camera);
+      const headPos = player.position.clone().add(new THREE.Vector3(0, 2.3, 0)).project(camera);
       chatBubble.style.left = `${(headPos.x * 0.5 + 0.5) * innerWidth}px`;
       chatBubble.style.top = `${(-headPos.y * 0.5 + 0.5) * innerHeight}px`;
       if (mouthPivot) {

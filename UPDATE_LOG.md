@@ -3,6 +3,21 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 09.47 WIB — Nama di atas kepala + NPC bergerak bebas
+- Nama player tampil melayang di atas kepala karakter, mengikuti posisi
+  karakter, terbaca jelas dengan bayangan/outline. Nama memakai isian
+  layar awal; bila kosong memakai Cowok/Cewek. Bubble chat berada di
+  atas nama agar tidak bertabrakan, dan nama sendiri disembunyikan
+  saat kamera POV.
+- Mod menu: NPC spawn sekarang bergerak bebas di peta 3x3 dengan
+  perilaku acak natural: idle sebentar (bernapas/berkedip), jalan ke
+  titik acak, kadang lari, berhenti, lalu ganti arah. Berputar halus
+  menghadap arah gerak, animasi jalan/lari sama seperti player, tetap
+  di dalam peta. Tiap NPC pola waktu, kecepatan, dan peluang larinya
+  beda agar tidak kompak. Spawn tetap di posisi player, Delete Bot
+  (All) tetap, maksimal 20 NPC.
+- Cache-busting CSS/JS diperbarui ke `?v=202612190947`.
+
 ## 19 Desember 2026, 09.39 WIB — Animasi jalan/berlari + lompat ditahan
 - Animasi saat jalan: ayun lengan/kaki berlawanan natural dengan bobbing
   ringan, kecepatan jalan normal.
