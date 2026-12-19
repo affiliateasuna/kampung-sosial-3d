@@ -1,4 +1,4 @@
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#aee2ff}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #ui{position:fixed;inset:0;pointer-events:none;z-index:10}
@@ -112,4 +112,25 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
   #btn-mod{top:152px;right:12px;width:68px;height:68px;font-size:16px}
   #mod-menu{top:72px;right:92px;width:min(246px,40vw);padding:10px}
   #mod-menu button{min-height:52px;margin-top:7px;padding:10px 12px;font-size:15px}
+}
+
+/* Input nama/chat tetap bisa ketik dan seleksi teks di dalam kolomnya */
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#btn-jongkok{position:absolute;z-index:20;right:176px;bottom:184px;width:88px;height:88px;border:none;border-radius:50%;background:rgba(8,145,178,.94);color:#fff;font-size:30px;font-weight:900;cursor:pointer;pointer-events:auto;touch-action:none;box-shadow:0 6px 18px rgba(0,0,0,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+#btn-jongkok span{font-size:14px;margin-top:3px}
+#btn-jongkok.aktif{transform:scale(.93);background:rgba(14,116,144,.98);outline:4px solid rgba(255,255,255,.85)}
+#hotbar{position:absolute;z-index:24;left:50%;bottom:42px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:rgba(0,0,0,.42);border:2px solid rgba(255,255,255,.35);border-radius:14px;pointer-events:auto}
+.hotbar-slot{position:relative;width:68px;height:68px;border:3px solid rgba(255,255,255,.45);border-radius:10px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.hotbar-slot.terpilih{border-color:#fff;outline:3px solid #f59e0b;background:rgba(255,255,255,.34);transform:translateY(-4px)}
+.slot-ikon{font-size:28px;line-height:1;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:6px}
+.slot-ikon.blok-tanah{background:linear-gradient(180deg,#65a30d 0 28%,#8a5a33 28% 100%);border:2px solid rgba(0,0,0,.25)}
+.slot-ikon.blok-batu{background:repeating-linear-gradient(45deg,#9ca3af 0 8px,#6b7280 8px 16px);border:2px solid rgba(0,0,0,.25)}
+.slot-ikon.blok-kayu{background:repeating-linear-gradient(90deg,#b45309 0 7px,#92400e 7px 14px);border:2px solid rgba(0,0,0,.25)}
+.slot-nama{font-size:12px;font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.slot-nomor{position:absolute;top:2px;left:5px;font-size:11px;font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+@media (orientation:landscape) and (max-height:500px){
+  #btn-jongkok{right:160px;bottom:150px;width:82px;height:82px}
+  #hotbar{bottom:38px;padding:5px;gap:5px}
+  .hotbar-slot{width:62px;height:62px}
+  .slot-ikon{width:30px;height:30px;font-size:25px}
 }

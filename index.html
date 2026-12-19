@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612191020">
+<link rel="stylesheet" href="src/style.css?v=202612191028">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -61,10 +61,17 @@
   <div id="nama-kepala" class="hidden" aria-hidden="true"></div>
   <div id="chat-bubble" class="hidden" aria-live="polite"></div>
   <div id="pov-indikator" class="hidden" aria-live="polite">👁 POV</div>
-  <div id="petunjuk">Gerak: WASD / panah / joystick &nbsp;•&nbsp; Lari: dorong joystick penuh / Shift &nbsp;•&nbsp; Lompat: tahan tombol / Space &nbsp;•&nbsp; Punch: tahan tombol / tahan layar (mode di MOD) / tahan F &nbsp;•&nbsp; Chat: tap tombol balon &nbsp;•&nbsp; Kamera: seret layar &nbsp;•&nbsp; Zoom dekat = POV</div>
+  <div id="petunjuk">Gerak: joystick / WASD &nbsp;•&nbsp; Lari: joystick penuh / Shift &nbsp;•&nbsp; Jongkok: tahan tombol / C &nbsp;•&nbsp; Slot 1 tangan: tahan Punch untuk hancurkan blok &nbsp;•&nbsp; Slot blok: tap Pasang &nbsp;•&nbsp; Kamera: seret &nbsp;•&nbsp; Zoom dekat = POV</div>
+  <nav id="hotbar" class="hidden" aria-label="Inventory">
+    <button class="hotbar-slot terpilih" type="button" data-slot="0" aria-label="Slot 1 tangan kosong"><span class="slot-ikon">✋</span><span class="slot-nama">Tangan</span><span class="slot-nomor">1</span></button>
+    <button class="hotbar-slot" type="button" data-slot="1" aria-label="Slot 2 blok tanah"><span class="slot-ikon blok-tanah"></span><span class="slot-nama">Tanah</span><span class="slot-nomor">2</span></button>
+    <button class="hotbar-slot" type="button" data-slot="2" aria-label="Slot 3 blok batu"><span class="slot-ikon blok-batu"></span><span class="slot-nama">Batu</span><span class="slot-nomor">3</span></button>
+    <button class="hotbar-slot" type="button" data-slot="3" aria-label="Slot 4 blok kayu"><span class="slot-ikon blok-kayu"></span><span class="slot-nama">Kayu</span><span class="slot-nomor">4</span></button>
+  </nav>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
   <button id="btn-punch" class="hidden" type="button" aria-label="Punch">👊<span>Punch</span></button>
   <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat">⬆<span>Lompat</span></button>
+  <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok">🧎<span>Jongkok</span></button>
   <div id="loading" class="hidden">Memuat karakter…</div>
   <div id="toast" class="hidden" role="status"></div>
   <div id="rotate-overlay" class="hidden" role="alertdialog" aria-label="Putar HP jadi landscape">
@@ -82,6 +89,6 @@
   </div>
 </div>
 <canvas id="game"></canvas>
-<script type="module" src="src/main.js?v=202612191020"></script>
+<script type="module" src="src/main.js?v=202612191028"></script>
 </body>
 </html>

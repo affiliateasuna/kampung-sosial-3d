@@ -3,6 +3,31 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 10.28 WIB — Jongkok, blok hancur/pasang, inventory, anti-copy, highlight target
+- Tombol Jongkok gaya Minecraft: tahan tombol (atau C / Ctrl di
+  keyboard) karakter jongkok, badan turun dan menunduk halus,
+  kaki menekuk sedikit, jalan lebih pelan dan tidak bisa lari
+  saat jongkok; lepas tombol kembali berdiri.
+- Blok tes tanah, batu, dan kayu tersebar di peta. Slot tangan
+  tahan Punch ke arah blok: retakan bertahap muncul di permukaan,
+  partikel kecil beterbangan, blok bergetar halus, lalu hancur
+  dengan ledakan partikel warna blok. Tanah paling cepat hancur,
+  kayu sedang, batu paling lama.
+- Inventory hotbar bawah tengah: slot 1 tangan kosong, slot 2
+  tanah, slot 3 batu, slot 4 kayu, jumlah tak terbatas untuk tes,
+  bisa dipilih tap atau tombol 1-4. Slot blok terpilih tombol aksi
+  berubah jadi Pasang; blok dipasang menempel sisi blok target
+  atau di tanah depan karakter, dengan ayun tangan kanan dan
+  animasi pop saat blok muncul. Blok yang dipasang bisa
+  dihancurkan lagi. Tahan Pasang memasang berulang.
+- Menu Salin/Pilih semua saat hold punch dihilangkan: seleksi
+  teks dan menu long-press dimatikan di seluruh game, kecuali
+  kolom input nama/chat tetap bisa ketik.
+- Crosshair sekarang hanya tampil saat POV. Saat orang ketiga
+  crosshair hilang, diganti highlight garis tepi mengelilingi
+  blok yang sedang ditarget arah kamera.
+- Cache-busting CSS/JS diperbarui ke `?v=202612191028`.
+
 ## 19 Desember 2026, 10.20 WIB — Punch gaya Minecraft tangan kanan + tahan = punch terus
 - Animasi punch diubah mirip Minecraft: hanya lengan kanan yang
   berayun cepat dari bahu ke depan-bawah seperti memukul blok,

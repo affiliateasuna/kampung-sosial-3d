@@ -3,6 +3,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Renderer / Scene ----------
 const canvas = document.getElementById('game');
+// Hold punch tidak boleh memunculkan menu Salin/Pilih semua: matikan
+// seleksi teks dan menu long-press di seluruh game, kecuali kolom input.
+document.addEventListener('contextmenu', e => {
+  if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+});
+document.addEventListener('selectstart', e => {
+  if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+});
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -43,6 +51,151 @@ grid.material.opacity = 0.28;
 grid.position.y = 0.01;
 scene.add(grid);
 
+// ---------- Blok tes: bisa dipasang dan dihancurkan ----------
+const BLOCK_TYPES = {
+  tanah: { nama: 'Tanah', keras: 0.65, warna: 0x8a5a33 },
+  batu: { nama: 'Batu', keras: 2.0, warna: 0x8b939e },
+  kayu: { nama: 'Kayu', keras: 1.25, warna: 0xa16207 }
+};
+const blocks = new Map();       // kunci "x,y,z" -> mesh blok
+const particles = [];           // partikel kecil saat blok retak/hancur
+const placingAnims = [];        // blok yang baru dipasang (animasi pop)
+let targetBlock = null;         // blok yang sedang ditarget arah kamera
+let targetHit = null;           // hasil raycast target (untuk sisi pasang)
+let breakTarget = null;
+let breakProgress = 0;
+let particleTimer = 0;
+let placeCooldown = 0;
+const raycaster = new THREE.Raycaster();
+
+function teksturBlok(jenis) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const acak = (warna, n, ukuran) => {
+    g.fillStyle = warna;
+    for (let i = 0; i < n; i++) g.fillRect(Math.random() * 64, Math.random() * 64, ukuran, ukuran);
+  };
+  if (jenis === 'tanah') {
+    g.fillStyle = '#8a5a33'; g.fillRect(0, 0, 64, 64);
+    acak('#6f4525', 90, 5); acak('#a06a3b', 70, 4);
+    g.fillStyle = '#65a30d'; g.fillRect(0, 0, 64, 13);
+    acak('#4d7c0f', 40, 4);
+  } else if (jenis === 'batu') {
+    g.fillStyle = '#8b939e'; g.fillRect(0, 0, 64, 64);
+    acak('#6b7280', 80, 6); acak('#aeb6c2', 60, 5);
+    g.strokeStyle = 'rgba(55,65,81,.55)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(0, 22); g.lineTo(64, 18); g.moveTo(0, 45); g.lineTo(64, 50); g.stroke();
+  } else {
+    g.fillStyle = '#b45309'; g.fillRect(0, 0, 64, 64);
+    for (let x = 0; x < 64; x += 16) {
+      g.fillStyle = x % 32 ? '#92400e' : '#c2660a'; g.fillRect(x, 0, 8, 64);
+      g.fillStyle = 'rgba(69,26,3,.6)'; g.fillRect(x, 0, 2, 64);
+    }
+    acak('#7c2d12', 35, 3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const blockMaterials = {};
+for (const jenis of Object.keys(BLOCK_TYPES)) {
+  blockMaterials[jenis] = new THREE.MeshLambertMaterial({ map: teksturBlok(jenis) });
+}
+const blockGeo = new THREE.BoxGeometry(1, 1, 1);
+const kunciBlok = (x, y, z) => `${x},${y},${z}`;
+function tambahBlok(jenis, x, y, z, animasi = false) {
+  const kunci = kunciBlok(x, y, z);
+  if (blocks.has(kunci)) return null;
+  const mesh = new THREE.Mesh(blockGeo, blockMaterials[jenis]);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData = { isBlock: true, jenis, kunci, posisiAwal: new THREE.Vector3(x, y, z) };
+  scene.add(mesh);
+  blocks.set(kunci, mesh);
+  if (animasi) { mesh.scale.setScalar(0.55); placingAnims.push({ mesh, t: 0 }); }
+  return mesh;
+}
+// Blok tes awal di peta
+tambahBlok('tanah', -2.5, 0.5, -2.5);
+tambahBlok('batu', 0.5, 0.5, -3.5);
+tambahBlok('kayu', 2.5, 0.5, -2.5);
+tambahBlok('kayu', 2.5, 1.5, -2.5);
+tambahBlok('tanah', -3.5, 0.5, 1.5);
+tambahBlok('batu', 3.5, 0.5, 1.5);
+tambahBlok('kayu', -0.5, 0.5, 3.5);
+
+// Highlight target: tepi hitam + lapisan putih tipis mengelilingi blok
+const highlight = new THREE.Group();
+const highlightTepi = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.03, 1.03, 1.03)),
+  new THREE.LineBasicMaterial({ color: 0x111111 }));
+const highlightIsi = new THREE.Mesh(
+  new THREE.BoxGeometry(1.015, 1.015, 1.015),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false }));
+highlight.add(highlightIsi, highlightTepi);
+highlight.visible = false;
+scene.add(highlight);
+
+// Retakan bertahap: tekstur garis retak makin rapat tiap tahap
+function teksturRetak(tahap) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 64, 64);
+  g.strokeStyle = 'rgba(20,12,6,.9)';
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 4 + tahap * 5; i++) {
+    g.lineWidth = 1 + rnd() * 2;
+    g.beginPath();
+    let x = 32 + (rnd() - 0.5) * 20, y = 32 + (rnd() - 0.5) * 20;
+    g.moveTo(x, y);
+    for (let j = 0; j < 4; j++) { x += (rnd() - 0.5) * 34; y += (rnd() - 0.5) * 34; g.lineTo(x, y); }
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  return tex;
+}
+const crackTextures = [0, 1, 2, 3, 4].map(teksturRetak);
+const crackOverlay = new THREE.Mesh(
+  new THREE.BoxGeometry(1.02, 1.02, 1.02),
+  new THREE.MeshBasicMaterial({ map: crackTextures[0], transparent: true, depthWrite: false }));
+crackOverlay.visible = false;
+scene.add(crackOverlay);
+
+const particleGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+function spawnPartikel(posisi, jenis, jumlah, ledakan = false) {
+  const warna = BLOCK_TYPES[jenis].warna;
+  for (let i = 0; i < jumlah; i++) {
+    const m = new THREE.Mesh(particleGeo,
+      new THREE.MeshLambertMaterial({ color: warna }));
+    m.position.copy(posisi).add(new THREE.Vector3(
+      (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8));
+    const kuat = ledakan ? 2.6 : 1.1;
+    particles.push({
+      mesh: m, life: 0,
+      maxLife: 0.45 + Math.random() * 0.45,
+      vel: new THREE.Vector3(
+        (Math.random() - 0.5) * kuat, Math.random() * kuat * 0.9 + 0.6,
+        (Math.random() - 0.5) * kuat),
+      spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9)
+    });
+    scene.add(m);
+  }
+}
+function hancurkanBlok(mesh) {
+  spawnPartikel(mesh.position, mesh.userData.jenis, 42, true);
+  blocks.delete(mesh.userData.kunci);
+  scene.remove(mesh);
+  if (targetBlock === mesh) { targetBlock = null; targetHit = null; }
+  breakTarget = null;
+  breakProgress = 0;
+  crackOverlay.visible = false;
+  highlight.visible = false;
+}
+
 // ---------- Player ----------
 const player = new THREE.Group();
 scene.add(player);
@@ -65,6 +218,10 @@ let punchQueued = false; // punch berikutnya diantrekan saat ayunan hampir seles
 let punchHeld = false;   // tombol/layar/F ditahan = punch terus-menerus gaya Minecraft
 let punchHoldTimer = null; // tahan layar mode Crosshair sebentar sebelum punch berulang
 const PUNCH_DURASI = 0.26; // ayunan singkat khas Minecraft
+let sneakHeld = false;    // tombol Jongkok / C / Ctrl ditahan
+let sneakBlend = 0;       // 0 berdiri, 1 jongkok penuh (transisi halus)
+let slotTerpilih = 0;     // 0 tangan, 1 tanah, 2 batu, 3 kayu
+const SLOT_JENIS = [null, 'tanah', 'batu', 'kayu'];
 
 const loader = new GLTFLoader();
 const FILES = {
@@ -234,13 +391,18 @@ addEventListener('keydown', e => {
     if (!e.repeat) jump();
   }
   if (e.code === 'KeyF' && !e.repeat) mulaiPunchHold(); // F ditahan = punch terus
+  if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') sneakHeld = true;
+  if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+    pilihSlot(Number(e.code.slice(-1)) - 1);
+  }
 });
 addEventListener('keyup', e => {
   keys[e.key.toLowerCase()] = false;
   if (e.code === 'Space') jumpHeld = false;
   if (e.code === 'KeyF') berhentiPunchHold();
+  if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') sneakHeld = false;
 });
-addEventListener('blur', () => { jumpHeld = false; berhentiPunchHold(); clearTimeout(punchHoldTimer); for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => { jumpHeld = false; sneakHeld = false; berhentiPunchHold(); clearTimeout(punchHoldTimer); for (const k in keys) keys[k] = false; });
 
 // Lompat: hanya dari tanah, gravitasi menarik turun lagi (tidak terbang/double jump)
 const GRAVITY = -18;
@@ -265,13 +427,49 @@ btnLompat.addEventListener('pointercancel', lepasLompat);
 // yang berayun cepat dari bahu ke depan-bawah seperti memukul blok;
 // badan hampir diam, lengan kiri tetap di sisi/ayun jalan biasa.
 // Bisa sambil jalan/lari/lompat dan di POV (lengan kanan terlihat).
-function punch() {
-  if (!started || pausedPortrait) return;
+function ayunTangan() {
   if (punchPhase >= 0) {
-    if (punchPhase > 0.35) punchQueued = true; // antre agar spam tap terasa nyambung
+    if (punchPhase > 0.35) punchQueued = true;
     return;
   }
   punchPhase = 0;
+}
+function punch() {
+  if (!started || pausedPortrait) return;
+  ayunTangan();
+  if (slotTerpilih > 0) { pasangBlok(); return; }
+  // Tap sekali ke blok target memberi kemajuan retak; tahan untuk menghancurkan.
+  if (targetBlock) {
+    if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
+    breakProgress += 0.3 / BLOCK_TYPES[targetBlock.userData.jenis].keras;
+    spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 5);
+    if (breakProgress >= 1) hancurkanBlok(targetBlock);
+  }
+}
+// Pasang blok dari slot terpilih: menempel sisi blok target, atau di tanah
+// depan karakter bila tidak ada target. Animasi tangan kanan memasang.
+function pasangBlok() {
+  const jenis = SLOT_JENIS[slotTerpilih];
+  if (!jenis || placeCooldown > 0) return;
+  let x, y, z;
+  if (targetBlock && targetHit && targetHit.face) {
+    const n = targetHit.face.normal.clone()
+      .transformDirection(targetBlock.matrixWorld);
+    x = targetBlock.position.x + Math.round(n.x);
+    y = targetBlock.position.y + Math.round(n.y);
+    z = targetBlock.position.z + Math.round(n.z);
+  } else {
+    const fx = Math.sin(facing), fz = Math.cos(facing);
+    x = Math.floor(player.position.x + fx * 1.6) + 0.5;
+    z = Math.floor(player.position.z + fz * 1.6) + 0.5;
+    y = 0.5;
+  }
+  if (Math.abs(x) > 5.5 || Math.abs(z) > 5.5 || y < 0.5 || y > 4.5) return;
+  if (blocks.has(kunciBlok(x, y, z))) return;
+  // Jangan pasang menembus badan player sendiri
+  if (Math.abs(x - player.position.x) < 0.75 && Math.abs(z - player.position.z) < 0.75
+      && y < player.position.y + 1.9 && y + 0.5 > player.position.y) return;
+  if (tambahBlok(jenis, x, y, z, true)) placeCooldown = 0.24;
 }
 // Ditahan (tombol Punch / layar mode Crosshair / F) = ayunan berulang
 // terus-menerus tanpa jeda sampai dilepas, seperti menahan klik di Minecraft.
@@ -279,6 +477,7 @@ function mulaiPunchHold() {
   if (!started || pausedPortrait) return;
   punchHeld = true;
   if (punchPhase < 0) punchPhase = 0;
+  if (slotTerpilih > 0) pasangBlok();
 }
 function berhentiPunchHold() { punchHeld = false; }
 const btnPunch = document.getElementById('btn-punch');
@@ -289,6 +488,39 @@ btnPunch.addEventListener('pointerdown', e => {
 });
 btnPunch.addEventListener('pointerup', berhentiPunchHold);
 btnPunch.addEventListener('pointercancel', berhentiPunchHold);
+
+// Tombol jongkok gaya Minecraft: tahan = jongkok, lepas = berdiri lagi.
+const btnJongkok = document.getElementById('btn-jongkok');
+btnJongkok.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  btnJongkok.setPointerCapture(e.pointerId);
+  sneakHeld = true;
+  btnJongkok.classList.add('aktif');
+});
+const lepasJongkok = () => { sneakHeld = false; btnJongkok.classList.remove('aktif'); };
+btnJongkok.addEventListener('pointerup', lepasJongkok);
+btnJongkok.addEventListener('pointercancel', lepasJongkok);
+
+// Inventory hotbar: slot 1 tangan, 2 tanah, 3 batu, 4 kayu (tak terbatas).
+const hotbarEl = document.getElementById('hotbar');
+const hotbarSlots = [...document.querySelectorAll('.hotbar-slot')];
+function pilihSlot(i) {
+  slotTerpilih = THREE.MathUtils.clamp(i, 0, 3);
+  hotbarSlots.forEach((el, idx) => el.classList.toggle('terpilih', idx === slotTerpilih));
+  // Tombol aksi berubah nama: tangan = Punch, blok = Pasang.
+  btnPunch.innerHTML = slotTerpilih === 0 ? '👊<span>Punch</span>' : '🧱<span>Pasang</span>';
+  btnPunch.setAttribute('aria-label', slotTerpilih === 0 ? 'Punch' : 'Pasang blok');
+  breakProgress = 0;
+  breakTarget = null;
+  crackOverlay.visible = false;
+}
+hotbarSlots.forEach(el => {
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    pilihSlot(Number(el.dataset.slot));
+  });
+});
+pilihSlot(0);
 
 // Pengaturan mode punch (di mod menu, tersimpan di localStorage):
 // mode Crosshair = tombol punch tidak ada, tap layar untuk punch;
@@ -305,8 +537,8 @@ function terapkanModePunch() {
   const tombolTampil = started && modePunch === 'tombol';
   btnPunch.classList.toggle('hidden', !tombolTampil);
   btnPunch.style.display = tombolTampil ? 'flex' : '';
-  // Crosshair kecil di tengah layar tampil di kedua mode.
-  crosshairEl.classList.toggle('hidden', !started);
+  // Crosshair hanya tampil saat POV; di orang ketiga diganti highlight blok.
+  crosshairEl.classList.toggle('hidden', !(started && povActive));
   btnModeTombol.classList.toggle('terpilih', modePunch === 'tombol');
   btnModeCrosshair.classList.toggle('terpilih', modePunch === 'crosshair');
   btnModeTombol.setAttribute('aria-pressed', String(modePunch === 'tombol'));
@@ -655,6 +887,9 @@ async function start(kind) {
   if ('ontouchstart' in window) joyEl.classList.remove('hidden');
   btnLompat.classList.remove('hidden');
   btnLompat.style.display = 'flex'; // selalu tampil saat game jalan, semua perangkat
+  btnJongkok.classList.remove('hidden');
+  btnJongkok.style.display = 'flex';
+  hotbarEl.classList.remove('hidden');
   started = true;
   terapkanModePunch(); // tombol punch/crosshair sesuai mode tersimpan
   await loadCharacter(kind);
@@ -683,6 +918,12 @@ document.getElementById('btn-ganti').onclick = () => {
   if (model) model.visible = true;
   btnLompat.classList.add('hidden');
   btnLompat.style.display = '';
+  btnJongkok.classList.add('hidden');
+  btnJongkok.style.display = '';
+  hotbarEl.classList.add('hidden');
+  sneakHeld = false;
+  highlight.visible = false;
+  crackOverlay.visible = false;
   started = false;
   punchPhase = -1;
   punchQueued = false;
@@ -701,6 +942,7 @@ function updateOrientation() {
     // Berhentikan input supaya karakter tidak jalan sendiri di balik overlay
     for (const k in keys) keys[k] = false;
     jumpHeld = false;
+    sneakHeld = false;
     berhentiPunchHold();
     clearTimeout(punchHoldTimer);
     tapCandidate = null;
@@ -803,10 +1045,12 @@ function animate() {
   // Berlari: joystick didorong penuh sampai tepi, atau Shift di keyboard.
   // runBlend mengejar targetnya pelan-pelan supaya transisi jalan<->lari halus.
   const joyMag = joy.active ? Math.hypot(joy.x, joy.y) : 0;
-  const mauLari = moving && (joyMag > 0.92 || keys['shift']);
+  const mauLari = moving && !sneakHeld && (joyMag > 0.92 || keys['shift']);
   runBlend += ((mauLari ? 1 : 0) - runBlend) * Math.min(1, dt * 6);
   if (Math.abs(runBlend - (mauLari ? 1 : 0)) < 0.001) runBlend = mauLari ? 1 : 0;
-  const speed = THREE.MathUtils.lerp(WALK_SPEED, RUN_SPEED, runBlend);
+  sneakBlend += ((sneakHeld && started ? 1 : 0) - sneakBlend) * Math.min(1, dt * 12);
+  const speed = THREE.MathUtils.lerp(WALK_SPEED, RUN_SPEED, runBlend)
+    * THREE.MathUtils.lerp(1, 0.42, sneakBlend); // jongkok jalan lebih pelan
 
   if (moving) {
     const nx = ix / Math.max(mag, 1), nz = iz / Math.max(mag, 1);
@@ -875,8 +1119,8 @@ function animate() {
     const breathArm = moving ? 0 : Math.sin(t * 1.9) * 0.035;
     if (limbs.armL) { limbs.armL.rotation.x = s; limbs.armL.rotation.z = breathArm; }
     if (limbs.armR) { limbs.armR.rotation.x = -s; limbs.armR.rotation.z = -breathArm; }
-    if (limbs.legL) limbs.legL.rotation.x = -s * 0.85;
-    if (limbs.legR) limbs.legR.rotation.x = s * 0.85;
+    if (limbs.legL) limbs.legL.rotation.x = -s * 0.85 + sneakBlend * 0.38;
+    if (limbs.legR) limbs.legR.rotation.x = s * 0.85 - sneakBlend * 0.18;
     // Hanya lengan kanan: berayun dari bahu ke depan-bawah (rotasi X
     // negatif = ke depan), sedikit masuk ke tengah. Lengan kiri tidak
     // diubah sama sekali, tetap ayun jalan/napas biasa di atas.
@@ -893,11 +1137,11 @@ function animate() {
   }
   if (model) {
     // Bobbing ringan saat jalan, lebih terasa saat berlari.
-    model.position.y = moving
+    model.position.y = (moving
       ? Math.abs(Math.sin(walkPhase)) * THREE.MathUtils.lerp(0.05, 0.095, runBlend)
-      : (breath * 0.5 + 0.5) * 0.012;
-    // Badan condong sedikit ke depan saat berlari, tegak lagi saat jalan/diam.
-    model.rotation.x = runBlend * 0.17;
+      : (breath * 0.5 + 0.5) * 0.012) - sneakBlend * 0.3;
+    // Condong saat lari; jongkok gaya Minecraft badan turun + menunduk halus.
+    model.rotation.x = runBlend * 0.17 + sneakBlend * 0.3;
     // Badan diam saat punch, seperti Minecraft: hanya lengan kanan bergerak.
     model.rotation.y = 0;
     model.position.z = 0;
@@ -1123,6 +1367,83 @@ function animate() {
     }
   } else if (mouthPivot && mouthPivot.scale.y !== 1) {
     mouthPivot.scale.y = 1;
+  }
+
+  // ---------- Target blok, highlight, hancur, pasang, partikel ----------
+  // Crosshair hanya saat POV; orang ketiga memakai highlight blok target.
+  crosshairEl.classList.toggle('hidden', !(started && povActive));
+  placeCooldown = Math.max(0, placeCooldown - dt);
+  if (started) {
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    raycaster.far = 14;
+    const hits = raycaster.intersectObjects([...blocks.values()], false);
+    const hit = hits.find(h => h.distance <= (povActive ? 5.5 : camDist + 5));
+    targetBlock = hit ? hit.object : null;
+    targetHit = hit || null;
+  } else {
+    targetBlock = null;
+    targetHit = null;
+  }
+  if (targetBlock) {
+    highlight.visible = true;
+    highlight.position.copy(targetBlock.position);
+  } else {
+    highlight.visible = false;
+  }
+  // Tahan punch dengan slot tangan ke blok: retak bertahap + partikel +
+  // getaran halus, lalu hancur dengan ledakan partikel warna blok.
+  if (punchHeld && slotTerpilih === 0 && targetBlock) {
+    if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
+    breakProgress += dt / BLOCK_TYPES[targetBlock.userData.jenis].keras;
+    particleTimer -= dt;
+    if (particleTimer <= 0) {
+      particleTimer = 0.09;
+      spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 4);
+    }
+    const goyang = 0.012;
+    targetBlock.position.set(
+      targetBlock.userData.posisiAwal.x + (Math.random() - 0.5) * goyang,
+      targetBlock.userData.posisiAwal.y + (Math.random() - 0.5) * goyang,
+      targetBlock.userData.posisiAwal.z + (Math.random() - 0.5) * goyang);
+    if (breakProgress >= 1) hancurkanBlok(targetBlock);
+  } else if (breakTarget) {
+    breakTarget.position.copy(breakTarget.userData.posisiAwal);
+    if (!punchHeld) { breakProgress = 0; breakTarget = null; }
+  }
+  if (breakTarget && breakProgress > 0 && blocks.has(breakTarget.userData.kunci)) {
+    const tahap = Math.min(4, Math.floor(breakProgress * 5));
+    crackOverlay.material.map = crackTextures[tahap];
+    crackOverlay.material.needsUpdate = true;
+    crackOverlay.position.copy(breakTarget.userData.posisiAwal);
+    crackOverlay.visible = true;
+  } else {
+    crackOverlay.visible = false;
+  }
+  // Tahan Pasang di slot blok: pasang berulang dengan jeda kecil.
+  if (punchHeld && slotTerpilih > 0) pasangBlok();
+  // Animasi blok baru dipasang: pop membesar halus.
+  for (let i = placingAnims.length - 1; i >= 0; i--) {
+    const a = placingAnims[i];
+    a.t += dt / 0.22;
+    const k = Math.min(a.t, 1);
+    a.mesh.scale.setScalar(0.55 + 0.45 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.06);
+    if (k >= 1) { a.mesh.scale.setScalar(1); placingAnims.splice(i, 1); }
+  }
+  // Partikel beterbangan lalu jatuh dan hilang.
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.life += dt;
+    pt.vel.y -= 9 * dt;
+    pt.mesh.position.addScaledVector(pt.vel, dt);
+    pt.mesh.rotation.x += pt.spin.x * dt;
+    pt.mesh.rotation.y += pt.spin.y * dt;
+    const sisa = 1 - pt.life / pt.maxLife;
+    pt.mesh.scale.setScalar(Math.max(sisa, 0.01));
+    if (pt.life >= pt.maxLife) {
+      scene.remove(pt.mesh);
+      pt.mesh.material.dispose();
+      particles.splice(i, 1);
+    }
   }
 
   renderer.render(scene, camera);
