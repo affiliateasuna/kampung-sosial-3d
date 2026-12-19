@@ -66,6 +66,7 @@ let breakTarget = null;
 let breakProgress = 0;
 let particleTimer = 0;
 let placeCooldown = 0;
+let pasangBawahTimer = 0; // tap Pasang sesaat setelah lompat: tunggu kaki cukup tinggi
 const raycaster = new THREE.Raycaster();
 
 // Tekstur blok terhubung seperti Minecraft: sisi yang menempel blok
@@ -273,9 +274,7 @@ const SFX_FILES = {
   punchKena: 'assets/audio/punch-kena-blok.ogg',
   hancur: 'assets/audio/blok-hancur.ogg',
   pasang: 'assets/audio/pasang-blok.ogg',
-  lompat: 'assets/audio/lompat.ogg',
   mendarat: 'assets/audio/mendarat.ogg',
-  jongkok: 'assets/audio/jongkok.ogg',
   slot: 'assets/audio/pilih-slot.ogg'
 };
 let audioCtx = null;
@@ -572,7 +571,6 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyF' && !e.repeat) mulaiPunchHold(); // F ditahan = punch terus
   if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
-    if (!sneakHeld && !e.repeat) mainkanSfx('jongkok', { volume: 0.3, pitch: 0.9 });
     sneakHeld = true;
   }
   if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
@@ -589,12 +587,11 @@ addEventListener('blur', () => { jumpHeld = false; sneakHeld = false; berhentiPu
 
 // Lompat: hanya dari tanah, gravitasi menarik turun lagi (tidak terbang/double jump)
 const GRAVITY = -18;
-const JUMP_VEL = 6.2;
+const JUMP_VEL = 6.9; // tinggi lompat +-1,32 blok: cukup pasang blok di bawah kaki
 function jump() {
   if (!started || pausedPortrait || !grounded) return;
   velY = JUMP_VEL;
   grounded = false;
-  mainkanSfx('lompat', { volume: 0.4, pitch: 0.95 + Math.random() * 0.15 });
 }
 const btnLompat = document.getElementById('btn-lompat');
 btnLompat.addEventListener('pointerdown', e => {
@@ -638,7 +635,16 @@ function pasangBlok() {
   const jenis = SLOT_JENIS[slotTerpilih];
   if (!jenis || placeCooldown > 0) return;
   let x, y, z;
-  if (targetBlock && targetHit && targetHit.face) {
+  // Pasang blok tepat di bawah kaki seperti Minecraft: saat di udara
+  // (habis lompat) dan kamera mengarah ke bawah, sel kosong di bawah
+  // player yang dipasang, lalu player mendarat berdiri di atasnya.
+  // Berlaku tombol Pasang, tap layar mode Crosshair, dan F.
+  if (!grounded && camPitch > 0.18) {
+    x = Math.floor(player.position.x) + 0.5;
+    z = Math.floor(player.position.z) + 0.5;
+    y = Math.floor(player.position.y + 0.02) - 0.5;
+    if (y < 0.5) { if (velY > 0) pasangBawahTimer = 0.45; return; } // kaki belum cukup tinggi: antre sebentar / tahan Pasang mencoba lagi
+  } else if (targetBlock && targetHit && targetHit.face) {
     const n = targetHit.face.normal.clone()
       .transformDirection(targetBlock.matrixWorld);
     x = targetBlock.position.x + Math.round(n.x);
@@ -655,7 +661,7 @@ function pasangBlok() {
   // Jangan pasang menembus badan player sendiri
   if (Math.abs(x - player.position.x) < BADAN_R + 0.5
       && Math.abs(z - player.position.z) < BADAN_R + 0.5
-      && y - 0.5 < player.position.y + BADAN_TINGGI && y + 0.5 > player.position.y) return;
+      && y - 0.5 < player.position.y + BADAN_TINGGI && y + 0.5 > player.position.y + 0.03) return;
   if (tambahBlok(jenis, x, y, z, true)) {
     placeCooldown = 0.24;
     mainkanSfx('pasang', { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
@@ -684,7 +690,6 @@ const btnJongkok = document.getElementById('btn-jongkok');
 btnJongkok.addEventListener('pointerdown', e => {
   e.preventDefault();
   btnJongkok.setPointerCapture(e.pointerId);
-  if (!sneakHeld) mainkanSfx('jongkok', { volume: 0.3, pitch: 0.9 });
   sneakHeld = true;
   btnJongkok.classList.add('aktif');
 });
@@ -1530,7 +1535,7 @@ function animate() {
 
   // Kamera: orang ketiga mengelilingi karakter, zoom sangat dekat berubah
   // halus jadi POV orang pertama dari mata karakter.
-  const target = player.position.clone().add(new THREE.Vector3(0, 1.45, 0));
+  const target = player.position.clone().add(new THREE.Vector3(0, 1.45 - sneakBlend * 0.28, 0));
   const rawBlend = THREE.MathUtils.clamp(
     (POV_BLEND_DIST - camDist) / (POV_BLEND_DIST - POV_FULL_DIST), 0, 1);
   const targetBlend = started ? rawBlend * rawBlend * (3 - 2 * rawBlend) : 0; // smoothstep
@@ -1555,7 +1560,7 @@ function animate() {
   );
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
   const bobPov = moving ? Math.abs(Math.sin(walkPhase)) * 0.035 : Math.sin(t * 1.9) * 0.006;
-  const eyePos = player.position.clone().add(new THREE.Vector3(fx * 0.12, 1.58 + bobPov, fz * 0.12));
+  const eyePos = player.position.clone().add(new THREE.Vector3(fx * 0.12, 1.58 - sneakBlend * 0.32 + bobPov, fz * 0.12)); // POV ikut turun saat jongkok
   const lookDir = new THREE.Vector3(
     fx * Math.cos(camPitch), -Math.sin(camPitch), fz * Math.cos(camPitch));
   const povLook = eyePos.clone().add(lookDir.multiplyScalar(10));
@@ -1580,7 +1585,7 @@ function animate() {
   // Nama fixed di atas kepala player; di POV nama sendiri disembunyikan.
   // Bubble chat diproyeksikan lebih tinggi agar selalu di atas nama.
   if (started && !povActive) {
-    namaKepala.style.visibility = namaFixedDiLayar(1.94, namaKepala, 0) ? 'visible' : 'hidden';
+    namaKepala.style.visibility = namaFixedDiLayar(1.94 - sneakBlend * 0.3, namaKepala, 0) ? 'visible' : 'hidden';
   } else {
     namaKepala.style.visibility = 'hidden';
   }
@@ -1597,7 +1602,7 @@ function animate() {
       // Bubble sama fixed-nya dengan nama: proyeksi sinkron frame ini,
       // 14px di atas titik proyeksi agar ekor bubble mengarah ke nama/kepala.
       chatBubble.style.visibility =
-        (!povActive && namaFixedDiLayar(2.3, chatBubble, 14)) ? 'visible' : 'hidden';
+        (!povActive && namaFixedDiLayar(2.3 - sneakBlend * 0.3, chatBubble, 14)) ? 'visible' : 'hidden';
       if (mouthPivot) {
         // Ngomong: mulut membuka-menutup cepat dengan jeda kecil alami
         const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));
@@ -1658,6 +1663,11 @@ function animate() {
     crackOverlay.visible = true;
   } else {
     crackOverlay.visible = false;
+  }
+  // Tap Pasang sesaat setelah lompat: pasang di bawah kaki begitu cukup tinggi.
+  if (pasangBawahTimer > 0) {
+    pasangBawahTimer -= dt;
+    if (slotTerpilih > 0 && !grounded) pasangBlok();
   }
   // Tahan Pasang di slot blok: pasang berulang dengan jeda kecil.
   if (punchHeld && slotTerpilih > 0) pasangBlok();

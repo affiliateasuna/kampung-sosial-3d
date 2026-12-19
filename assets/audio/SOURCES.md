@@ -24,9 +24,7 @@ Bukan dari zip aset Haru, dan bukan suara berhak cipta dari game terkenal.
 | `punch-kena-blok.ogg` | `impactMining_000.ogg` (dipotong 0,35 dtk + fade) | Impact Sounds | Punch kena / retak blok |
 | `blok-hancur.ogg` | `impactWood_heavy_000.ogg` | Impact Sounds | Blok hancur |
 | `pasang-blok.ogg` | `impactPlank_medium_000.ogg` (dipotong 0,35 dtk + fade) | Impact Sounds | Pasang blok |
-| `lompat.ogg` | `maximize_001.ogg` | Interface Sounds | Lompat |
 | `mendarat.ogg` | `impactSoft_medium_000.ogg` | Impact Sounds | Mendarat |
-| `jongkok.ogg` | `minimize_001.ogg` | Interface Sounds | Jongkok |
 | `pilih-slot.ogg` | `click_001.ogg` | Interface Sounds | Pilih slot inventory / tombol suara |
 
 Semua SFX adalah file unduhan CC0; tidak ada SFX prosedural.

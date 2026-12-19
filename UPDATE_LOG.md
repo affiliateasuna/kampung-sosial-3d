@@ -3,6 +3,25 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 10.54 WIB — POV jongkok, pasang blok di bawah kaki, hapus suara lompat/jongkok
+- Kamera POV sekarang ikut turun mengikuti tinggi mata saat
+  jongkok (halus mengikuti transisi jongkok), naik lagi saat
+  berdiri. Kamera orang ketiga, nama di atas kepala, dan bubble
+  chat juga menyesuaikan tinggi jongkok.
+- Pasang blok tepat di bawah player seperti Minecraft: lompat
+  lalu Pasang (tombol Pasang, tap layar mode Crosshair, atau F)
+  saat kamera mengarah ke bawah, blok terpasang di sel kosong
+  bawah kaki dan player mendarat berdiri di atasnya, bisa
+  diulang untuk naik bertingkat. Tinggi lompat dinaikkan dari
+  +-1,07 menjadi +-1,32 blok agar jendela pasangnya cukup;
+  tap Pasang sesaat setelah lompat diantrekan sebentar sampai
+  kaki cukup tinggi, dan tahan Pasang memasang begitu bisa.
+  Blok tetap tidak bisa dipasang menembus badan player di tanah.
+- Suara jongkok dan suara lompat dihapus (file dan pemanggilnya);
+  suara langkah, punch, blok, pasang, mendarat, dan pilih slot
+  tetap ada.
+- Cache-busting CSS/JS diperbarui ke `?v=202612191054`.
+
 ## 19 Desember 2026, 10.34 WIB — Tekstur blok menyatu, tabrakan blok, sound effect CC0
 - Tekstur blok terhubung seperti Minecraft: blok sejenis yang saling
   bersebelahan tampil menyatu, sisi yang menempel blok sejenis tidak
