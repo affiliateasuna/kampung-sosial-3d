@@ -3,6 +3,35 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 22.16 WIB — Chat tersambung Firebase, Muse bisa disuruh build lewat chat
+- Firebase Firestore (proyek kampung-sosial-3d, asia-southeast2) tersambung
+  ke game lewat SDK modular CDN yang dimuat dinamis. Chat player tersimpan
+  ke koleksi `chat` (nama, teks, dari player/muse, sesi, waktu server,
+  posisi player), balasan Muse juga tersimpan, dan pesan dari sesi lain
+  diterima live. Indikator status kecil di kiri atas jujur menunjukkan
+  tersambung atau offline; bila offline/CDN gagal/rules belum dipasang,
+  game tetap jalan dan chat lokal tetap berfungsi.
+- Ingatan Muse tersimpan di `ingatan_muse/utama`: nama player, topik
+  terakhir, teks terakhir, jumlah chat. Saat game dibuka lagi Muse
+  menyapa dengan mengingat topik terakhir, dan bisa menjawab "namaku
+  siapa" serta "kamu ingat nggak". Obrolan umum diperkaya: jam WIB,
+  jumlah blok/warga, kelinci, penampilan, cuaca, bosan, sedih, kuliah,
+  motor, dan tindak lanjut topik.
+- Perintah chat bahasa Indonesia untuk Muse benar-benar dilaksanakan:
+  "Muse bangun rumah/menara/pagar/jembatan/tangga/kebun" (bangun di
+  depan player, prosedural bervariasi, satu blok demi satu blok, laporan
+  saat selesai), "pasang blok tanah/batu/kayu di depanku", "hancurkan
+  blok itu", "ikut aku", "berhenti", "lompat", "jongkok", "punch".
+  Ketik "kamu bisa apa" untuk daftarnya. Bila Muse belum dipanggil,
+  game mengingatkan memanggil lewat MOD > Panggil Muse.
+- File `firestore.rules` ditambahkan: hanya koleksi `chat` dan dokumen
+  `ingatan_muse/utama` yang dibuka dengan batas ukuran teks dan validasi
+  field, tanpa ubah/hapus chat, koleksi lain ditolak semua. Rules ini
+  harus dipasang di Firebase Console agar penyimpanan aktif.
+- Jujur: balasan Muse masih logika lokal + ingatan Firestore, belum otak
+  AI LLM; itu menyusul dan butuh API key/billing.
+- Cache-busting CSS/JS diperbarui ke `?v=202612192216`.
+
 ## 19 Desember 2026, 21.49 WIB — Muse kawaii + membalas chat, map luas, NPC membangun bangunan
 - Wajah Muse diperbaiki lebih feminin/kawaii: mata lebih besar berbinar
   dengan iris, pupil, dua glint, bulu mata lentik, alis lembut, pipi

@@ -1,0 +1,56 @@
+rules_version = '2';
+
+// Kampung Sosial 3D — hanya dua koleksi yang dibuka:
+// 1. chat          : pesan player + balasan Muse (tambah & baca, tanpa ubah/hapus)
+// 2. ingatan_muse  : satu dokumen "utama" berisi ingatan sederhana Muse
+// Semua koleksi lain tetap ditolak. Ukuran teks dibatasi agar tidak disalahgunakan.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function teksValid(s, maks) {
+      return s is string && s.size() > 0 && s.size() <= maks;
+    }
+
+    match /chat/{pesanId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(
+            ['nama', 'teks', 'dari', 'sesi', 'waktu', 'posisi'])
+        && teksValid(request.resource.data.nama, 24)
+        && teksValid(request.resource.data.teks, 200)
+        && request.resource.data.dari in ['player', 'muse']
+        && teksValid(request.resource.data.sesi, 32)
+        && request.resource.data.waktu == request.time
+        && request.resource.data.posisi.keys().hasOnly(['x', 'y', 'z'])
+        && request.resource.data.posisi.x is number
+        && request.resource.data.posisi.y is number
+        && request.resource.data.posisi.z is number
+        && request.resource.data.posisi.x >= -100
+        && request.resource.data.posisi.x <= 100
+        && request.resource.data.posisi.y >= -10
+        && request.resource.data.posisi.y <= 64
+        && request.resource.data.posisi.z >= -100
+        && request.resource.data.posisi.z <= 100;
+      allow update, delete: if false;
+    }
+
+    match /ingatan_muse/{dokumenId} {
+      allow read: if dokumenId == 'utama';
+      allow create, update: if dokumenId == 'utama'
+        && request.resource.data.keys().hasOnly(
+            ['namaPlayer', 'topikTerakhir', 'terakhirTeks', 'jumlahChat', 'diperbarui'])
+        && teksValid(request.resource.data.namaPlayer, 24)
+        && teksValid(request.resource.data.topikTerakhir, 40)
+        && teksValid(request.resource.data.terakhirTeks, 60)
+        && request.resource.data.jumlahChat is int
+        && request.resource.data.jumlahChat >= 0
+        && request.resource.data.jumlahChat <= 1000000
+        && request.resource.data.diperbarui == request.time;
+      allow delete: if false;
+    }
+
+    // Selain dua koleksi di atas: tolak semua.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
