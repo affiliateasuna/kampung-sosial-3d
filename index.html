@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612192216">
+<link rel="stylesheet" href="src/style.css?v=202612192230">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -36,6 +36,20 @@
     <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 12h44a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H28l-14 11V18a6 6 0 0 1 6-6z" fill="currentColor"/><path d="M20 25h24M20 34h17" stroke="#14532d" stroke-width="5" stroke-linecap="round"/></svg>
   </button>
   <div id="firebase-status" class="hidden" role="status">☁ Firebase: menyambung…</div>
+  <div id="kompas" class="hidden" aria-label="Kompas"><span id="kompas-arah">U</span><span id="kompas-jam">☀ Pagi</span></div>
+  <canvas id="minimap" class="hidden" width="132" height="132" aria-label="Peta kecil kampung"></canvas>
+  <div id="quest" class="hidden" aria-live="polite"></div>
+  <div id="aksi-cepat" class="hidden">
+    <button id="btn-emote" type="button" aria-label="Emote">😊</button>
+    <button id="btn-duduk" type="button" aria-label="Duduk">🪑</button>
+    <button id="btn-foto" type="button" aria-label="Foto layar">📷</button>
+  </div>
+  <div id="emote-menu" class="hidden" aria-label="Pilih emote">
+    <button type="button" data-emote="lambai">👋 Lambai</button>
+    <button type="button" data-emote="hati">🤍 Hati</button>
+    <button type="button" data-emote="joget">💃 Joget</button>
+    <button type="button" data-emote="tepuk">👏 Tepuk</button>
+  </div>
   <div id="chat-history" class="hidden" aria-live="polite" aria-label="Riwayat chat"></div>
   <section id="chat-bar" class="hidden" aria-label="Ketik pesan chat">
     <div id="chat-form">
@@ -56,6 +70,7 @@
     <button id="btn-spawn-cewek" type="button">👧 Spawn Cewek +1</button>
     <button id="btn-muse" type="button">🤍 Panggil Muse</button>
     <button id="btn-delete-bot" type="button">🗑 Delete Bot (All)</button>
+    <button id="btn-hemat" type="button" aria-pressed="false">🔋 Mode Hemat: Mati</button>
     <div class="mod-judul mod-subjudul"><span>Mode Punch</span></div>
     <div class="mode-punch-row">
       <button id="btn-mode-tombol" type="button" aria-pressed="true">👊 Tombol</button>
@@ -72,6 +87,15 @@
     <button class="hotbar-slot" type="button" data-slot="1" aria-label="Slot 2 blok tanah"><span class="slot-ikon blok-tanah"></span><span class="slot-nama">Tanah</span><span class="slot-nomor">2</span></button>
     <button class="hotbar-slot" type="button" data-slot="2" aria-label="Slot 3 blok batu"><span class="slot-ikon blok-batu"></span><span class="slot-nama">Batu</span><span class="slot-nomor">3</span></button>
     <button class="hotbar-slot" type="button" data-slot="3" aria-label="Slot 4 blok kayu"><span class="slot-ikon blok-kayu"></span><span class="slot-nama">Kayu</span><span class="slot-nomor">4</span></button>
+    <button class="hotbar-slot" type="button" data-slot="4" aria-label="Slot 5 blok pasir"><span class="slot-ikon blok-pasir"></span><span class="slot-nama">Pasir</span><span class="slot-nomor">5</span></button>
+    <button class="hotbar-slot" type="button" data-slot="5" aria-label="Slot 6 blok kaca"><span class="slot-ikon blok-kaca"></span><span class="slot-nama">Kaca</span><span class="slot-nomor">6</span></button>
+    <button class="hotbar-slot" type="button" data-slot="6" aria-label="Slot 7 blok daun"><span class="slot-ikon blok-daun"></span><span class="slot-nama">Daun</span><span class="slot-nomor">7</span></button>
+    <button class="hotbar-slot" type="button" data-slot="7" aria-label="Slot 8 blok papan"><span class="slot-ikon blok-papan"></span><span class="slot-nama">Papan</span><span class="slot-nomor">8</span></button>
+    <button class="hotbar-slot" type="button" data-slot="8" aria-label="Slot 9 blok bata"><span class="slot-ikon blok-bata"></span><span class="slot-nama">Bata</span><span class="slot-nomor">9</span></button>
+    <button class="hotbar-slot" type="button" data-slot="9" aria-label="Slot 10 blok lampu"><span class="slot-ikon blok-lampu"></span><span class="slot-nama">Lampu</span><span class="slot-nomor">0</span></button>
+    <button class="hotbar-slot" type="button" data-slot="10" aria-label="Slot 11 tangga"><span class="slot-ikon blok-tangga"></span><span class="slot-nama">Tangga</span><span class="slot-nomor">-</span></button>
+    <button class="hotbar-slot" type="button" data-slot="11" aria-label="Slot 12 pintu"><span class="slot-ikon blok-pintu"></span><span class="slot-nama">Pintu</span><span class="slot-nomor">=</span></button>
+    <button class="hotbar-slot" type="button" data-slot="12" aria-label="Slot 13 bibit tanaman"><span class="slot-ikon blok-bibit"></span><span class="slot-nama">Bibit</span><span class="slot-nomor">Q</span></button>
   </nav>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
   <button id="btn-punch" class="hidden" type="button" aria-label="Punch">👊<span>Punch</span></button>
@@ -94,6 +118,6 @@
   </div>
 </div>
 <canvas id="game"></canvas>
-<script type="module" src="src/main.js?v=202612192216"></script>
+<script type="module" src="src/main.js?v=202612192230"></script>
 </body>
 </html>

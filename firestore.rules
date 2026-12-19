@@ -1,43 +1,102 @@
 rules_version = '2';
 
-// Kampung Sosial 3D — hanya dua koleksi yang dibuka:
-// 1. chat          : pesan player + balasan Muse (tambah & baca, tanpa ubah/hapus)
-// 2. ingatan_muse  : satu dokumen "utama" berisi ingatan sederhana Muse
-// Semua koleksi lain tetap ditolak. Ukuran teks dibatasi agar tidak disalahgunakan.
+// Kampung Sosial 3D — koleksi yang dibuka, semuanya berbatas ketat:
+// chat (pesan player + balasan Muse asli), aksi_muse (perintah Muse asli,
+// game hanya mengubah status), ingatan_muse/utama, blok_dunia (blok
+// tersimpan), pemain (posisi multiplayer). Lainnya ditolak.
+// Jujur: tanpa login siapa pun yang tahu project ID bisa baca/tulis sesuai
+// batas ini, jadi jangan ketik data pribadi di chat game.
 service cloud.firestore {
   match /databases/{database}/documents {
-
     function teksValid(s, maks) {
       return s is string && s.size() > 0 && s.size() <= maks;
+    }
+    function angkaDalam(n, min, maks) {
+      return n is number && n >= min && n <= maks;
+    }
+    function bahanValid(b) {
+      return b in ['tanah','batu','kayu','pasir','kaca','daun','papan',
+        'bata','lampu','tangga','pintu','bibit'];
     }
 
     match /chat/{pesanId} {
       allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(
-            ['nama', 'teks', 'dari', 'sesi', 'waktu', 'posisi'])
+            ['nama','teks','dari','sesi','waktu','posisi'])
         && teksValid(request.resource.data.nama, 24)
         && teksValid(request.resource.data.teks, 200)
-        && request.resource.data.dari in ['player', 'muse']
+        && request.resource.data.dari in ['player','muse']
         && teksValid(request.resource.data.sesi, 32)
         && request.resource.data.waktu == request.time
-        && request.resource.data.posisi.keys().hasOnly(['x', 'y', 'z'])
-        && request.resource.data.posisi.x is number
-        && request.resource.data.posisi.y is number
-        && request.resource.data.posisi.z is number
-        && request.resource.data.posisi.x >= -100
-        && request.resource.data.posisi.x <= 100
-        && request.resource.data.posisi.y >= -10
-        && request.resource.data.posisi.y <= 64
-        && request.resource.data.posisi.z >= -100
-        && request.resource.data.posisi.z <= 100;
+        && request.resource.data.posisi.keys().hasOnly(['x','y','z'])
+        && angkaDalam(request.resource.data.posisi.x, -100, 100)
+        && angkaDalam(request.resource.data.posisi.y, -10, 64)
+        && angkaDalam(request.resource.data.posisi.z, -100, 100);
       allow update, delete: if false;
+    }
+
+    match /aksi_muse/{aksiId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(
+            ['jenis','parameter','waktu','status'])
+        && request.resource.data.jenis in ['bicara','bangun','pasang_blok',
+            'hancurkan_blok','ikut','berhenti','lompat','jongkok','punch',
+            'jalan_ke','lari_ke']
+        && request.resource.data.status == 'baru'
+        && request.resource.data.waktu == request.time
+        && request.resource.data.parameter is map
+        && request.resource.data.parameter.keys().hasOnly(['teks','struktur',
+            'lebar','panjang','tinggi','lantai','bahan','bahanAksen',
+            'lokasi','arah','jumlah','durasi','x','y','z','atap'])
+        && (!('teks' in request.resource.data.parameter)
+            || teksValid(request.resource.data.parameter.teks, 200))
+        && (!('struktur' in request.resource.data.parameter)
+            || request.resource.data.parameter.struktur in
+              ['rumah','menara','pagar','jembatan','tangga','kebun'])
+        && (!('lebar' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.lebar, 1, 16))
+        && (!('panjang' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.panjang, 1, 24))
+        && (!('tinggi' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.tinggi, 1, 30))
+        && (!('lantai' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.lantai, 1, 10))
+        && (!('bahan' in request.resource.data.parameter)
+            || bahanValid(request.resource.data.parameter.bahan))
+        && (!('bahanAksen' in request.resource.data.parameter)
+            || bahanValid(request.resource.data.parameter.bahanAksen))
+        && (!('lokasi' in request.resource.data.parameter)
+            || request.resource.data.parameter.lokasi in
+              ['depan','belakang','kiri','kanan','sini','dekat_player','koordinat'])
+        && (!('arah' in request.resource.data.parameter)
+            || request.resource.data.parameter.arah in
+              ['depan','belakang','kiri','kanan','sini','atas','bawah'])
+        && (!('jumlah' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.jumlah, 1, 64))
+        && (!('durasi' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.durasi, 0, 60))
+        && (!('x' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.x, -32, 32))
+        && (!('y' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.y, -2, 34))
+        && (!('z' in request.resource.data.parameter)
+            || angkaDalam(request.resource.data.parameter.z, -32, 32))
+        && (!('atap' in request.resource.data.parameter)
+            || request.resource.data.parameter.atap is bool);
+      allow update: if request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['status','selesaiPada'])
+        && request.resource.data.status in ['diterima','selesai','gagal']
+        && (!('selesaiPada' in request.resource.data)
+            || request.resource.data.selesaiPada == request.time
+            || request.resource.data.selesaiPada == resource.data.selesaiPada);
+      allow delete: if false;
     }
 
     match /ingatan_muse/{dokumenId} {
       allow read: if dokumenId == 'utama';
       allow create, update: if dokumenId == 'utama'
-        && request.resource.data.keys().hasOnly(
-            ['namaPlayer', 'topikTerakhir', 'terakhirTeks', 'jumlahChat', 'diperbarui'])
+        && request.resource.data.keys().hasOnly(['namaPlayer','topikTerakhir',
+            'terakhirTeks','jumlahChat','diperbarui'])
         && teksValid(request.resource.data.namaPlayer, 24)
         && teksValid(request.resource.data.topikTerakhir, 40)
         && teksValid(request.resource.data.terakhirTeks, 60)
@@ -48,7 +107,34 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Selain dua koleksi di atas: tolak semua.
+    match /blok_dunia/{blokId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(
+            ['jenis','x','y','z','oleh','waktu'])
+        && (bahanValid(request.resource.data.jenis)
+            || request.resource.data.jenis == 'hapus')
+        && angkaDalam(request.resource.data.x, -24, 24)
+        && angkaDalam(request.resource.data.y, 0, 32)
+        && angkaDalam(request.resource.data.z, -24, 24)
+        && teksValid(request.resource.data.oleh, 32)
+        && request.resource.data.waktu == request.time;
+      allow delete: if false;
+    }
+
+    match /pemain/{sesiId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(
+            ['nama','karakter','x','y','z','hadap','waktu'])
+        && teksValid(request.resource.data.nama, 24)
+        && request.resource.data.karakter in ['cowok','cewek']
+        && angkaDalam(request.resource.data.x, -32, 32)
+        && angkaDalam(request.resource.data.y, -2, 40)
+        && angkaDalam(request.resource.data.z, -32, 32)
+        && angkaDalam(request.resource.data.hadap, -7, 7)
+        && request.resource.data.waktu == request.time;
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
