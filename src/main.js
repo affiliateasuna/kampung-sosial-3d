@@ -60,6 +60,10 @@ let velY = 0;            // kecepatan vertikal lompat
 let grounded = true;     // menempel tanah (tidak bisa double jump)
 let jumpHeld = false;    // tombol Lompat/Space sedang ditahan = lompat terus saat mendarat
 let runBlend = 0;        // 0 = jalan, 1 = lari penuh (transisi halus)
+let punchPhase = -1;     // -1 = tidak punch; 0..1 = animasi punch berjalan
+let punchSide = 0;       // 0 = lengan kanan, 1 = lengan kiri (bergantian)
+let punchQueued = false; // punch berikutnya diantrekan saat animasi hampir selesai
+const PUNCH_DURASI = 0.32;
 
 const loader = new GLTFLoader();
 const FILES = {
@@ -116,6 +120,11 @@ async function loadCharacter(kind) {
       legR: makePivot(model, ['shorts_right', 'calf_right', 'pants_right', 'shoe_right'])
     };
     torso = model.getObjectByName('torso_shirt') || null;
+    // Tandai mesh lengan: saat POV badan disembunyikan, lengan tetap
+    // terlihat agar animasi punch kelihatan dari mata karakter.
+    [limbs.armL, limbs.armR].forEach(pivot => {
+      if (pivot) pivot.traverse(o => { if (o.isMesh) o.userData.lenganPov = true; });
+    });
     // Mata dibungkus pivot di tengah mata supaya berkedip = skala Y mengecil di tempat
     eyePivots = ['eye_left', 'eye_right', 'eye_glint_left', 'eye_glint_right']
       .map(n => makeCenterPivot(model, n)).filter(Boolean);
@@ -145,9 +154,14 @@ const povIndikator = document.getElementById('pov-indikator');
 const pointers = new Map();
 let lastPinch = 0;
 
+let tapCandidate = null; // tap singkat tanpa geser = punch (mode Crosshair)
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  // Tap hanya dihitung bila satu jari; jari kedua (cubit zoom) membatalkannya.
+  tapCandidate = pointers.size === 1
+    ? { id: e.pointerId, x: e.clientX, y: e.clientY, waktu: performance.now() }
+    : null;
 });
 canvas.addEventListener('pointermove', e => {
   if (!pointers.has(e.pointerId)) return;
@@ -165,7 +179,19 @@ canvas.addEventListener('pointermove', e => {
     lastPinch = d;
   }
 });
-const endPointer = e => { pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = 0; };
+const endPointer = e => {
+  // Tap singkat (<250ms, geser <12px) di mode Crosshair = punch.
+  // Seret lebih jauh/lama tetap murni gerakan kamera, tidak punch.
+  if (e.type === 'pointerup' && tapCandidate && tapCandidate.id === e.pointerId
+      && modePunch === 'crosshair'
+      && performance.now() - tapCandidate.waktu < 250
+      && Math.hypot(e.clientX - tapCandidate.x, e.clientY - tapCandidate.y) < 12) {
+    punch();
+  }
+  if (tapCandidate && tapCandidate.id === e.pointerId) tapCandidate = null;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) lastPinch = 0;
+};
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', e => {
@@ -184,6 +210,7 @@ addEventListener('keydown', e => {
     jumpHeld = true; // ditahan = mendarat langsung lompat lagi
     if (!e.repeat) jump();
   }
+  if (e.code === 'KeyF' && !e.repeat) punch();
 });
 addEventListener('keyup', e => {
   keys[e.key.toLowerCase()] = false;
@@ -209,6 +236,56 @@ btnLompat.addEventListener('pointerdown', e => {
 const lepasLompat = () => { jumpHeld = false; };
 btnLompat.addEventListener('pointerup', lepasLompat);
 btnLompat.addEventListener('pointercancel', lepasLompat);
+
+// Punch: animasi saja dulu, tanpa damage/efek kena. Lengan bergantian
+// kanan-kiri tiap punch, bisa sambil jalan/lari/lompat dan di POV.
+function punch() {
+  if (!started || pausedPortrait) return;
+  if (punchPhase >= 0) {
+    if (punchPhase > 0.55) punchQueued = true; // antre agar spam tap terasa nyambung
+    return;
+  }
+  punchPhase = 0;
+  punchSide = 1 - punchSide;
+}
+const btnPunch = document.getElementById('btn-punch');
+btnPunch.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  punch();
+});
+
+// Pengaturan mode punch (di mod menu, tersimpan di localStorage):
+// mode Crosshair = tombol punch tidak ada, tap layar untuk punch;
+// mode Tombol = tombol punch ada, crosshair tetap tampil juga.
+let modePunch = 'tombol';
+try {
+  const tersimpan = localStorage.getItem('ks3d-mode-punch');
+  if (tersimpan === 'crosshair' || tersimpan === 'tombol') modePunch = tersimpan;
+} catch (e) { /* localStorage tidak tersedia: pakai default tombol */ }
+const crosshairEl = document.getElementById('crosshair');
+const btnModeTombol = document.getElementById('btn-mode-tombol');
+const btnModeCrosshair = document.getElementById('btn-mode-crosshair');
+function terapkanModePunch() {
+  const tombolTampil = started && modePunch === 'tombol';
+  btnPunch.classList.toggle('hidden', !tombolTampil);
+  btnPunch.style.display = tombolTampil ? 'flex' : '';
+  // Crosshair kecil di tengah layar tampil di kedua mode.
+  crosshairEl.classList.toggle('hidden', !started);
+  btnModeTombol.classList.toggle('terpilih', modePunch === 'tombol');
+  btnModeCrosshair.classList.toggle('terpilih', modePunch === 'crosshair');
+  btnModeTombol.setAttribute('aria-pressed', String(modePunch === 'tombol'));
+  btnModeCrosshair.setAttribute('aria-pressed', String(modePunch === 'crosshair'));
+}
+function pilihModePunch(mode) {
+  modePunch = mode;
+  try { localStorage.setItem('ks3d-mode-punch', mode); } catch (e) { /* abaikan */ }
+  terapkanModePunch();
+  showToast(mode === 'crosshair'
+    ? 'Mode punch: Crosshair. Tap layar untuk punch.'
+    : 'Mode punch: Tombol. Pencet tombol Punch ya.');
+}
+btnModeTombol.addEventListener('click', () => pilihModePunch('tombol'));
+btnModeCrosshair.addEventListener('click', () => pilihModePunch('crosshair'));
 
 const joy = { x: 0, y: 0, active: false };
 const joyEl = document.getElementById('joystick');
@@ -467,7 +544,12 @@ async function spawnBot(kind) {
       wanderSpeed: 0.55 + Math.random() * 0.55,
       wanderAmp: 0.3 + Math.random() * 0.24,
       belokTimer: 0.9 + Math.random() * 1.8,
-      belokBias: 0
+      belokBias: 0,
+      // Animasi punch NPC: sesekali saat idle/berhenti, acak natural,
+      // tanpa damage. Timer tiap bot beda agar tidak punch kompak.
+      punchPhase: -1,
+      punchSide: Math.random() < 0.5 ? 0 : 1,
+      punchTimer: 2.5 + Math.random() * 5
     };
     bot.group.position.set(spawnX, 0, spawnZ);
     bot.group.rotation.y = spawnFacing;
@@ -515,6 +597,7 @@ function pilihKarakter(kind) {
 }
 btnCowok.onclick = () => pilihKarakter('cowok');
 btnCewek.onclick = () => pilihKarakter('cewek');
+terapkanModePunch(); // samakan tombol mode dengan pilihan tersimpan
 // Selesai isi nama lalu pencet centang/Enter di keyboard: keyboard langsung off.
 document.getElementById('nama').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
@@ -538,6 +621,7 @@ async function start(kind) {
   btnLompat.classList.remove('hidden');
   btnLompat.style.display = 'flex'; // selalu tampil saat game jalan, semua perangkat
   started = true;
+  terapkanModePunch(); // tombol punch/crosshair sesuai mode tersimpan
   await loadCharacter(kind);
 }
 // Satu tap "Mulai Main": fullscreen + kunci landscape + game mulai.
@@ -564,6 +648,10 @@ document.getElementById('btn-ganti').onclick = () => {
   if (model) model.visible = true;
   btnLompat.classList.add('hidden');
   btnLompat.style.display = '';
+  started = false;
+  punchPhase = -1;
+  punchQueued = false;
+  terapkanModePunch(); // sembunyikan tombol punch + crosshair di layar pilih
 };
 
 // ---------- Landscape wajib + Layar Penuh ----------
@@ -727,6 +815,19 @@ function animate() {
   // Animasi jalan/berlari: ayun lengan/kaki berlawanan; saat lari ayunannya
   // lebih besar (runBlend 0 = jalan, 1 = lari penuh).
   const t = clock.elapsedTime;
+  // Animasi punch: cepat keluar, sebentar tertahan, lalu kembali.
+  // Envelope 0..1 menggerakkan lengan memukul + putaran badan.
+  let punchEnv = 0;
+  if (punchPhase >= 0) {
+    punchPhase += dt / PUNCH_DURASI;
+    if (punchPhase >= 1) {
+      punchPhase = punchQueued ? 0 : -1;
+      if (punchQueued) { punchSide = 1 - punchSide; punchQueued = false; }
+    }
+    if (punchPhase >= 0) {
+      punchEnv = Math.pow(Math.sin(Math.min(punchPhase * 1.12, 1) * Math.PI), 0.65);
+    }
+  }
   if (limbs) {
     const ampAyun = THREE.MathUtils.lerp(0.65, 1.05, runBlend);
     const s = Math.sin(walkPhase) * (moving ? ampAyun : 0);
@@ -736,6 +837,17 @@ function animate() {
     if (limbs.armR) { limbs.armR.rotation.x = -s; limbs.armR.rotation.z = -breathArm; }
     if (limbs.legL) limbs.legL.rotation.x = -s * 0.85;
     if (limbs.legR) limbs.legR.rotation.x = s * 0.85;
+    // Lengan punch memukul lurus ke depan (rotasi X negatif = ke depan),
+    // lengan satunya ditarik sedikit ke belakang, badan ikut memutar.
+    if (punchEnv > 0) {
+      const lenganPukul = punchSide === 0 ? limbs.armR : limbs.armL;
+      const lenganLain = punchSide === 0 ? limbs.armL : limbs.armR;
+      if (lenganPukul) {
+        lenganPukul.rotation.x = -1.52 * punchEnv;
+        lenganPukul.rotation.z = (punchSide === 0 ? -1 : 1) * 0.14 * punchEnv;
+      }
+      if (lenganLain) lenganLain.rotation.x += 0.38 * punchEnv;
+    }
   }
   // Bernapas: dada mengembang kecil + badan naik-turun halus; saat jalan menyatu bobbing
   const breath = Math.sin(t * 1.9);
@@ -750,6 +862,9 @@ function animate() {
       : (breath * 0.5 + 0.5) * 0.012;
     // Badan condong sedikit ke depan saat berlari, tegak lagi saat jalan/diam.
     model.rotation.x = runBlend * 0.17;
+    // Putaran badan + dorongan kecil ke depan saat punch agar terasa.
+    model.rotation.y = (punchSide === 0 ? -1 : 1) * 0.3 * punchEnv;
+    model.position.z = 0.13 * punchEnv;
   }
 
   // NPC spawn bergerak bebas di peta 3x3: idle sebentar (napas/kedip),
@@ -759,8 +874,20 @@ function animate() {
   for (const bot of bots) {
     let botMoving = false;
     if (bot.state === 'idle') {
-      bot.stateTimer -= dt;
-      if (bot.stateTimer <= 0) pilihTargetBot(bot);
+      // Sesekali punch saat idle/berhenti, acak natural, tidak terus-menerus.
+      if (bot.punchPhase < 0) {
+        bot.punchTimer -= dt;
+        if (bot.punchTimer <= 0) {
+          bot.punchPhase = 0;
+          bot.punchSide = 1 - bot.punchSide;
+          bot.punchTimer = 3 + Math.random() * 6;
+        }
+      }
+      // Selama punch, NPC tetap berhenti dulu, baru lanjut jalan lagi.
+      if (bot.punchPhase < 0) {
+        bot.stateTimer -= dt;
+        if (bot.stateTimer <= 0) pilihTargetBot(bot);
+      }
     } else {
       // Sesekali belok di tengah jalan tanpa berhenti: bias arah diganti,
       // dan kadang titik tujuan digeser menyamping (serong) dari jalur awal.
@@ -829,6 +956,25 @@ function animate() {
     if (bot.armR) { bot.armR.rotation.x = -ayun; bot.armR.rotation.z = -botArm; }
     if (bot.legL) bot.legL.rotation.x = -ayun * 0.85;
     if (bot.legR) bot.legR.rotation.x = ayun * 0.85;
+    // Animasi punch NPC sama seperti player: lengan bergantian memukul
+    // ke depan, badan sedikit memutar, tanpa damage.
+    let botPunchEnv = 0;
+    if (bot.punchPhase >= 0) {
+      bot.punchPhase += dt / PUNCH_DURASI;
+      if (bot.punchPhase >= 1) bot.punchPhase = -1;
+      else botPunchEnv = Math.pow(Math.sin(Math.min(bot.punchPhase * 1.12, 1) * Math.PI), 0.65);
+    }
+    if (botPunchEnv > 0) {
+      const lenganPukul = bot.punchSide === 0 ? bot.armR : bot.armL;
+      const lenganLain = bot.punchSide === 0 ? bot.armL : bot.armR;
+      if (lenganPukul) {
+        lenganPukul.rotation.x = -1.52 * botPunchEnv;
+        lenganPukul.rotation.z = (bot.punchSide === 0 ? -1 : 1) * 0.14 * botPunchEnv;
+      }
+      if (lenganLain) lenganLain.rotation.x += 0.38 * botPunchEnv;
+    }
+    bot.model.rotation.y = (bot.punchSide === 0 ? -1 : 1) * 0.3 * botPunchEnv;
+    bot.model.position.z = 0.13 * botPunchEnv;
     bot.model.position.y = bot.moveBlend > 0.02
       ? Math.abs(Math.sin(bot.walkPhase)) * THREE.MathUtils.lerp(0.05, 0.095, bot.runBlend) * bot.moveBlend
       : (botBreath * 0.5 + 0.5) * 0.012;
@@ -879,8 +1025,14 @@ function animate() {
   if (Math.abs(targetBlend - povBlend) < 0.001) povBlend = targetBlend;
   povActive = povBlend > 0.8;
   povIndikator.classList.toggle('hidden', !povActive);
-  // Karakter sendiri disembunyikan saat POV agar tidak menghalangi pandangan.
-  if (model) model.visible = povBlend <= 0.8;
+  // Saat POV badan karakter disembunyikan agar tidak menghalangi pandangan,
+  // tapi lengan tetap terlihat supaya animasi punch kelihatan dari mata.
+  if (model) {
+    const badanTerlihat = povBlend <= 0.8;
+    model.traverse(o => {
+      if (o.isMesh) o.visible = badanTerlihat || !!o.userData.lenganPov;
+    });
+  }
 
   const orbitPitch = Math.max(camPitch, 0.08); // kamera orang ketiga tidak masuk tanah
   const orbitPos = new THREE.Vector3(

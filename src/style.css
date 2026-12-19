@@ -75,6 +75,17 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
 #btn-spawn-cowok{background:#2563eb}
 #btn-spawn-cewek{background:#ec4899}
 #btn-delete-bot{background:#dc2626}
+.mod-subjudul{margin:14px 2px 0}
+.mode-punch-row{display:flex;gap:8px}
+.mode-punch-row button{flex:1;min-height:56px;background:rgba(255,255,255,.18);opacity:.65;outline:3px solid transparent;outline-offset:-3px}
+.mode-punch-row button.terpilih{background:#f59e0b;opacity:1;outline-color:#fff}
+#crosshair{position:absolute;z-index:22;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+#crosshair::before,#crosshair::after{content:"";position:absolute;background:#fff;border-radius:2px}
+#crosshair::before{left:50%;top:0;width:3px;height:100%;transform:translateX(-50%)}
+#crosshair::after{top:50%;left:0;height:3px;width:100%;transform:translateY(-50%)}
+#btn-punch{position:absolute;z-index:20;right:158px;bottom:64px;width:104px;height:104px;border:none;border-radius:50%;background:rgba(234,88,12,.94);color:#fff;font-size:36px;font-weight:900;cursor:pointer;pointer-events:auto;touch-action:none;box-shadow:0 6px 18px rgba(0,0,0,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}
+#btn-punch span{font-size:16px;margin-top:4px}
+#btn-punch:active{transform:scale(.94);background:rgba(194,65,12,.96)}
 /* Landscape HP: UI lebih ringkas, joystick tetap gampang dijangkau jempol */
 @media (orientation:landscape) and (max-height:500px){
   #title{top:8px;left:12px;font-size:15px}
@@ -88,6 +99,7 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-sy
   .pilih-sub{margin-top:6px}
   #joystick{left:22px;bottom:36px;width:144px;height:144px}
   #btn-lompat{right:22px;bottom:36px;width:112px;height:112px}
+  #btn-punch{right:146px;bottom:36px;width:100px;height:100px}
   #petunjuk{bottom:8px;font-size:11px;padding:5px 12px}
   #toast{bottom:44px}
   #btn-chat{top:72px;right:12px;width:68px;height:68px;padding:12px}

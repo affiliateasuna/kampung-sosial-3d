@@ -3,6 +3,25 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 10.00 WIB — Animasi punch + mode Tombol/Crosshair + punch NPC
+- Animasi punch player: lengan memukul lurus ke depan bergantian
+  kanan-kiri tiap punch, badan sedikit memutar dengan dorongan kecil
+  ke depan, cepat dan terasa. Untuk awalan animasi saja, belum ada
+  damage/efek kena. Bisa punch sambil jalan, lari, dan lompat; di
+  POV badan disembunyikan tapi lengan tetap terlihat memukul.
+- Dua cara punch dengan pengaturan di mod menu (tersimpan di
+  localStorage): mode Tombol memakai tombol Punch besar di kanan
+  bawah dan crosshair kecil di tengah layar tetap tampil; mode
+  Crosshair tombol punch tidak ada, tap layar singkat untuk punch.
+  Tap singkat tanpa geser dibedakan dari seret kamera (seret tetap
+  murni gerakan kamera, cubit zoom membatalkan tap). Tombol F di
+  keyboard juga bisa punch.
+- Mod menu: NPC sekarang juga punya animasi punch, sesekali saat
+  idle/berhenti secara acak natural (timer tiap NPC beda, tidak
+  terus-menerus), lengan bergantian sama seperti player, tanpa damage.
+- Petunjuk kontrol diperbarui. Cache-busting CSS/JS diperbarui ke
+  `?v=202612191000`.
+
 ## 19 Desember 2026, 09.52 WIB — NPC belok/serong + nama fixed di kepala
 - Gerakan NPC tidak lagi lurus kaku dari titik ke titik: jalan/lari bisa
   belok dan agak serong dengan jalur melengkung natural. Tiap NPC punya

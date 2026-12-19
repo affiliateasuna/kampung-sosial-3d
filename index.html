@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612190952">
+<link rel="stylesheet" href="src/style.css?v=202612191000">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -51,12 +51,19 @@
     <button id="btn-spawn-cowok" type="button">👦 Spawn Cowok +1</button>
     <button id="btn-spawn-cewek" type="button">👧 Spawn Cewek +1</button>
     <button id="btn-delete-bot" type="button">🗑 Delete Bot (All)</button>
+    <div class="mod-judul mod-subjudul"><span>Mode Punch</span></div>
+    <div class="mode-punch-row">
+      <button id="btn-mode-tombol" type="button" aria-pressed="true">👊 Tombol</button>
+      <button id="btn-mode-crosshair" type="button" aria-pressed="false">✚ Crosshair</button>
+    </div>
   </section>
+  <div id="crosshair" class="hidden" aria-hidden="true"></div>
   <div id="nama-kepala" class="hidden" aria-hidden="true"></div>
   <div id="chat-bubble" class="hidden" aria-live="polite"></div>
   <div id="pov-indikator" class="hidden" aria-live="polite">👁 POV</div>
-  <div id="petunjuk">Gerak: WASD / panah / joystick &nbsp;•&nbsp; Lari: dorong joystick penuh / Shift &nbsp;•&nbsp; Lompat: tahan tombol / Space = lompat terus &nbsp;•&nbsp; Chat: tap tombol balon &nbsp;•&nbsp; Mod: spawn NPC bergerak &nbsp;•&nbsp; Kamera: seret layar &nbsp;•&nbsp; Zoom dekat = POV</div>
+  <div id="petunjuk">Gerak: WASD / panah / joystick &nbsp;•&nbsp; Lari: dorong joystick penuh / Shift &nbsp;•&nbsp; Lompat: tahan tombol / Space &nbsp;•&nbsp; Punch: tombol / tap layar (mode di MOD) / F &nbsp;•&nbsp; Chat: tap tombol balon &nbsp;•&nbsp; Kamera: seret layar &nbsp;•&nbsp; Zoom dekat = POV</div>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
+  <button id="btn-punch" class="hidden" type="button" aria-label="Punch">👊<span>Punch</span></button>
   <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat">⬆<span>Lompat</span></button>
   <div id="loading" class="hidden">Memuat karakter…</div>
   <div id="toast" class="hidden" role="status"></div>
@@ -75,6 +82,6 @@
   </div>
 </div>
 <canvas id="game"></canvas>
-<script type="module" src="src/main.js?v=202612190952"></script>
+<script type="module" src="src/main.js?v=202612191000"></script>
 </body>
 </html>
