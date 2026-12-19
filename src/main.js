@@ -395,7 +395,9 @@ btnMod.addEventListener('click', () => {
 });
 
 // Pilih titik tujuan acak di dalam peta 3x3, cukup jauh agar geraknya terasa,
-// lalu putuskan jalan santai atau sesekali lari.
+// lalu putuskan jalan santai atau sesekali lari. Jalurnya sengaja tidak
+// lurus kaku: tiap NPC punya gelombang belok/serong sendiri dan sesekali
+// menggeser target menyamping di tengah jalan tanpa berhenti.
 function pilihTargetBot(bot) {
   let tx = bot.group.position.x, tz = bot.group.position.z;
   for (let i = 0; i < 8; i++) {
@@ -406,6 +408,8 @@ function pilihTargetBot(bot) {
   bot.target.set(tx, 0, tz);
   bot.mauLari = Math.random() < bot.peluangLari;
   bot.state = bot.mauLari ? 'lari' : 'jalan';
+  bot.belokTimer = 0.9 + Math.random() * 1.8;
+  bot.belokBias = (Math.random() * 2 - 1) * 0.34;
 }
 
 async function spawnBot(kind) {
@@ -456,7 +460,14 @@ async function spawnBot(kind) {
       mauLari: false,
       walkSpeed: 1.9 + Math.random() * 0.7,
       runSpeed: 4.3 + Math.random() * 1.1,
-      peluangLari: 0.22 + Math.random() * 0.2
+      peluangLari: 0.22 + Math.random() * 0.2,
+      // Belok/serong natural: fase, kecepatan, dan besar lengkungan beda
+      // tiap NPC, plus bias belok yang berganti di tengah perjalanan.
+      wanderPhase: Math.random() * Math.PI * 2,
+      wanderSpeed: 0.55 + Math.random() * 0.55,
+      wanderAmp: 0.3 + Math.random() * 0.24,
+      belokTimer: 0.9 + Math.random() * 1.8,
+      belokBias: 0
     };
     bot.group.position.set(spawnX, 0, spawnZ);
     bot.group.rotation.y = spawnFacing;
@@ -751,6 +762,23 @@ function animate() {
       bot.stateTimer -= dt;
       if (bot.stateTimer <= 0) pilihTargetBot(bot);
     } else {
+      // Sesekali belok di tengah jalan tanpa berhenti: bias arah diganti,
+      // dan kadang titik tujuan digeser menyamping (serong) dari jalur awal.
+      bot.belokTimer -= dt;
+      if (bot.belokTimer <= 0) {
+        bot.belokTimer = 1.1 + Math.random() * 2.4;
+        bot.belokBias = (Math.random() * 2 - 1) * 0.48;
+        if (Math.random() < 0.4) {
+          const arahX = bot.target.x - bot.group.position.x;
+          const arahZ = bot.target.z - bot.group.position.z;
+          const panjang = Math.hypot(arahX, arahZ) || 1;
+          const geser = (Math.random() * 2 - 1) * 1.5;
+          bot.target.x = THREE.MathUtils.clamp(
+            bot.target.x + (-arahZ / panjang) * geser, -BOUND, BOUND);
+          bot.target.z = THREE.MathUtils.clamp(
+            bot.target.z + (arahX / panjang) * geser, -BOUND, BOUND);
+        }
+      }
       const dx = bot.target.x - bot.group.position.x;
       const dz = bot.target.z - bot.group.position.z;
       const jarak = Math.hypot(dx, dz);
@@ -760,12 +788,19 @@ function animate() {
         bot.mauLari = false;
       } else {
         botMoving = true;
-        // Berputar halus menghadap arah gerak.
-        const targetFacing = Math.atan2(dx, dz);
+        // Arah tujuan dibelokkan melengkung: gelombang serong + bias belok.
+        // Makin dekat tujuan lengkungannya memudar agar NPC tetap sampai.
+        const faktorLengkung = THREE.MathUtils.clamp((jarak - 0.35) / 1.8, 0, 1);
+        const belokSerong = (
+          Math.sin(t * bot.wanderSpeed + bot.wanderPhase) * bot.wanderAmp
+          + bot.belokBias
+        ) * faktorLengkung;
+        const targetFacing = Math.atan2(dx, dz) + belokSerong;
         let diff = targetFacing - bot.facing;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        bot.facing += diff * Math.min(1, dt * 7);
+        // Putaran bertahap, bukan patah: jalur terlihat melengkung natural.
+        bot.facing += diff * Math.min(1, dt * 4.6);
         // Jalan/lari mengikuti arah hadap; melambat saat masih berputar jauh.
         const searah = Math.max(0.25, Math.cos(diff));
         const kecepatan = THREE.MathUtils.lerp(bot.walkSpeed, bot.runSpeed, bot.runBlend) * searah;
@@ -861,19 +896,26 @@ function animate() {
   const povLook = eyePos.clone().add(lookDir.multiplyScalar(10));
   camera.position.lerpVectors(orbitPos, eyePos, povBlend);
   camera.lookAt(target.clone().lerp(povLook, povBlend));
+  // Nama/bubble harus fixed menempel di kepala pada frame yang sama.
+  // Matriks kamera diperbarui SEKARANG setelah posisi kamera final;
+  // tanpa ini project() memakai kamera frame sebelumnya sehingga nama
+  // tertinggal/bergeser relatif terhadap karakter saat layar digeser.
+  camera.updateMatrixWorld();
+  const namaFixedDiLayar = (tinggi, elemen, geserY) => {
+    const pos = player.position.clone().add(new THREE.Vector3(0, tinggi, 0)).project(camera);
+    if (pos.z >= 1) return false;
+    const x = (pos.x * 0.5 + 0.5) * innerWidth;
+    const y = (-pos.y * 0.5 + 0.5) * innerHeight;
+    // translate3d tanpa smoothing/lerp: posisi persis hasil proyeksi frame ini.
+    elemen.style.transform =
+      `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - ${geserY}px))`;
+    return true;
+  };
 
-  // Nama melayang di atas kepala player mengikuti karakter; di POV nama
-  // sendiri disembunyikan. Bubble chat diproyeksikan lebih tinggi agar
-  // selalu berada di atas nama dan tidak bertabrakan.
+  // Nama fixed di atas kepala player; di POV nama sendiri disembunyikan.
+  // Bubble chat diproyeksikan lebih tinggi agar selalu di atas nama.
   if (started && !povActive) {
-    const namaPos = player.position.clone().add(new THREE.Vector3(0, 1.94, 0)).project(camera);
-    if (namaPos.z < 1) {
-      namaKepala.style.visibility = 'visible';
-      namaKepala.style.left = `${(namaPos.x * 0.5 + 0.5) * innerWidth}px`;
-      namaKepala.style.top = `${(-namaPos.y * 0.5 + 0.5) * innerHeight}px`;
-    } else {
-      namaKepala.style.visibility = 'hidden';
-    }
+    namaKepala.style.visibility = namaFixedDiLayar(1.94, namaKepala, 0) ? 'visible' : 'hidden';
   } else {
     namaKepala.style.visibility = 'hidden';
   }
@@ -887,10 +929,10 @@ function animate() {
       if (mouthPivot) mouthPivot.scale.y = 1;
     } else {
       // Di POV bubble sendiri disembunyikan (di atas kepala sendiri), timer tetap jalan.
-      chatBubble.style.visibility = povActive ? 'hidden' : 'visible';
-      const headPos = player.position.clone().add(new THREE.Vector3(0, 2.3, 0)).project(camera);
-      chatBubble.style.left = `${(headPos.x * 0.5 + 0.5) * innerWidth}px`;
-      chatBubble.style.top = `${(-headPos.y * 0.5 + 0.5) * innerHeight}px`;
+      // Bubble sama fixed-nya dengan nama: proyeksi sinkron frame ini,
+      // 14px di atas titik proyeksi agar ekor bubble mengarah ke nama/kepala.
+      chatBubble.style.visibility =
+        (!povActive && namaFixedDiLayar(2.3, chatBubble, 14)) ? 'visible' : 'hidden';
       if (mouthPivot) {
         // Ngomong: mulut membuka-menutup cepat dengan jeda kecil alami
         const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));

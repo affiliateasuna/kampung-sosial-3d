@@ -3,6 +3,21 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 09.52 WIB — NPC belok/serong + nama fixed di kepala
+- Gerakan NPC tidak lagi lurus kaku dari titik ke titik: jalan/lari bisa
+  belok dan agak serong dengan jalur melengkung natural. Tiap NPC punya
+  gelombang belok, bias arah, dan timer belok sendiri; sesekali target
+  digeser menyamping di tengah jalan tanpa berhenti. Lengkungan memudar
+  saat dekat tujuan agar NPC tetap sampai, lalu idle seperti sebelumnya.
+  Tetap di dalam peta 3x3, animasi jalan/lari/idle tidak berubah.
+- Nama di atas kepala dibuat fixed/stabil menempel persis di kepala:
+  proyeksi nama dan bubble chat sekarang dihitung sinkron setelah posisi
+  kamera final pada frame yang sama (matriks kamera diperbarui sebelum
+  proyeksi, posisi memakai translate3d tanpa smoothing/lerp), sehingga
+  nama tidak lagi tertinggal atau bergeser relatif terhadap karakter
+  saat layar/kamera digeser. Bubble tetap di atas nama dan sama stabilnya.
+- Cache-busting CSS/JS diperbarui ke `?v=202612190952`.
+
 ## 19 Desember 2026, 09.47 WIB — Nama di atas kepala + NPC bergerak bebas
 - Nama player tampil melayang di atas kepala karakter, mengikuti posisi
   karakter, terbaca jelas dengan bayangan/outline. Nama memakai isian
