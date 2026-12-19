@@ -3,6 +3,30 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 21.11 WIB — Tekstur menyatu sungguhan, bayangan POV lengkap, NPC interaktif
+- Tekstur blok terhubung diperbaiki sungguhan seperti Minecraft:
+  blok tanah bertumpuk/bersebelahan tampil menyatu, strip rumput
+  hanya di blok paling atas yang atasnya terbuka, blok di bawahnya
+  polos tanah tanpa strip dan tanpa garis pemisah antar blok.
+  Batu/kayu yang terhubung blok sejenis arah mana pun tanpa
+  sekat/garis, hanya blok yang berdiri sendiri yang bertepi.
+  Pola tekstur punya 4 varian agar tidak terlihat mengulang.
+  Diverifikasi visual render dinding tanah 2x2
+  (preview/cek-tekstur-tanah-2x2.png).
+- Bayangan POV lengkap: badan tidak terlihat kamera tapi bayangan
+  seluruh karakter tampil di tanah (sebelumnya hanya tangan),
+  lengan POV tetap terlihat untuk punch.
+- NPC mod menu sekarang interaktif dan merasakan blok sekitar:
+  bisa punch, break block (mendekati blok, punch berulang dengan
+  retak/partikel/suara sampai hancur), build block (pasang
+  tanah/batu/kayu dengan animasi tangan), jump naik ke atas blok
+  1 tingkat yang menghalangi, dan jongkok sesekali. Perilaku acak
+  natural bergantian idle/jalan/lari/aksi, ada cooldown
+  break/build per NPC agar tidak merusak berlebihan, tidak
+  menghancurkan blok yang dipijak player, tetap di peta,
+  maksimal 20 bot, Delete Bot (All) tetap.
+- Cache-busting CSS/JS diperbarui ke `?v=202612192111`.
+
 ## 19 Desember 2026, 10.54 WIB — POV jongkok, pasang blok di bawah kaki, hapus suara lompat/jongkok
 - Kamera POV sekarang ikut turun mengikuti tinggi mata saat
   jongkok (halus mengikuti transisi jongkok), naik lagi saat
