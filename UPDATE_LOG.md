@@ -3,6 +3,21 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 10.20 WIB — Punch gaya Minecraft tangan kanan + tahan = punch terus
+- Animasi punch diubah mirip Minecraft: hanya lengan kanan yang
+  berayun cepat dari bahu ke depan-bawah seperti memukul blok,
+  tidak bergantian kanan-kiri lagi. Badan hampir diam (tidak
+  memutar/mendorong), lengan kiri tetap di sisi atau ayun jalan
+  biasa. Berlaku untuk player dan NPC, termasuk POV (lengan
+  kanan terlihat memukul). Tetap animasi saja, tanpa damage.
+- Punch bisa ditahan: selama tombol Punch ditahan, layar ditahan
+  (mode Crosshair, tanpa geser), atau F ditahan, lengan kanan
+  berayun memukul berulang terus-menerus tanpa jeda sampai
+  dilepas. Tap sekali tetap satu pukulan; seret layar tetap
+  murni gerakan kamera.
+- Petunjuk kontrol diperbarui. Cache-busting CSS/JS diperbarui ke
+  `?v=202612191020`.
+
 ## 19 Desember 2026, 10.00 WIB — Animasi punch + mode Tombol/Crosshair + punch NPC
 - Animasi punch player: lengan memukul lurus ke depan bergantian
   kanan-kiri tiap punch, badan sedikit memutar dengan dorongan kecil
