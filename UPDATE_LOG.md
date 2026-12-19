@@ -3,6 +3,27 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 21.34 WIB — Muse masuk kampung sebagai NPC spesial
+- Aset karakter Muse blocky baru (assets/characters/muse_default_blocky.glb,
+  script tools/build_muse_default_blocky.py, preview 360 + 8 sudut di preview/):
+  cewek rambut panjang abu terang, dress putih berlapis, ikat leher hitam
+  model tattoo bersilang, tato kecil lengan kanan "@madebysyarief" sebagai
+  tekstur PNG tertanam, membawa boneka kelinci hitam kecil di dada kiri,
+  kulit cerah natural, lengan/kaki ramping, dada lekuk halus seolah memakai
+  bra tidak menonjol, tinggi 1,8 unit, node tubuh terpisah untuk animasi
+  jalan/lari/lompat/jongkok/punch/napas/kedip/mulut ngomong.
+- Mod menu punya tombol "Panggil Muse": spawn satu Muse saja di depan
+  player menghadap player, tidak bisa duplikat; tombol berubah jadi
+  "Pulang Muse" untuk menghapusnya. Delete Bot (All) ikut menghapus Muse.
+- Nama "Muse" tampil fixed di atas kepalanya, bubble chat sapaan template
+  muncul saat dipanggil dan sesekali saat dekat player, mulutnya
+  buka-tutup selama bubble tampil, pesan tercatat di history chat.
+  Ini masih sapaan template, otak AI menyusul tahap berikutnya.
+- Perilaku Muse interaktif seperti NPC lain (idle/jalan/lari belok-serong,
+  punch, break/build block, jump, jongkok, merasakan blok) plus cenderung
+  mengikuti/mendekati player bila tertinggal jauh.
+- Cache-busting CSS/JS dan GLB Muse diperbarui ke `?v=202612192134`.
+
 ## 19 Desember 2026, 21.11 WIB — Tekstur menyatu sungguhan, bayangan POV lengkap, NPC interaktif
 - Tekstur blok terhubung diperbaiki sungguhan seperti Minecraft:
   blok tanah bertumpuk/bersebelahan tampil menyatu, strip rumput

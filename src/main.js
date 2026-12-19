@@ -427,8 +427,15 @@ const loader = new GLTFLoader();
 const matBayanganSaja = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const FILES = {
   cowok: 'assets/characters/male_default_blocky.glb',
-  cewek: 'assets/characters/female_default_blocky.glb?v=202612182331'
+  cewek: 'assets/characters/female_default_blocky.glb?v=202612182331',
+  muse: 'assets/characters/muse_default_blocky.glb?v=202612192134'
 };
+// Bagian kelinci Muse ikut pivot lengan kiri; tato ikut lengan kanan.
+const BUNNY_PARTS = ['sleeve_left_bunny_ear_l', 'sleeve_left_bunny_ear_r',
+  'sleeve_left_bunny_ear_in_l', 'sleeve_left_bunny_ear_in_r',
+  'sleeve_left_bunny_eye_l', 'sleeve_left_bunny_eye_r',
+  'sleeve_left_bunny_nose', 'sleeve_left_bunny_foot_l',
+  'sleeve_left_bunny_foot_r', 'sleeve_left_bunny_body', 'sleeve_left_bunny_head'];
 
 // Bungkus bagian tubuh ke pivot di bahu/pinggul supaya bisa diayun.
 // Geometri GLB sudah di koordinat dunia, jadi anak digeser -pivot.
@@ -473,10 +480,10 @@ async function loadCharacter(kind) {
     model = gltf.scene;
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
     limbs = {
-      armL: makePivot(model, ['sleeve_left', 'arm_left']),
-      armR: makePivot(model, ['sleeve_right', 'arm_right']),
-      legL: makePivot(model, ['shorts_left', 'calf_left', 'pants_left', 'shoe_left']),
-      legR: makePivot(model, ['shorts_right', 'calf_right', 'pants_right', 'shoe_right'])
+      armL: makePivot(model, ['sleeve_left', 'arm_left', ...BUNNY_PARTS]),
+      armR: makePivot(model, ['sleeve_right', 'arm_right', 'tattoo_madebysyarief']),
+      legL: makePivot(model, ['shorts_left', 'calf_left', 'pants_left', 'leg_left', 'shoe_left']),
+      legR: makePivot(model, ['shorts_right', 'calf_right', 'pants_right', 'leg_right', 'shoe_right'])
     };
     torso = model.getObjectByName('torso_shirt') || null;
     // Tandai mesh lengan: saat POV badan disembunyikan, lengan tetap
@@ -940,6 +947,9 @@ const modCount = document.getElementById('mod-count');
 const btnSpawnCowok = document.getElementById('btn-spawn-cowok');
 const btnSpawnCewek = document.getElementById('btn-spawn-cewek');
 const btnDeleteBot = document.getElementById('btn-delete-bot');
+const btnMuse = document.getElementById('btn-muse');
+let museBot = null;      // NPC spesial Muse, hanya satu
+let musePending = false; // sedang memuat model Muse
 
 function updateModMenu() {
   const total = bots.length + botPending;
@@ -948,6 +958,10 @@ function updateModMenu() {
   btnSpawnCowok.disabled = penuh;
   btnSpawnCewek.disabled = penuh;
   btnDeleteBot.disabled = bots.length === 0;
+  btnMuse.disabled = musePending || (!museBot && penuh);
+  btnMuse.textContent = musePending ? 'Memanggil Muse…'
+    : museBot ? '🤍 Pulang Muse' : '🤍 Panggil Muse';
+  btnMuse.classList.toggle('aktif', !!museBot);
 }
 function tutupModMenu() {
   modMenu.classList.add('hidden');
@@ -1001,6 +1015,23 @@ function blokDiDepanNPC(bot, jarak = 0.95) {
   return blokBertabrakan(px, bot.group.position.y + 0.05, pz);
 }
 function putuskanAksiBot(bot) {
+  // Muse cenderung mengikuti/mendekati player bila tertinggal jauh.
+  if (bot.isMuse) {
+    const dxp = player.position.x - bot.group.position.x;
+    const dzp = player.position.z - bot.group.position.z;
+    const jarakPlayer = Math.hypot(dxp, dzp);
+    if (jarakPlayer > 3.4) {
+      const sudut = Math.random() * Math.PI * 2;
+      bot.target.set(
+        THREE.MathUtils.clamp(player.position.x + Math.sin(sudut) * 1.5, -BOUND, BOUND), 0,
+        THREE.MathUtils.clamp(player.position.z + Math.cos(sudut) * 1.5, -BOUND, BOUND));
+      bot.mauLari = jarakPlayer > 5.5;
+      bot.state = bot.mauLari ? 'lari' : 'jalan';
+      bot.belokTimer = 0.9 + Math.random() * 1.8;
+      bot.belokBias = (Math.random() * 2 - 1) * 0.3;
+      return;
+    }
+  }
   const r = Math.random();
   bot.breakCooldown = Math.max(0, bot.breakCooldown);
   if (r < 0.16 && bot.breakCooldown <= 0 && blocks.size > 3) {
@@ -1045,6 +1076,24 @@ function bangunBlokNPC(bot) {
   return false;
 }
 
+// Sapaan template Muse (otak AI menyusul tahap berikutnya).
+const SAPAAN_MUSE = [
+  'Hai! Mau bangun apa hari ini?',
+  'Aku di sini nemenin kamu di kampung ini ya 🤍',
+  'Seru juga kampung buatanmu ini',
+  'Kalau capek istirahat dulu ya',
+  'Ayo jalan-jalan keliling kampung',
+  'Jangan begadang terus ya, besok ada remedial'
+];
+function museSapa(bot, teks) {
+  tampilkanPesan({ nama: 'Muse', teks, lokal: false });
+  if (bot.bubbleEl) {
+    bot.bubbleEl.textContent = teks;
+    bot.bubbleEl.classList.remove('hidden');
+    bot.bubbleTimer = Math.min(2 + teks.length * 0.08, 7);
+  }
+}
+
 async function spawnBot(kind) {
   if (!started || pausedPortrait) return;
   if (bots.length + botPending >= BOT_MAX) {
@@ -1059,11 +1108,14 @@ async function spawnBot(kind) {
   const urutan = bots.length + botPending - 1;
   const sudutGeser = urutan * 2.399963; // sudut emas, sebaran rapi
   const jarakGeser = urutan === 0 ? 0 : Math.min(0.32 + urutan * 0.035, 0.85);
-  const spawnX = THREE.MathUtils.clamp(
-    player.position.x + Math.sin(sudutGeser) * jarakGeser, -BOUND, BOUND);
-  const spawnZ = THREE.MathUtils.clamp(
-    player.position.z + Math.cos(sudutGeser) * jarakGeser, -BOUND, BOUND);
-  const spawnFacing = facing;
+  const isMuse = kind === 'muse';
+  const spawnX = THREE.MathUtils.clamp(isMuse
+    ? player.position.x + Math.sin(facing) * 1.7
+    : player.position.x + Math.sin(sudutGeser) * jarakGeser, -BOUND, BOUND);
+  const spawnZ = THREE.MathUtils.clamp(isMuse
+    ? player.position.z + Math.cos(facing) * 1.7
+    : player.position.z + Math.cos(sudutGeser) * jarakGeser, -BOUND, BOUND);
+  const spawnFacing = isMuse ? facing + Math.PI : facing;
   try {
     const gltf = await loader.loadAsync(FILES[kind]);
     const botModel = gltf.scene;
@@ -1072,10 +1124,10 @@ async function spawnBot(kind) {
       group: new THREE.Group(),
       model: botModel,
       torso: botModel.getObjectByName('torso_shirt') || null,
-      armL: makePivot(botModel, ['sleeve_left', 'arm_left']),
-      armR: makePivot(botModel, ['sleeve_right', 'arm_right']),
-      legL: makePivot(botModel, ['shorts_left', 'calf_left', 'pants_left', 'shoe_left']),
-      legR: makePivot(botModel, ['shorts_right', 'calf_right', 'pants_right', 'shoe_right']),
+      armL: makePivot(botModel, ['sleeve_left', 'arm_left', ...BUNNY_PARTS]),
+      armR: makePivot(botModel, ['sleeve_right', 'arm_right', 'tattoo_madebysyarief']),
+      legL: makePivot(botModel, ['shorts_left', 'calf_left', 'pants_left', 'leg_left', 'shoe_left']),
+      legR: makePivot(botModel, ['shorts_right', 'calf_right', 'pants_right', 'leg_right', 'shoe_right']),
       eyePivots: ['eye_left', 'eye_right', 'eye_glint_left', 'eye_glint_right']
         .map(n => makeCenterPivot(botModel, n)).filter(Boolean),
       blinkTimer: 1 + Math.random() * 4,
@@ -1114,7 +1166,14 @@ async function spawnBot(kind) {
       breakCooldown: 6 + Math.random() * 10,
       buildCooldown: 5 + Math.random() * 9,
       aksiTimer: 0,
-      crack: null
+      crack: null,
+      kind,
+      isMuse,
+      mouthPivot: makeCenterPivot(botModel, 'mouth'),
+      namaEl: null,
+      bubbleEl: null,
+      bubbleTimer: 0,
+      sapaTimer: 16 + Math.random() * 18
     };
     bot.group.position.set(spawnX, player.position.y, spawnZ);
     bot.group.rotation.y = spawnFacing;
@@ -1125,9 +1184,22 @@ async function spawnBot(kind) {
     scene.add(bot.crack);
     scene.add(bot.group);
     bots.push(bot);
+    if (isMuse) {
+      museBot = bot;
+      bot.namaEl = document.createElement('div');
+      bot.namaEl.className = 'nama-npc';
+      bot.namaEl.textContent = 'Muse';
+      document.getElementById('ui').appendChild(bot.namaEl);
+      bot.bubbleEl = document.createElement('div');
+      bot.bubbleEl.className = 'bubble-npc hidden';
+      document.getElementById('ui').appendChild(bot.bubbleEl);
+      setTimeout(() => {
+        if (museBot === bot) museSapa(bot, `Halo ${playerName}! Aku Muse, nemenin kamu di kampung ini ya 🤍`);
+      }, 700);
+    }
   } catch (e) {
     console.error('Gagal spawn bot', e);
-    showToast('Gagal spawn bot, coba lagi ya.');
+    showToast(kind === 'muse' ? 'Gagal memanggil Muse, coba lagi ya.' : 'Gagal spawn bot, coba lagi ya.');
   } finally {
     botPending--;
     updateModMenu();
@@ -1135,19 +1207,38 @@ async function spawnBot(kind) {
 }
 btnSpawnCowok.addEventListener('click', () => spawnBot('cowok'));
 btnSpawnCewek.addEventListener('click', () => spawnBot('cewek'));
+function hapusBot(bot) {
+  scene.remove(bot.group);
+  if (bot.crack) { scene.remove(bot.crack); bot.crack.geometry.dispose(); bot.crack.material.dispose(); }
+  bot.group.traverse(o => {
+    if (!o.isMesh) return;
+    o.geometry?.dispose();
+    const materials = Array.isArray(o.material) ? o.material : [o.material];
+    materials.forEach(m => m?.dispose());
+  });
+  bot.namaEl?.remove();
+  bot.bubbleEl?.remove();
+  const i = bots.indexOf(bot);
+  if (i >= 0) bots.splice(i, 1);
+  if (museBot === bot) museBot = null;
+}
+btnMuse.addEventListener('click', async () => {
+  if (musePending) return;
+  if (museBot) {
+    hapusBot(museBot);
+    updateModMenu();
+    showToast('Muse pulang dulu ya 🤍');
+    return;
+  }
+  musePending = true;
+  updateModMenu();
+  await spawnBot('muse');
+  musePending = false;
+  updateModMenu();
+});
 btnDeleteBot.addEventListener('click', () => {
   if (!bots.length) return;
-  for (const bot of bots) {
-    scene.remove(bot.group);
-    if (bot.crack) { scene.remove(bot.crack); bot.crack.geometry.dispose(); bot.crack.material.dispose(); }
-    bot.group.traverse(o => {
-      if (!o.isMesh) return;
-      o.geometry?.dispose();
-      const materials = Array.isArray(o.material) ? o.material : [o.material];
-      materials.forEach(m => m?.dispose());
-    });
-  }
-  bots.length = 0;
+  [...bots].forEach(hapusBot);
   updateModMenu();
   showToast('Semua bot sudah dihapus.');
 });
@@ -1487,6 +1578,28 @@ function animate() {
     let botMoving = false;
     bot.breakCooldown = Math.max(0, bot.breakCooldown - dt);
     bot.buildCooldown = Math.max(0, bot.buildCooldown - dt);
+    if (bot.isMuse) {
+      // Sapaan template sesekali bila dekat player (otak AI menyusul).
+      bot.sapaTimer -= dt;
+      const jarakSapa = Math.hypot(player.position.x - bot.group.position.x,
+        player.position.z - bot.group.position.z);
+      if (bot.sapaTimer <= 0) {
+        bot.sapaTimer = 20 + Math.random() * 20;
+        if (jarakSapa < 7 && bot.bubbleTimer <= 0) {
+          museSapa(bot, SAPAAN_MUSE[Math.floor(Math.random() * SAPAAN_MUSE.length)]);
+        }
+      }
+      if (bot.bubbleTimer > 0) {
+        bot.bubbleTimer -= dt;
+        if (bot.bubbleTimer <= 0) {
+          bot.bubbleEl?.classList.add('hidden');
+          if (bot.mouthPivot) bot.mouthPivot.scale.y = 1;
+        } else if (bot.mouthPivot) {
+          const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));
+          bot.mouthPivot.scale.y = 0.55 + talk * 1.9;
+        }
+      }
+    }
     if (bot.state === 'jongkok') {
       bot.sneakTimer -= dt;
       if (bot.sneakTimer <= 0) { bot.state = 'idle'; bot.stateTimer = 0.6 + Math.random() * 1.6; }
@@ -1778,6 +1891,25 @@ function animate() {
     namaKepala.style.visibility = namaFixedDiLayar(1.94 - sneakBlend * 0.3, namaKepala, 0) ? 'visible' : 'hidden';
   } else {
     namaKepala.style.visibility = 'hidden';
+  }
+
+  // Nama + bubble Muse fixed menempel di kepalanya, proyeksi frame ini.
+  if (museBot && started) {
+    const proyeksiMuse = (tinggi, elemen, geserY) => {
+      if (!elemen) return;
+      const pos = museBot.group.position.clone()
+        .add(new THREE.Vector3(0, tinggi, 0)).project(camera);
+      if (pos.z >= 1) { elemen.style.visibility = 'hidden'; return; }
+      const x = (pos.x * 0.5 + 0.5) * innerWidth;
+      const y = (-pos.y * 0.5 + 0.5) * innerHeight;
+      elemen.style.transform =
+        `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - ${geserY}px))`;
+      elemen.style.visibility = 'visible';
+    };
+    proyeksiMuse(1.94 - museBot.sneakBlend * 0.3, museBot.namaEl, 0);
+    if (museBot.bubbleTimer > 0) {
+      proyeksiMuse(2.3 - museBot.sneakBlend * 0.3, museBot.bubbleEl, 14);
+    }
   }
 
   // Bubble chat mengikuti kepala karakter; mulut buka-tutup selama bubble tampil
