@@ -3,6 +3,31 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 19 Desember 2026, 10.34 WIB — Tekstur blok menyatu, tabrakan blok, sound effect CC0
+- Tekstur blok terhubung seperti Minecraft: blok sejenis yang saling
+  bersebelahan tampil menyatu, sisi yang menempel blok sejenis tidak
+  menggambar garis/border pemisah, hanya sisi paling luar/ujung yang
+  punya tepi. Berlaku untuk blok tes dan blok yang dipasang pemain,
+  dan diperbarui otomatis saat blok dipasang/dihancurkan.
+- Tabrakan blok: karakter tidak lagi menembus blok, bisa naik dan
+  berdiri di atas blok, lompat ke atas blok, jatuh dari blok dengan
+  gravitasi, dan terhalang dinding blok saat jalan/lari (meluncur
+  di dinding). Blok yang dihancurkan di bawah kaki membuat karakter
+  jatuh natural. NPC juga tidak menembus blok, berdiri di atas blok,
+  dan belok mencari jalan lain bila terhalang.
+- Sound effect untuk semuanya, dicari sendiri di internet sesuai
+  koreksi Haru 10.35 WIB, BUKAN dari zip Haru: file CC0 dari paket
+  Kenney Impact Sounds dan Interface Sounds (kenney.nl, lisensi
+  CC0 1.0, bebas komersial, kredit tidak wajib). Langkah jalan/lari
+  footstep_grass, ayunan punch scratch, kena/retak blok
+  impactMining, blok hancur impactWood_heavy, pasang blok
+  impactPlank_medium, lompat maximize, mendarat impactSoft_medium,
+  jongkok minimize, pilih slot click. Pemetaan, tautan unduhan, dan
+  lisensi tiap file dicatat di assets/audio/SOURCES.md. Semua SFX
+  file unduhan, tidak ada yang prosedural. Ada tombol mute/unmute
+  besar 🔊/🔇 di kanan layar, pilihan tersimpan.
+- Cache-busting CSS/JS diperbarui ke `?v=202612191034`.
+
 ## 19 Desember 2026, 10.28 WIB — Jongkok, blok hancur/pasang, inventory, anti-copy, highlight target
 - Tombol Jongkok gaya Minecraft: tahan tombol (atau C / Ctrl di
   keyboard) karakter jongkok, badan turun dan menunduk halus,

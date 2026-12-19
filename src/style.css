@@ -134,3 +134,9 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
   .hotbar-slot{width:62px;height:62px}
   .slot-ikon{width:30px;height:30px;font-size:25px}
 }
+
+#btn-suara{position:absolute;z-index:26;top:250px;right:14px;width:72px;height:72px;border:3px solid rgba(255,255,255,.85);border-radius:50%;background:rgba(20,83,45,.92);color:#fff;font-size:30px;cursor:pointer;pointer-events:auto;touch-action:manipulation;box-shadow:0 5px 18px rgba(0,0,0,.28)}
+#btn-suara:active{transform:scale(.94)}
+@media (orientation:landscape) and (max-height:500px){
+  #btn-suara{top:232px;right:12px;width:68px;height:68px;font-size:28px}
+}
