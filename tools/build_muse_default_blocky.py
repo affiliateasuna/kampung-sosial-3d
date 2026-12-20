@@ -85,16 +85,30 @@ PARTS = [
     ("choker", (0, 1.335, 0), (0.27, 0.055, 0.27), BLACK, 0, None),
     ("neck_cross_a", (0, 1.235, 0.185), (0.045, 0.24, 0.025), BLACK, 38, (0, 1.235, 0.185)),
     ("neck_cross_b", (0, 1.235, 0.19), (0.045, 0.24, 0.025), BLACK, -38, (0, 1.235, 0.19)),
-    # Torso dress putih dibuat khusus di torso_geometry() (dada terintegrasi).
+    # Badan berlapis: torso kulit lebih kecil di dalam bodice dress
+    # (torso_geometry), kulit terlihat di leher/dada atas.
+    ("torso_skin", (0, 0.98, 0), (0.53, 0.60, 0.26), SKIN, 0, None),
+    # Kerah rangka dress + ban pinggang bodice (ikut node torso_shirt)
+    ("torso_shirt#collar_front", (0, 1.225, 0.135), (0.44, 0.07, 0.07), DRESS_SHADE, 0, None),
+    ("torso_shirt#collar_back", (0, 1.225, -0.135), (0.44, 0.07, 0.07), DRESS_SHADE, 0, None),
+    ("torso_shirt#collar_left", (-0.185, 1.225, 0), (0.07, 0.07, 0.20), DRESS_SHADE, 0, None),
+    ("torso_shirt#collar_right", (0.185, 1.225, 0), (0.07, 0.07, 0.20), DRESS_SHADE, 0, None),
+    ("torso_shirt#waistband", (0, 0.70, 0), (0.66, 0.09, 0.38), DRESS_SHADE, 0, None),
     # Lengan ramping, sleeve putih pendek agak puff
-    ("sleeve_left", (-0.405, 1.16, 0), (0.21, 0.26, 0.25), PINK, 7, (-0.40, 1.28, 0)),
-    ("arm_left", (-0.44, 0.83, 0), (0.175, 0.42, 0.21), SKIN, 7, (-0.40, 1.28, 0)),
-    ("sleeve_right", (0.405, 1.16, 0), (0.21, 0.26, 0.25), PINK, -7, (0.40, 1.28, 0)),
-    ("arm_right", (0.44, 0.83, 0), (0.175, 0.42, 0.21), SKIN, -7, (0.40, 1.28, 0)),
+    ("sleeve_left", (-0.405, 1.165, 0), (0.25, 0.27, 0.29), PINK, 7, (-0.40, 1.28, 0)),
+    ("sleeve_left#cuff", (-0.423, 1.05, 0), (0.27, 0.08, 0.31), DRESS_SHADE, 7, (-0.40, 1.28, 0)),
+    ("arm_left", (-0.44, 0.83, 0), (0.165, 0.42, 0.20), SKIN, 7, (-0.40, 1.28, 0)),
+    ("sleeve_right", (0.405, 1.165, 0), (0.25, 0.27, 0.29), PINK, -7, (0.40, 1.28, 0)),
+    ("sleeve_right#cuff", (0.423, 1.05, 0), (0.27, 0.08, 0.31), DRESS_SHADE, -7, (0.40, 1.28, 0)),
+    ("arm_right", (0.44, 0.83, 0), (0.165, 0.42, 0.20), SKIN, -7, (0.40, 1.28, 0)),
     # Rok dress putih berlapis melebar ke bawah
-    ("dress_waist", (0, 0.67, 0), (0.64, 0.14, 0.38), PINK, 0, None),
-    ("dress_skirt", (0, 0.52, 0), (0.76, 0.20, 0.48), CREAM, 0, None),
-    ("dress_hem", (0, 0.38, 0), (0.86, 0.13, 0.56), DRESS_SHADE, 0, None),
+    ("dress_waist", (0, 0.645, 0), (0.68, 0.11, 0.42), PINK, 0, None),
+    ("dress_skirt", (0, 0.53, 0), (0.80, 0.18, 0.52), CREAM, 0, None),
+    ("dress_skirt#tier", (0, 0.435, 0), (0.88, 0.10, 0.58), PINK, 0, None),
+    ("dress_hem", (0, 0.355, 0), (0.94, 0.09, 0.63), DRESS_SHADE, 0, None),
+    # Paha kulit di dalam rok (statis, ujungnya di atas hem rok)
+    ("thigh_skin_left", (-0.14, 0.44, 0), (0.19, 0.24, 0.22), SKIN, 0, None),
+    ("thigh_skin_right", (0.14, 0.44, 0), (0.19, 0.24, 0.22), SKIN, 0, None),
     # Kaki ramping kulit + sepatu hitam
     ("leg_left", (-0.14, 0.20, 0), (0.20, 0.26, 0.23), SKIN, 0, None),
     ("shoe_left", (-0.14, 0.06, 0.03), (0.22, 0.12, 0.35), RED, 0, None),
@@ -124,7 +138,7 @@ ELLIPSOIDS = [
 # Permukaan depan dibentuk ulang sebagai grid halus: dada membulat
 # terintegrasi (dua tonjolan lebar landai + swell dada keseluruhan),
 # memudar sampai rata di semua tepi torso sehingga tidak ada seam.
-TORSO = {"center": (0, 0.97, 0), "size": (0.62, 0.62, 0.34), "color": PINK}
+TORSO = {"center": (0, 0.945, 0), "size": (0.62, 0.53, 0.34), "color": PINK}
 
 def _smoothstep(edge0, edge1, x):
     t = min(1.0, max(0.0, (x - edge0) / (edge1 - edge0)))
@@ -274,6 +288,7 @@ def srgb_to_linear(c):
 def build_glb():
     positions, normals, indices = [], [], []
     meshes, nodes, materials, mat_index = [], [], [], {}
+    mesh_by_name = {}  # "nama#sub" = primitif tambahan di node "nama"
     accessors, buffer_views = [], []
     bin_chunks = []
     offset = 0
@@ -306,10 +321,15 @@ def build_glb():
             materials.append({"name": f"mat_{color}", "pbrMetallicRoughness": {
                 "baseColorFactor": [srgb_to_linear(c) for c in color] + [1.0],
                 "metallicFactor": 0.0, "roughnessFactor": 0.9}})
-        meshes.append({"name": name, "primitives": [{
-            "attributes": {"POSITION": pa, "NORMAL": na},
-            "indices": ia, "material": mat_index[color]}]})
-        nodes.append({"name": name, "mesh": len(meshes) - 1})
+        prim = {"attributes": {"POSITION": pa, "NORMAL": na},
+                "indices": ia, "material": mat_index[color]}
+        base = name.split("#")[0]
+        if base in mesh_by_name:
+            meshes[mesh_by_name[base]]["primitives"].append(prim)
+        else:
+            mesh_by_name[base] = len(meshes)
+            meshes.append({"name": base, "primitives": [prim]})
+            nodes.append({"name": base, "mesh": len(meshes) - 1})
 
     for name, center, size, color, deg, pivot in PARTS:
         pts = part_corners((name, center, size, color, deg, pivot))
@@ -403,6 +423,8 @@ def render(angle_deg, w=560, h=700):
                 continue
             rpts = [ry(pts[ci]) for ci in quad]
             depth = sum(p[2] for p in rpts) / 4
+            if part[0].startswith(("torso_skin", "thigh_skin")):
+                depth -= 0.25  # kulit di dalam baju: gambar duluan
             shade = 0.62 + 0.38 * max(0.0, sum(rn[i] * light[i] for i in range(3)))
             col = tuple(min(255, int(c * shade)) for c in color)
             screen = [(cx + p[0] * scale, ground - p[1] * scale) for p in rpts]
@@ -475,7 +497,9 @@ def build_video():
         sys.exit("ffmpeg gagal membuat turntable")
 
 if __name__ == "__main__":
-    size = build_glb(); build_sheet(); build_video()
+    size = build_glb(); build_sheet()
     print(f"GLB {GLB_PATH} {size} bytes")
     print(f"Sheet {SHEET_PATH} {SHEET_PATH.stat().st_size} bytes")
-    print(f"Video {VIDEO_PATH} {VIDEO_PATH.stat().st_size} bytes")
+    if "--no-video" not in sys.argv:
+        build_video()
+        print(f"Video {VIDEO_PATH} {VIDEO_PATH.stat().st_size} bytes")

@@ -20,7 +20,9 @@ VIDEO_PATH = ROOT / "preview/male_default_blocky_360.mp4"
 SKIN = (176, 118, 72)      # sawo matang
 SKIN_DARK = (150, 98, 58)
 SHIRT = (37, 99, 235)      # biru polos
+SHIRT_DARK = (29, 78, 216) # kerah/hem/manset baju
 NAVY = (27, 42, 82)        # biru navy
+NAVY_DARK = (18, 29, 58)   # tepi bawah celana
 WHITE = (245, 245, 245)
 DARK = (34, 28, 26)        # mata/mulut
 MOUTH = (122, 62, 48)
@@ -39,23 +41,39 @@ PARTS = [
     ("eye_glint_right", (0.115, 1.605, 0.278), (0.03, 0.04, 0.01), WHITE, 0, None),
     ("nose", (0, 1.485, 0.27), (0.07, 0.09, 0.03), SKIN_DARK, 0, None),
     ("mouth", (0, 1.40, 0.265), (0.17, 0.045, 0.02), MOUTH, 0, None),
-    # Badan: baju biru
-    ("torso_shirt", (0, 0.97, 0), (0.62, 0.62, 0.34), SHIRT, 0, None),
+    # Badan berlapis: torso kulit lebih kecil di dalam, baju biru
+    # menonjol +-0.04 tiap sisi, kulit terlihat di leher/dada atas.
+    ("neck", (0, 1.27, 0), (0.20, 0.14, 0.18), SKIN, 0, None),
+    ("torso_skin", (0, 0.98, 0), (0.54, 0.60, 0.27), SKIN, 0, None),
+    ("torso_shirt", (0, 0.945, 0), (0.62, 0.53, 0.34), SHIRT, 0, None),
+    # Kerah baju: rangka 4 strip mengelilingi leher (ikut node torso_shirt)
+    ("torso_shirt#collar_front", (0, 1.225, 0.135), (0.44, 0.07, 0.07), SHIRT_DARK, 0, None),
+    ("torso_shirt#collar_back", (0, 1.225, -0.135), (0.44, 0.07, 0.07), SHIRT_DARK, 0, None),
+    ("torso_shirt#collar_left", (-0.185, 1.225, 0), (0.07, 0.07, 0.20), SHIRT_DARK, 0, None),
+    ("torso_shirt#collar_right", (0.185, 1.225, 0), (0.07, 0.07, 0.20), SHIRT_DARK, 0, None),
+    # Tepi bawah baju melebar, menimpa ban pinggang celana
+    ("torso_shirt#hem", (0, 0.695, 0), (0.67, 0.10, 0.39), SHIRT_DARK, 0, None),
     # Lengan kiri: lengan pendek biru di atas, kulit di bawah (sedikit miring keluar)
-    ("sleeve_left", (-0.43, 1.16, 0), (0.23, 0.26, 0.27), SHIRT, 7, (-0.42, 1.28, 0)),
-    ("arm_left", (-0.475, 0.83, 0), (0.21, 0.42, 0.25), SKIN, 7, (-0.42, 1.28, 0)),
+    ("sleeve_left", (-0.43, 1.165, 0), (0.27, 0.27, 0.31), SHIRT, 7, (-0.42, 1.28, 0)),
+    ("sleeve_left#cuff", (-0.448, 1.05, 0), (0.29, 0.08, 0.33), SHIRT_DARK, 7, (-0.42, 1.28, 0)),
+    ("arm_left", (-0.475, 0.83, 0), (0.20, 0.42, 0.24), SKIN, 7, (-0.42, 1.28, 0)),
     # Lengan kanan
-    ("sleeve_right", (0.43, 1.16, 0), (0.23, 0.26, 0.27), SHIRT, -7, (0.42, 1.28, 0)),
-    ("arm_right", (0.475, 0.83, 0), (0.21, 0.42, 0.25), SKIN, -7, (0.42, 1.28, 0)),
+    ("sleeve_right", (0.43, 1.165, 0), (0.27, 0.27, 0.31), SHIRT, -7, (0.42, 1.28, 0)),
+    ("sleeve_right#cuff", (0.448, 1.05, 0), (0.29, 0.08, 0.33), SHIRT_DARK, -7, (0.42, 1.28, 0)),
+    ("arm_right", (0.475, 0.83, 0), (0.20, 0.42, 0.24), SKIN, -7, (0.42, 1.28, 0)),
     # Pinggang celana navy
-    ("shorts_waist", (0, 0.635, 0), (0.60, 0.09, 0.35), NAVY, 0, None),
+    ("shorts_waist", (0, 0.63, 0), (0.62, 0.10, 0.37), NAVY, 0, None),
     # Kaki kiri: paha celana navy, betis kulit, sepatu putih
-    ("shorts_left", (-0.155, 0.47, 0), (0.27, 0.26, 0.31), NAVY, 0, None),
-    ("calf_left", (-0.155, 0.24, 0), (0.24, 0.24, 0.27), SKIN, 0, None),
+    ("shorts_left", (-0.155, 0.465, 0), (0.29, 0.27, 0.33), NAVY, 0, None),
+    ("shorts_left#hem", (-0.155, 0.355, 0), (0.31, 0.07, 0.35), NAVY_DARK, 0, None),
+    ("calf_left#thigh", (-0.155, 0.47, 0), (0.23, 0.26, 0.27), SKIN, 0, None),
+    ("calf_left", (-0.155, 0.24, 0), (0.22, 0.24, 0.25), SKIN, 0, None),
     ("shoe_left", (-0.155, 0.06, 0.035), (0.27, 0.12, 0.40), WHITE, 0, None),
     # Kaki kanan
-    ("shorts_right", (0.155, 0.47, 0), (0.27, 0.26, 0.31), NAVY, 0, None),
-    ("calf_right", (0.155, 0.24, 0), (0.24, 0.24, 0.27), SKIN, 0, None),
+    ("shorts_right", (0.155, 0.465, 0), (0.29, 0.27, 0.33), NAVY, 0, None),
+    ("shorts_right#hem", (0.155, 0.355, 0), (0.31, 0.07, 0.35), NAVY_DARK, 0, None),
+    ("calf_right#thigh", (0.155, 0.47, 0), (0.23, 0.26, 0.27), SKIN, 0, None),
+    ("calf_right", (0.155, 0.24, 0), (0.22, 0.24, 0.25), SKIN, 0, None),
     ("shoe_right", (0.155, 0.06, 0.035), (0.27, 0.12, 0.40), WHITE, 0, None),
 ]
 
@@ -95,6 +113,7 @@ def srgb_to_linear(c):
 def build_glb():
     positions, normals, indices = [], [], []
     meshes, nodes, materials, mat_index = [], [], [], {}
+    mesh_by_name = {}  # "nama#sub" = primitif tambahan di node "nama"
     accessors, buffer_views = [], []
     bin_chunks = []
     offset = 0
@@ -135,10 +154,15 @@ def build_glb():
             materials.append({"name": f"mat_{color}", "pbrMetallicRoughness": {
                 "baseColorFactor": [srgb_to_linear(c) for c in color] + [1.0],
                 "metallicFactor": 0.0, "roughnessFactor": 0.9}})
-        meshes.append({"name": name, "primitives": [{
-            "attributes": {"POSITION": pa, "NORMAL": na},
-            "indices": ia, "material": mat_index[color]}]})
-        nodes.append({"name": name, "mesh": len(meshes) - 1})
+        prim = {"attributes": {"POSITION": pa, "NORMAL": na},
+                "indices": ia, "material": mat_index[color]}
+        base = name.split("#")[0]
+        if base in mesh_by_name:
+            meshes[mesh_by_name[base]]["primitives"].append(prim)
+        else:
+            mesh_by_name[base] = len(meshes)
+            meshes.append({"name": base, "primitives": [prim]})
+            nodes.append({"name": base, "mesh": len(meshes) - 1})
 
     gltf = {"asset": {"version": "2.0", "generator": "build_male_default_blocky.py"},
             "scene": 0, "scenes": [{"name": "male_default_blocky",
@@ -183,6 +207,8 @@ def render(angle_deg, w=560, h=700):
                 continue
             rpts = [ry(pts[ci]) for ci in quad]
             depth = sum(p[2] for p in rpts) / 4
+            if part[0].startswith(("torso_skin", "thigh_skin")):
+                depth -= 0.25  # kulit di dalam baju: gambar duluan
             shade = 0.62 + 0.38 * max(0.0, sum(rn[i] * light[i] for i in range(3)))
             col = tuple(min(255, int(c * shade)) for c in color)
             screen = [(cx + p[0] * scale, ground - p[1] * scale) for p in rpts]
@@ -218,7 +244,9 @@ def build_video():
         sys.exit("ffmpeg gagal membuat turntable")
 
 if __name__ == "__main__":
-    size = build_glb(); build_sheet(); build_video()
+    size = build_glb(); build_sheet()
     print(f"GLB {GLB_PATH} {size} bytes")
     print(f"Sheet {SHEET_PATH} {SHEET_PATH.stat().st_size} bytes")
-    print(f"Video {VIDEO_PATH} {VIDEO_PATH.stat().st_size} bytes")
+    if "--no-video" not in sys.argv:
+        build_video()
+        print(f"Video {VIDEO_PATH} {VIDEO_PATH.stat().st_size} bytes")

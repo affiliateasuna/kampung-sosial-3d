@@ -292,7 +292,7 @@ function spawnPartikel(posisi, jenis, jumlah, ledakan = false) {
 }
 function hancurkanBlok(mesh) {
   spawnPartikel(mesh.position, mesh.userData.jenis, 42, true);
-  mainkanSfx('hancur', { volume: 0.55, pitch: 0.92 + Math.random() * 0.16 });
+  mainkanSfx(sfxBlok(mesh.userData.jenis, 'Hancur'), { volume: 0.6, pitch: 0.92 + Math.random() * 0.16 });
   blocks.delete(mesh.userData.kunci);
   segarkanTetanggaBlok(mesh.userData.posisiAwal.x,
     mesh.userData.posisiAwal.y, mesh.userData.posisiAwal.z);
@@ -312,9 +312,16 @@ function hancurkanBlok(mesh) {
 const SFX_FILES = {
   langkah: 'assets/audio/langkah.ogg',
   punchAyun: 'assets/audio/punch-ayunan.ogg',
-  punchKena: 'assets/audio/punch-kena-blok.ogg',
-  hancur: 'assets/audio/blok-hancur.ogg',
-  pasang: 'assets/audio/pasang-blok.ogg',
+  // Suara blok per bahan: tanah lunak, batu keras/mining, kayu plank.
+  tanahPukul: 'assets/audio/tanah-pukul.ogg',
+  tanahHancur: 'assets/audio/tanah-hancur.ogg',
+  tanahPasang: 'assets/audio/tanah-pasang.ogg',
+  batuPukul: 'assets/audio/batu-pukul.ogg',
+  batuHancur: 'assets/audio/batu-hancur.ogg',
+  batuPasang: 'assets/audio/batu-pasang.ogg',
+  kayuPukul: 'assets/audio/kayu-pukul.ogg',
+  kayuHancur: 'assets/audio/kayu-hancur.ogg',
+  kayuPasang: 'assets/audio/kayu-pasang.ogg',
   mendarat: 'assets/audio/mendarat.ogg',
   slot: 'assets/audio/pilih-slot.ogg'
 };
@@ -338,6 +345,10 @@ function siapkanAudio() {
       .then(decoded => { sfxBuffers[nama] = decoded; })
       .catch(() => { /* SFX gagal dimuat: game tetap jalan tanpa suara itu */ });
   }
+}
+// Nama SFX blok sesuai bahan: sfxBlok('batu','Pukul') -> 'batuPukul'.
+function sfxBlok(jenis, aksi) {
+  return (BLOCK_TYPES[jenis] ? jenis : 'tanah') + aksi;
 }
 function mainkanSfx(nama, { volume = 0.5, pitch = 1, jedaMin = 0.04 } = {}) {
   if (!audioCtx || suaraMati || !sfxBuffers[nama]) return;
@@ -424,6 +435,7 @@ let walkPhase = 0;
 let langkahTerakhir = 0; // fase langkah terakhir untuk SFX kaki
 let facing = 0;          // sudut hadap karakter
 let torso = null;        // dada untuk animasi bernapas
+let grupAtas = null;     // badan atas (jongkok tanpa menggerakkan kaki)
 let eyePivots = [];      // pivot mata untuk berkedip
 let mouthPivot = null;   // pivot mulut untuk animasi ngomong saat bubble chat tampil
 let playerName = 'Pemain';
@@ -447,9 +459,9 @@ const loader = new GLTFLoader();
 // Material tak terlihat kamera tapi tetap melempar bayangan penuh (POV).
 const matBayanganSaja = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const FILES = {
-  cowok: 'assets/characters/male_default_blocky.glb',
-  cewek: 'assets/characters/female_default_blocky.glb?v=202612182331',
-  muse: 'assets/characters/muse_default_blocky.glb?v=202612192149'
+  cowok: 'assets/characters/male_default_blocky.glb?v=202612202035',
+  cewek: 'assets/characters/female_default_blocky.glb?v=202612202035',
+  muse: 'assets/characters/muse_default_blocky.glb?v=202612202035'
 };
 // Bagian kelinci Muse ikut pivot lengan kiri; tato ikut lengan kanan.
 const BUNNY_PARTS = ['sleeve_left_bunny_ear_l', 'sleeve_left_bunny_ear_r',
@@ -492,6 +504,30 @@ function makeCenterPivot(root, name) {
   return pivot;
 }
 
+// Grup badan atas untuk jongkok: semua bagian kecuali pivot kaki
+// dimasukkan ke grup berporos di pinggul (y=0,68). Jongkok menurunkan
+// + mencondongkan grup ini saja; kaki tetap menapak tanah, tidak miring
+// seluruh badan dan telapak tidak nembus tanah seperti cara lama
+// (model.position.y -0,3 + model.rotation.x 0,3 memutar kaki juga).
+const PINGGUL_Y = 0.68;
+function buatGrupAtas(root, legL, legR) {
+  const atas = new THREE.Group();
+  atas.position.y = PINGGUL_Y;
+  root.add(atas);
+  for (const anak of [...root.children]) {
+    if (anak === atas || anak === legL || anak === legR) continue;
+    root.remove(anak);
+    anak.position.y -= PINGGUL_Y;
+    atas.add(anak);
+  }
+  return atas;
+}
+function terapkanJongkok(atas, blend) {
+  if (!atas) return;
+  atas.position.y = PINGGUL_Y - blend * 0.24; // badan turun wajar
+  atas.rotation.x = blend * 0.16;             // condong halus ke depan
+}
+
 async function loadCharacter(kind) {
   const loading = document.getElementById('loading');
   loading.classList.remove('hidden');
@@ -506,6 +542,7 @@ async function loadCharacter(kind) {
       legL: makePivot(model, ['shorts_left', 'calf_left', 'pants_left', 'leg_left', 'shoe_left']),
       legR: makePivot(model, ['shorts_right', 'calf_right', 'pants_right', 'leg_right', 'shoe_right'])
     };
+    grupAtas = buatGrupAtas(model, limbs.legL, limbs.legR);
     torso = model.getObjectByName('torso_shirt') || null;
     // Tandai mesh lengan: saat POV badan disembunyikan, lengan tetap
     // terlihat agar animasi punch kelihatan dari mata karakter.
@@ -575,9 +612,13 @@ canvas.addEventListener('pointermove', e => {
     tapCandidate = null;
   }
   if (pointers.size === 1) {
+    // Yaw bebas 360 derajat tanpa batas (di-wrap hanya agar angka tidak
+    // membesar tanpa akhir; putaran tidak pernah mentok).
     camYaw -= dx * 0.005;
-    // Seret ke bawah = pandang ke bawah, seret ke atas = pandang ke atas (enak di POV).
-    camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, -1.15, 1.25);
+    if (camYaw > Math.PI) camYaw -= Math.PI * 2;
+    if (camYaw < -Math.PI) camYaw += Math.PI * 2;
+    // Pitch lebar hampir tegak atas/bawah tanpa flip kamera.
+    camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, -1.45, 1.45);
   } else if (pointers.size === 2) {
     const pts = [...pointers.values()];
     const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -674,7 +715,7 @@ function punch() {
   if (targetBlock) {
     if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
     breakProgress += 0.3 / BLOCK_TYPES[targetBlock.userData.jenis].keras;
-    mainkanSfx('punchKena', { volume: 0.45, pitch: 0.9 + Math.random() * 0.2 });
+    mainkanSfx(sfxBlok(targetBlock.userData.jenis, 'Pukul'), { volume: 0.5, pitch: 0.9 + Math.random() * 0.2 });
     spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 5);
     if (breakProgress >= 1) hancurkanBlok(targetBlock);
   }
@@ -714,7 +755,7 @@ function pasangBlok() {
       && y - 0.5 < player.position.y + BADAN_TINGGI && y + 0.5 > player.position.y + 0.03) return;
   if (tambahBlok(jenis, x, y, z, true)) {
     placeCooldown = 0.24;
-    mainkanSfx('pasang', { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
+    mainkanSfx(sfxBlok(jenis, 'Pasang'), { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
   }
 }
 // Ditahan (tombol Punch / layar mode Crosshair / F) = ayunan berulang
@@ -1422,6 +1463,7 @@ async function spawnBot(kind) {
       bubbleTimer: 0,
       sapaTimer: 16 + Math.random() * 18
     };
+    bot.grupAtas = buatGrupAtas(botModel, bot.legL, bot.legR);
     bot.group.position.set(spawnX, player.position.y, spawnZ);
     bot.group.rotation.y = spawnFacing;
     bot.group.add(botModel);
@@ -1576,7 +1618,13 @@ document.getElementById('btn-ganti').onclick = () => {
 // ---------- Landscape wajib + Layar Penuh ----------
 let pausedPortrait = false;
 const rotateOverlay = document.getElementById('rotate-overlay');
+function inputSedangFokus() {
+  const a = document.activeElement;
+  return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement;
+}
 function updateOrientation() {
+  // Keyboard HP menyusutkan viewport: jangan anggap portrait gara-gara itu.
+  if (inputSedangFokus()) return;
   pausedPortrait = innerHeight > innerWidth;
   rotateOverlay.classList.toggle('hidden', !pausedPortrait);
   if (pausedPortrait) {
@@ -1648,19 +1696,42 @@ async function exitFullscreen() {
   updateOrientation(); // portrait setelah keluar fullscreen: overlay putar HP muncul
 }
 btnFullscreen.onclick = () => { isFullscreen() ? exitFullscreen() : enterFullscreen(); };
-document.addEventListener('fullscreenchange', () => { updateFullscreenButton(); updateOrientation(); resize(); });
-document.addEventListener('webkitfullscreenchange', () => { updateFullscreenButton(); updateOrientation(); resize(); });
+document.addEventListener('fullscreenchange', () => { updateFullscreenButton(); updateOrientation(); resize(true); });
+document.addEventListener('webkitfullscreenchange', () => { updateFullscreenButton(); updateOrientation(); resize(true); });
 
 // ---------- Resize ----------
-function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+// Black screen glitch saat keyboard muncul/hilang: dulu tiap event
+// resize langsung renderer.setSize() mengikuti innerHeight yang
+// menyusut/membesar karena keyboard, sehingga buffer WebGL dialokasi
+// ulang dan tampil hitam sesaat. Sekarang: meta viewport memakai
+// interactive-widget=overlays-content (keyboard menimpa, layout tidak
+// berubah) DAN resize saat input fokus ditunda sampai keyboard tutup,
+// dengan debounce. Ukuran render dipertahankan selama mengetik.
+let ukuranRender = { w: 0, h: 0 };
+let resizeTimer = 0;
+function resize(paksa = false) {
+  if (!paksa && inputSedangFokus()) { jadwalResize(); return; }
+  const w = innerWidth, h = innerHeight;
+  if (!paksa && w === ukuranRender.w && h === ukuranRender.h) { updateOrientation(); return; }
+  ukuranRender = { w, h };
+  renderer.setSize(w, h, false); // CSS canvas 100%x100% yang mengatur tampil
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
   updateOrientation();
 }
-addEventListener('resize', resize);
-addEventListener('orientationchange', () => setTimeout(resize, 60));
-resize();
+function jadwalResize() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => resize(), 300);
+}
+addEventListener('resize', jadwalResize);
+addEventListener('orientationchange', () => setTimeout(() => resize(true), 80));
+if (window.visualViewport) {
+  // Keyboard mengubah visualViewport, bukan layout: abaikan selama fokus,
+  // sesudahnya debounce di jadwalResize yang memutuskan.
+  visualViewport.addEventListener('resize', jadwalResize);
+}
+document.addEventListener('focusout', jadwalResize);
+resize(true);
 updateFullscreenButton();
 
 // ---------- Loop ----------
@@ -1789,8 +1860,10 @@ function animate() {
     const breathArm = moving ? 0 : Math.sin(t * 1.9) * 0.035;
     if (limbs.armL) { limbs.armL.rotation.x = s; limbs.armL.rotation.z = breathArm; }
     if (limbs.armR) { limbs.armR.rotation.x = -s; limbs.armR.rotation.z = -breathArm; }
-    if (limbs.legL) limbs.legL.rotation.x = -s * 0.85 + sneakBlend * 0.38;
-    if (limbs.legR) limbs.legR.rotation.x = s * 0.85 - sneakBlend * 0.18;
+    // Kaki tetap menapak saat jongkok: hanya ayun jalan yang dikecilkan.
+    const sKaki = s * (1 - sneakBlend * 0.55);
+    if (limbs.legL) limbs.legL.rotation.x = -sKaki * 0.85;
+    if (limbs.legR) limbs.legR.rotation.x = sKaki * 0.85;
     // Hanya lengan kanan: berayun dari bahu ke depan-bawah (rotasi X
     // negatif = ke depan), sedikit masuk ke tengah. Lengan kiri tidak
     // diubah sama sekali, tetap ayun jalan/napas biasa di atas.
@@ -1807,11 +1880,12 @@ function animate() {
   }
   if (model) {
     // Bobbing ringan saat jalan, lebih terasa saat berlari.
-    model.position.y = (moving
+    model.position.y = moving
       ? Math.abs(Math.sin(walkPhase)) * THREE.MathUtils.lerp(0.05, 0.095, runBlend)
-      : (breath * 0.5 + 0.5) * 0.012) - sneakBlend * 0.3;
-    // Condong saat lari; jongkok gaya Minecraft badan turun + menunduk halus.
-    model.rotation.x = runBlend * 0.17 + sneakBlend * 0.3;
+      : (breath * 0.5 + 0.5) * 0.012;
+    // Condong lari saja di model; jongkok ditangani grup badan atas.
+    model.rotation.x = runBlend * 0.17 * (1 - sneakBlend);
+    terapkanJongkok(grupAtas, sneakBlend);
     // Badan diam saat punch, seperti Minecraft: hanya lengan kanan bergerak.
     model.rotation.y = 0;
     model.position.z = 0;
@@ -1913,7 +1987,7 @@ function animate() {
             bot.punchPhase = 0; // animasi tangan memasang
             const jarakPlayer = Math.hypot(player.position.x - bot.group.position.x,
               player.position.z - bot.group.position.z);
-            mainkanSfx('pasang', {
+            mainkanSfx(sfxBlok(sel.jenis, 'Pasang'), {
               volume: THREE.MathUtils.clamp(0.42 - jarakPlayer * 0.018, 0.08, 0.42),
               pitch: 0.9 + Math.random() * 0.2, jedaMin: 0.1
             });
@@ -1954,7 +2028,7 @@ function animate() {
           bot.breakProgress += dt / BLOCK_TYPES[target.userData.jenis].keras;
           if (Math.random() < dt * 9) {
             spawnPartikel(target.position, target.userData.jenis, 3);
-            mainkanSfx('punchKena', { volume: 0.22, pitch: 0.88 + Math.random() * 0.24, jedaMin: 0.14 });
+            mainkanSfx(sfxBlok(target.userData.jenis, 'Pukul'), { volume: 0.26, pitch: 0.88 + Math.random() * 0.24, jedaMin: 0.14 });
           }
           target.position.set(
             b.x + (Math.random() - 0.5) * 0.012,
@@ -2086,8 +2160,9 @@ function animate() {
     const botArm = botBreath * 0.035 * (1 - bot.moveBlend);
     if (bot.armL) { bot.armL.rotation.x = ayun; bot.armL.rotation.z = botArm; }
     if (bot.armR) { bot.armR.rotation.x = -ayun; bot.armR.rotation.z = -botArm; }
-    if (bot.legL) bot.legL.rotation.x = -ayun * 0.85 + bot.sneakBlend * 0.38;
-    if (bot.legR) bot.legR.rotation.x = ayun * 0.85 - bot.sneakBlend * 0.18;
+    const ayunKaki = ayun * (1 - bot.sneakBlend * 0.55);
+    if (bot.legL) bot.legL.rotation.x = -ayunKaki * 0.85;
+    if (bot.legR) bot.legR.rotation.x = ayunKaki * 0.85;
     // Animasi punch NPC sama seperti player gaya Minecraft: hanya lengan
     // kanan berayun ke depan-bawah, badan diam, tanpa damage.
     let botPunchEnv = 0;
@@ -2102,10 +2177,11 @@ function animate() {
     }
     bot.model.rotation.y = 0;
     bot.model.position.z = 0;
-    bot.model.position.y = (bot.moveBlend > 0.02
+    bot.model.position.y = bot.moveBlend > 0.02
       ? Math.abs(Math.sin(bot.walkPhase)) * THREE.MathUtils.lerp(0.05, 0.095, bot.runBlend) * bot.moveBlend
-      : (botBreath * 0.5 + 0.5) * 0.012) - bot.sneakBlend * 0.3;
-    bot.model.rotation.x = bot.runBlend * bot.moveBlend * 0.17 + bot.sneakBlend * 0.3;
+      : (botBreath * 0.5 + 0.5) * 0.012;
+    bot.model.rotation.x = bot.runBlend * bot.moveBlend * 0.17 * (1 - bot.sneakBlend);
+    terapkanJongkok(bot.grupAtas, bot.sneakBlend);
     if (bot.eyePivots.length) {
       if (bot.blinkPhase < 0) {
         bot.blinkTimer -= dt;
@@ -2144,7 +2220,7 @@ function animate() {
 
   // Kamera: orang ketiga mengelilingi karakter, zoom sangat dekat berubah
   // halus jadi POV orang pertama dari mata karakter.
-  const target = player.position.clone().add(new THREE.Vector3(0, 1.45 - sneakBlend * 0.28, 0));
+  const target = player.position.clone().add(new THREE.Vector3(0, 1.45 - sneakBlend * 0.24, 0));
   const rawBlend = THREE.MathUtils.clamp(
     (POV_BLEND_DIST - camDist) / (POV_BLEND_DIST - POV_FULL_DIST), 0, 1);
   const targetBlend = started ? rawBlend * rawBlend * (3 - 2 * rawBlend) : 0; // smoothstep
@@ -2169,15 +2245,18 @@ function animate() {
     });
   }
 
-  const orbitPitch = Math.max(camPitch, 0.08); // kamera orang ketiga tidak masuk tanah
+  // TTP bebas: kamera mengikuti pitch penuh, boleh di bawah target
+  // (melihat ke atas) maupun hampir tegak di atas. Satu-satunya batas:
+  // kamera tidak masuk tanah/pijakan player.
   const orbitPos = new THREE.Vector3(
-    target.x + Math.sin(camYaw) * Math.cos(orbitPitch) * camDist,
-    target.y + Math.sin(orbitPitch) * camDist,
-    target.z + Math.cos(camYaw) * Math.cos(orbitPitch) * camDist
+    target.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+    target.y + Math.sin(camPitch) * camDist,
+    target.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
   );
+  orbitPos.y = Math.max(orbitPos.y, player.position.y + 0.3);
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
   const bobPov = moving ? Math.abs(Math.sin(walkPhase)) * 0.035 : Math.sin(t * 1.9) * 0.006;
-  const eyePos = player.position.clone().add(new THREE.Vector3(fx * 0.12, 1.58 - sneakBlend * 0.32 + bobPov, fz * 0.12)); // POV ikut turun saat jongkok
+  const eyePos = player.position.clone().add(new THREE.Vector3(fx * 0.12, 1.58 - sneakBlend * 0.26 + bobPov, fz * 0.12)); // POV ikut turun saat jongkok
   const lookDir = new THREE.Vector3(
     fx * Math.cos(camPitch), -Math.sin(camPitch), fz * Math.cos(camPitch));
   const povLook = eyePos.clone().add(lookDir.multiplyScalar(10));
@@ -2202,7 +2281,7 @@ function animate() {
   // Nama fixed di atas kepala player; di POV nama sendiri disembunyikan.
   // Bubble chat diproyeksikan lebih tinggi agar selalu di atas nama.
   if (started && !povActive) {
-    namaKepala.style.visibility = namaFixedDiLayar(1.94 - sneakBlend * 0.3, namaKepala, 0) ? 'visible' : 'hidden';
+    namaKepala.style.visibility = namaFixedDiLayar(1.94 - sneakBlend * 0.24, namaKepala, 0) ? 'visible' : 'hidden';
   } else {
     namaKepala.style.visibility = 'hidden';
   }
@@ -2221,10 +2300,10 @@ function animate() {
         `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - ${geserY}px))`;
       elemen.style.visibility = 'visible';
     };
-    if (museBot) proyeksiBot(museBot, 1.94 - museBot.sneakBlend * 0.3, museBot.namaEl, 0);
+    if (museBot) proyeksiBot(museBot, 1.94 - museBot.sneakBlend * 0.24, museBot.namaEl, 0);
     for (const bot of bots) {
       if (bot.bubbleTimer > 0) {
-        proyeksiBot(bot, 2.3 - bot.sneakBlend * 0.3, bot.bubbleEl, 14);
+        proyeksiBot(bot, 2.3 - bot.sneakBlend * 0.24, bot.bubbleEl, 14);
       }
     }
   }
@@ -2241,7 +2320,7 @@ function animate() {
       // Bubble sama fixed-nya dengan nama: proyeksi sinkron frame ini,
       // 14px di atas titik proyeksi agar ekor bubble mengarah ke nama/kepala.
       chatBubble.style.visibility =
-        (!povActive && namaFixedDiLayar(2.3 - sneakBlend * 0.3, chatBubble, 14)) ? 'visible' : 'hidden';
+        (!povActive && namaFixedDiLayar(2.3 - sneakBlend * 0.24, chatBubble, 14)) ? 'visible' : 'hidden';
       if (mouthPivot) {
         // Ngomong: mulut membuka-menutup cepat dengan jeda kecil alami
         const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));
@@ -2282,7 +2361,7 @@ function animate() {
     if (particleTimer <= 0) {
       particleTimer = 0.09;
       spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 4);
-      mainkanSfx('punchKena', { volume: 0.3, pitch: 0.88 + Math.random() * 0.24, jedaMin: 0.12 });
+      mainkanSfx(sfxBlok(targetBlock.userData.jenis, 'Pukul'), { volume: 0.34, pitch: 0.88 + Math.random() * 0.24, jedaMin: 0.12 });
     }
     const goyang = 0.012;
     targetBlock.position.set(
@@ -2381,7 +2460,7 @@ try {
 const fpsCounter = document.getElementById('fps-counter');
 function terapkanGrafik() {
   renderer.setPixelRatio(Math.max(0.5, Math.min(grafik.pr, 2)));
-  resize();
+  resize(true); // pixelRatio baru harus diterapkan walau ukuran sama
   sun.castShadow = !!grafik.bayangan;
   const ukuran = [512, 1024, 2048].includes(grafik.kualitas) ? grafik.kualitas : 1024;
   if (sun.shadow.mapSize.x !== ukuran) {
