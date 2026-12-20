@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612192149">
+<link rel="stylesheet" href="src/style.css?v=202612202020">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -25,11 +25,16 @@
     <button id="btn-mulai" type="button">▶ Mulai Main</button>
     <div class="pilih-sub">Sekali tap langsung layar penuh &amp; landscape.</div>
   </div>
-  <div id="hud" class="hidden">
+  <button id="btn-menu" type="button" aria-label="Buka menu" aria-expanded="false">☰</button>
+  <div id="hud" class="hidden" aria-label="Menu utama">
+    <div class="menu-judul">Kampung Sosial 3D</div>
     <div id="nama-pemain"></div>
-    <button id="btn-ganti">Ganti karakter</button>
+    <button id="btn-ganti" type="button">👤 Ganti karakter</button>
+    <button id="btn-fullscreen" type="button" aria-label="Layar penuh">⛶ Layar Penuh</button>
+    <button id="btn-mod" class="hidden" type="button" aria-label="Buka mod menu" aria-expanded="false">🧩 MOD Menu</button>
+    <button id="btn-suara" type="button" aria-label="Matikan suara" aria-pressed="false">🔊</button>
+    <button id="btn-grafik" type="button" aria-label="Pengaturan grafik">🎨 Pengaturan Grafik</button>
   </div>
-  <button id="btn-fullscreen" type="button" aria-label="Layar penuh">⛶ Layar Penuh</button>
   <button id="btn-chat" class="hidden" type="button" aria-label="Buka chat" aria-expanded="false">
     <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 12h44a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H28l-14 11V18a6 6 0 0 1 6-6z" fill="currentColor"/><path d="M20 25h24M20 34h17" stroke="#14532d" stroke-width="5" stroke-linecap="round"/></svg>
   </button>
@@ -45,8 +50,6 @@
     </div>
     <div id="chat-status" role="status"></div>
   </section>
-  <button id="btn-mod" class="hidden" type="button" aria-label="Buka mod menu" aria-expanded="false">MOD</button>
-  <button id="btn-suara" type="button" aria-label="Matikan suara" aria-pressed="false">🔊</button>
   <section id="mod-menu" class="hidden" aria-label="Mod menu sementara">
     <div class="mod-judul"><span>Mod Menu</span><span id="mod-count">Bot: 0/20</span></div>
     <button id="btn-spawn-cowok" type="button">👦 Spawn Cowok +1</button>
@@ -76,6 +79,26 @@
   <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok">🧎<span>Jongkok</span></button>
   <div id="loading" class="hidden">Memuat karakter…</div>
   <div id="toast" class="hidden" role="status"></div>
+  <div id="fps-counter" class="hidden" aria-hidden="true">-- FPS</div>
+  <section id="panel-grafik" class="hidden" aria-label="Pengaturan grafik">
+    <div class="grafik-judul"><span>🎨 Pengaturan Grafik</span><button id="btn-grafik-tutup" type="button" aria-label="Tutup pengaturan grafik">✕</button></div>
+    <div class="grafik-preset">
+      <button type="button" data-preset="ringan">🪶 Ringan</button>
+      <button type="button" data-preset="medium">⚖️ Medium</button>
+      <button type="button" data-preset="tinggi">✨ Tinggi</button>
+      <button type="button" data-preset="custom">🛠️ Custom</button>
+      <button type="button" data-preset="fps">🚀 FPS</button>
+    </div>
+    <div id="grafik-custom" class="hidden">
+      <label class="grafik-baris"><span>Resolusi <b id="grafik-res-nilai"></b></span><input id="grafik-res" type="range" min="0.5" max="2" step="0.05"></label>
+      <label class="grafik-baris"><span>Bayangan</span><input id="grafik-bayangan" type="checkbox"></label>
+      <label class="grafik-baris"><span>Kualitas bayangan</span>
+        <select id="grafik-bayangan-kualitas"><option value="512">Rendah</option><option value="1024">Sedang</option><option value="2048">Tinggi</option></select></label>
+      <label class="grafik-baris"><span>Jarak pandang <b id="grafik-jarak-nilai"></b></span><input id="grafik-jarak" type="range" min="60" max="180" step="5"></label>
+    </div>
+    <label class="grafik-baris"><span>Tampilkan FPS</span><input id="grafik-fps" type="checkbox"></label>
+    <div class="grafik-catatan">Preset FPS = performa maksimal (resolusi terendah, bayangan mati) + penampil FPS menyala.</div>
+  </section>
   <div id="rotate-overlay" class="hidden" role="alertdialog" aria-label="Putar HP jadi landscape">
     <svg class="rotate-icon" viewBox="0 0 96 96" aria-hidden="true">
       <path class="rotate-arc" d="M18 74a34 34 0 0 0 58 6"></path>
@@ -91,6 +114,6 @@
   </div>
 </div>
 <canvas id="game"></canvas>
-<script type="module" src="src/main.js?v=202612192149"></script>
+<script type="module" src="src/main.js?v=202612202020"></script>
 </body>
 </html>

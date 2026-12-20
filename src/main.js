@@ -1518,7 +1518,7 @@ async function start(kind) {
   namaKepala.textContent = playerName;
   namaKepala.classList.remove('hidden');
   document.getElementById('pilih').classList.add('hidden');
-  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('hud').classList.add('hidden'); // menu utama tertutup saat mulai
   btnChat.classList.remove('hidden');
   btnChat.style.display = 'flex';
   btnMod.classList.remove('hidden');
@@ -2341,4 +2341,103 @@ function animate() {
   sun.target.updateMatrixWorld();
   renderer.render(scene, camera);
 }
+
+// ---------- Menu utama + Pengaturan Grafik ----------
+const btnMenu = document.getElementById('btn-menu');
+const menuUtama = document.getElementById('hud');
+const panelGrafik = document.getElementById('panel-grafik');
+function tutupMenuUtama() {
+  menuUtama.classList.add('hidden');
+  btnMenu.setAttribute('aria-expanded', 'false');
+}
+btnMenu.addEventListener('click', () => {
+  const buka = menuUtama.classList.toggle('hidden') === false;
+  btnMenu.setAttribute('aria-expanded', String(buka));
+  if (buka) panelGrafik.classList.add('hidden');
+});
+for (const id of ['btn-ganti', 'btn-fullscreen', 'btn-mod']) {
+  document.getElementById(id).addEventListener('click', tutupMenuUtama);
+}
+document.getElementById('btn-grafik').addEventListener('click', () => {
+  tutupMenuUtama();
+  panelGrafik.classList.remove('hidden');
+});
+document.getElementById('btn-grafik-tutup').addEventListener('click', () => {
+  panelGrafik.classList.add('hidden');
+});
+
+const PRESET_GRAFIK = {
+  ringan: { pr: 0.85, bayangan: true, kualitas: 512, jarak: 90, fps: false },
+  medium: { pr: 1.25, bayangan: true, kualitas: 1024, jarak: 125, fps: false },
+  tinggi: { pr: Math.min(devicePixelRatio || 1, 2), bayangan: true, kualitas: 2048, jarak: 160, fps: false },
+  fps: { pr: 0.75, bayangan: false, kualitas: 512, jarak: 80, fps: true },
+};
+let grafik = { preset: 'medium', ...PRESET_GRAFIK.medium };
+try {
+  const tersimpan = JSON.parse(localStorage.getItem('ks3d-grafik') || 'null');
+  if (tersimpan && typeof tersimpan === 'object') grafik = { ...grafik, ...tersimpan };
+} catch (e) { /* pakai bawaan medium */ }
+
+const fpsCounter = document.getElementById('fps-counter');
+function terapkanGrafik() {
+  renderer.setPixelRatio(Math.max(0.5, Math.min(grafik.pr, 2)));
+  resize();
+  sun.castShadow = !!grafik.bayangan;
+  const ukuran = [512, 1024, 2048].includes(grafik.kualitas) ? grafik.kualitas : 1024;
+  if (sun.shadow.mapSize.x !== ukuran) {
+    sun.shadow.mapSize.set(ukuran, ukuran);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
+  scene.fog.far = grafik.jarak;
+  scene.fog.near = Math.round(grafik.jarak * 0.45);
+  camera.far = Math.max(200, grafik.jarak + 40);
+  camera.updateProjectionMatrix();
+  fpsCounter.classList.toggle('hidden', !grafik.fps);
+  document.querySelectorAll('.grafik-preset button').forEach(b => {
+    b.classList.toggle('terpilih', b.dataset.preset === grafik.preset);
+  });
+  document.getElementById('grafik-custom').classList.toggle('hidden', grafik.preset !== 'custom');
+  document.getElementById('grafik-res').value = grafik.pr;
+  document.getElementById('grafik-res-nilai').textContent = Number(grafik.pr).toFixed(2) + 'x';
+  document.getElementById('grafik-bayangan').checked = !!grafik.bayangan;
+  document.getElementById('grafik-bayangan-kualitas').value = String(ukuran);
+  document.getElementById('grafik-jarak').value = grafik.jarak;
+  document.getElementById('grafik-jarak-nilai').textContent = grafik.jarak;
+  document.getElementById('grafik-fps').checked = !!grafik.fps;
+  try { localStorage.setItem('ks3d-grafik', JSON.stringify(grafik)); } catch (e) {}
+}
+document.querySelectorAll('.grafik-preset button').forEach(b => {
+  b.addEventListener('click', () => {
+    const nama = b.dataset.preset;
+    if (nama === 'custom') grafik = { ...grafik, preset: 'custom' };
+    else grafik = { preset: nama, ...PRESET_GRAFIK[nama] };
+    terapkanGrafik();
+  });
+});
+function ubahCustom(ubah) {
+  grafik = { ...grafik, ...ubah, preset: 'custom' };
+  terapkanGrafik();
+}
+document.getElementById('grafik-res').addEventListener('input', e => ubahCustom({ pr: parseFloat(e.target.value) }));
+document.getElementById('grafik-bayangan').addEventListener('change', e => ubahCustom({ bayangan: e.target.checked }));
+document.getElementById('grafik-bayangan-kualitas').addEventListener('change', e => ubahCustom({ kualitas: parseInt(e.target.value, 10) }));
+document.getElementById('grafik-jarak').addEventListener('input', e => ubahCustom({ jarak: parseInt(e.target.value, 10) }));
+document.getElementById('grafik-fps').addEventListener('change', e => {
+  grafik = { ...grafik, fps: e.target.checked };
+  terapkanGrafik();
+});
+terapkanGrafik();
+// Penampil FPS: hitung frame sendiri, perbarui 2x per detik.
+let fpsFrame = 0, fpsTerakhir = performance.now();
+(function hitungFps() {
+  requestAnimationFrame(hitungFps);
+  fpsFrame++;
+  const kini = performance.now();
+  if (kini - fpsTerakhir >= 500) {
+    if (grafik.fps) fpsCounter.textContent = Math.round(fpsFrame * 1000 / (kini - fpsTerakhir)) + ' FPS';
+    fpsFrame = 0;
+    fpsTerakhir = kini;
+  }
+})();
+
 animate();

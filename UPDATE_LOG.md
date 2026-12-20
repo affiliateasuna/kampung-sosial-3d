@@ -367,3 +367,5 @@
   Repo: https://github.com/affiliateasuna/kampung-sosial-3d
 
 - 20 Des 2026: Haru memilih kembali ke versi nomor 3 (Muse kawaii membalas chat, map 12x12, NPC membangun bangunan).
+
+- 20 Des 2026: layout control mobile baru gaya sandbox transparan (tanpa identitas merek lain): ikon menu ☰ + chat kecil kiri atas, riwayat chat di bawahnya, joystick transparan kiri bawah, tombol Lompat/Punch/Jongkok lingkaran transparan kanan bawah, hotbar gelap bernomor tengah bawah. Tombol besar lama (ganti karakter, layar penuh, MOD, suara) masuk menu ☰. Pengaturan Grafik di menu: preset Ringan/Medium/Tinggi/Custom/FPS (resolusi, bayangan + kualitas, jarak pandang/fog, penampil FPS), tersimpan localStorage dan diterapkan langsung; bawaan Medium.

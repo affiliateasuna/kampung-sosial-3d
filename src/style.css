@@ -146,3 +146,61 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .nama-npc{position:absolute;z-index:23;left:0;top:0;will-change:transform;transform:translate3d(-200px,-200px,0) translate(-50%,-100%);color:#fff;font-size:17px;font-weight:900;line-height:1.2;text-align:center;white-space:nowrap;text-shadow:0 2px 3px rgba(0,0,0,.85),0 0 7px rgba(0,0,0,.65),1px 0 0 rgba(51,65,85,.95),-1px 0 0 rgba(51,65,85,.95),0 1px 0 rgba(51,65,85,.95),0 -1px 0 rgba(51,65,85,.95);pointer-events:none}
 .bubble-npc{position:absolute;z-index:24;left:0;top:0;will-change:transform;transform:translate3d(-200px,-200px,0) translate(-50%,calc(-100% - 14px));max-width:min(320px,58vw);background:#fff;color:#1e293b;font-size:16px;font-weight:700;line-height:1.35;text-align:center;padding:10px 14px;border-radius:17px;box-shadow:0 7px 24px rgba(0,0,0,.25);word-break:break-word;pointer-events:none}
 .bubble-npc::after{content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);border-left:10px solid transparent;border-right:10px solid transparent;border-top:11px solid #fff}
+
+/* ===== Layout mobile gaya sandbox (20 Des 2026): transparan, ringkas ===== */
+:root{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+#title{display:none}
+#petunjuk{display:none}
+#btn-menu,#btn-chat{position:absolute;z-index:26;top:calc(10px + var(--safe-t));width:46px;height:46px;border:none;border-radius:13px;background:rgba(0,0,0,.42);color:#fff;font-size:24px;font-weight:900;cursor:pointer;pointer-events:auto;touch-action:manipulation;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:none}
+#btn-menu{left:calc(10px + var(--safe-l))}
+#btn-chat{left:calc(64px + var(--safe-l));right:auto;padding:10px}
+#btn-chat svg{width:100%;height:100%}
+#btn-chat path:first-child{fill:#fff}
+#btn-menu:active,#btn-chat:active{transform:scale(.93)}
+#chat-history{left:calc(12px + var(--safe-l));top:calc(64px + var(--safe-t));width:min(380px,42vw);font-size:14px;line-height:1.4}
+/* Menu utama (hud) */
+#hud{position:absolute;z-index:29;top:calc(64px + var(--safe-t));left:calc(10px + var(--safe-l));display:flex;flex-direction:column;gap:8px;width:min(248px,62vw);padding:14px;border-radius:16px;background:rgba(15,23,20,.82);box-shadow:0 10px 30px rgba(0,0,0,.4);pointer-events:auto}
+.menu-judul{color:#fff;font-size:16px;font-weight:900}
+#nama-pemain{background:transparent;color:#bbf7d0;padding:0;font-size:14px}
+#nama-pemain:empty{display:none}
+#hud button{width:100%;min-height:50px;padding:12px 14px;border:none;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:16px;font-weight:800;text-align:left;cursor:pointer;touch-action:manipulation;box-shadow:none}
+#hud button:active{transform:scale(.97);background:rgba(255,255,255,.26)}
+#btn-suara::after{content:" Suara"}
+/* Joystick transparan */
+#joystick{left:calc(14px + var(--safe-l));bottom:calc(14px + var(--safe-b));width:clamp(106px,34vmin,150px);height:clamp(106px,34vmin,150px);background:rgba(0,0,0,.16);border:2px solid rgba(255,255,255,.45)}
+#joy-knob{width:44%;height:44%;background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+/* Tombol aksi transparan kanan bawah */
+#btn-lompat,#btn-punch,#btn-jongkok{background:rgba(0,0,0,.34);border:2px solid rgba(255,255,255,.4);box-shadow:none;color:#fff}
+#btn-lompat{right:calc(16px + var(--safe-r));bottom:calc(16px + var(--safe-b));width:clamp(82px,26vmin,112px);height:clamp(82px,26vmin,112px);font-size:40px}
+#btn-lompat span,#btn-punch span,#btn-jongkok span{display:none}
+#btn-punch{right:calc(clamp(82px,26vmin,112px) + 34px + var(--safe-r));bottom:calc(20px + var(--safe-b));width:clamp(64px,20vmin,88px);height:clamp(64px,20vmin,88px);font-size:32px}
+#btn-jongkok{right:calc(clamp(82px,26vmin,112px) + 38px + var(--safe-r));bottom:calc(clamp(64px,20vmin,88px) + 36px + var(--safe-b));width:clamp(56px,17vmin,76px);height:clamp(56px,17vmin,76px);font-size:28px}
+#btn-lompat:active,#btn-punch:active{background:rgba(0,0,0,.55);transform:scale(.93)}
+#btn-jongkok.aktif{background:rgba(0,0,0,.6);outline:3px solid rgba(255,255,255,.9);transform:scale(.93)}
+/* Hotbar gelap bernomor */
+#hotbar{bottom:calc(10px + var(--safe-b));gap:5px;padding:5px;background:transparent;border:none;border-radius:0}
+.hotbar-slot{width:clamp(48px,15vmin,64px);height:clamp(48px,15vmin,64px);border:2px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(0,0,0,.45)}
+.hotbar-slot.terpilih{border-color:#fff;outline:none;background:rgba(0,0,0,.68);transform:none;box-shadow:0 0 0 2px #fff inset}
+.slot-nama{display:none}
+.slot-nomor{top:3px;left:6px;font-size:12px}
+.slot-ikon{width:58%;height:58%;font-size:26px}
+/* Mod menu & panel grafik: panel gelap transparan */
+#mod-menu{top:calc(64px + var(--safe-t));left:calc(10px + var(--safe-l));right:auto;background:rgba(15,23,20,.85)}
+#fps-counter{position:absolute;z-index:26;top:calc(10px + var(--safe-t));right:calc(12px + var(--safe-r));background:rgba(0,0,0,.5);color:#4ade80;font-size:15px;font-weight:900;padding:6px 12px;border-radius:9px;pointer-events:none;font-variant-numeric:tabular-nums}
+#panel-grafik{position:absolute;z-index:31;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,94vw);max-height:94dvh;overflow-y:auto;padding:16px;border-radius:18px;background:rgba(15,23,20,.9);color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.5);pointer-events:auto}
+.grafik-judul{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:900;margin-bottom:12px}
+#btn-grafik-tutup{width:44px;height:44px;border:none;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font-size:18px;font-weight:900;cursor:pointer}
+.grafik-preset{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.grafik-preset button{flex:1 1 30%;min-height:52px;border:2px solid rgba(255,255,255,.3);border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:16px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.grafik-preset button.terpilih{background:#16a34a;border-color:#fff}
+.grafik-baris{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:52px;padding:6px 2px;font-size:16px;font-weight:700}
+.grafik-baris input[type=range]{flex:1;max-width:240px;height:36px;accent-color:#22c55e}
+.grafik-baris input[type=checkbox]{width:30px;height:30px;accent-color:#22c55e}
+.grafik-baris select{min-height:46px;border-radius:10px;border:none;padding:8px 12px;font-size:16px;font-weight:700}
+.grafik-catatan{font-size:13px;color:#bbf7d0;margin-top:8px;line-height:1.45}
+@media (orientation:landscape) and (max-height:500px){
+  #chat-history{top:calc(62px + var(--safe-t));font-size:13px}
+  #hud{gap:6px;padding:11px}
+  #hud button{min-height:46px;font-size:15px}
+  #mod-menu{top:calc(62px + var(--safe-t))}
+}
