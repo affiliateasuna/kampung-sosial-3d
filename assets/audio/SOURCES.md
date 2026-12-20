@@ -20,22 +20,20 @@ Bukan dari zip aset Haru, dan bukan suara berhak cipta dari game terkenal.
 | File di game | File asli Kenney | Paket | Dipakai untuk |
 |---|---|---|---|
 | `langkah.ogg` | `footstep_grass_000.ogg` (dipotong 0,28 dtk + fade) | Impact Sounds | Langkah jalan & lari (lari pitch/volume lebih tinggi) |
-| `punch-ayunan.ogg` | `scratch_001.ogg` | Interface Sounds | Ayunan punch |
 | `punch-kena-blok.ogg` | `impactMining_000.ogg` | Impact Sounds | (lama, tidak dipakai lagi) |
 | `blok-hancur.ogg` | `impactWood_heavy_000.ogg` | Impact Sounds | (lama, tidak dipakai lagi) |
 | `pasang-blok.ogg` | `impactPlank_medium_000.ogg` | Impact Sounds | (lama, tidak dipakai lagi) |
-| `tanah-pukul.ogg` | `impactSoft_medium_001.ogg` (potong+fade+lowpass) | Impact Sounds | Pukul blok tanah (lunak) |
 | `tanah-hancur.ogg` | `impactSoft_heavy_000.ogg` (potong+fade+lowpass) | Impact Sounds | Hancurkan blok tanah |
 | `tanah-pasang.ogg` | `impactSoft_medium_002.ogg` (potong+fade+lowpass) | Impact Sounds | Pasang blok tanah |
-| `batu-pukul.ogg` | `impactMining_001.ogg` (potong+fade) | Impact Sounds | Pukul blok batu (mining keras) |
 | `batu-hancur.ogg` | `impactMining_002.ogg` + `footstep_concrete_001.ogg` (mix+fade) | Impact Sounds | Hancurkan blok batu |
 | `batu-pasang.ogg` | `footstep_concrete_000.ogg` (potong+fade) | Impact Sounds | Pasang blok batu (beton) |
-| `kayu-pukul.ogg` | `impactWood_light_000.ogg` (potong+fade) | Impact Sounds | Pukul blok kayu |
 | `kayu-hancur.ogg` | `impactWood_heavy_001.ogg` (potong+fade) | Impact Sounds | Hancurkan blok kayu |
 | `kayu-pasang.ogg` | `impactPlank_medium_001.ogg` (potong+fade) | Impact Sounds | Pasang blok kayu (plank) |
 | `mendarat.ogg` | `impactSoft_medium_000.ogg` | Impact Sounds | Mendarat |
 | `pilih-slot.ogg` | `click_001.ogg` | Interface Sounds | Pilih slot inventory / tombol suara |
 
+Suara punch/pukul blok dihapus 20 Des 2026 atas permintaan Haru;
+suara blok yang tersisa hanya hancur + pasang per bahan.
 Semua SFX adalah file unduhan CC0; tidak ada SFX prosedural.
 Pemotongan durasi dan fade dilakukan dengan ffmpeg agar suara
 pendek tidak bertumpuk saat dimainkan berulang.

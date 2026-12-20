@@ -243,6 +243,81 @@ highlight.add(highlightIsi, highlightTepi);
 highlight.visible = false;
 scene.add(highlight);
 
+// Hologram blok: bayangan transparan di tile tujuan pasang, mengikuti
+// arah kamera secara real-time. Muncul hanya saat slot blok dipilih dan
+// posisi pasang valid; tap Pasang memasang persis di hologram ini.
+const hologramBahan = {};
+for (const jenis of Object.keys(BLOCK_TYPES)) {
+  hologramBahan[jenis] = ['luar', 'luar', 'atas', 'sambung', 'luar', 'luar'].map(mode => {
+    const m = blockMaterials[jenis][mode][0].clone();
+    m.transparent = true; m.opacity = 0.45; m.depthWrite = false;
+    return m;
+  });
+}
+const hologram = new THREE.Group();
+const hologramIsi = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.98, 0.98),
+  hologramBahan.tanah);
+hologramIsi.renderOrder = 5;
+const hologramTepi = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
+  new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
+hologramTepi.renderOrder = 6;
+hologram.add(hologramIsi, hologramTepi);
+hologram.visible = false;
+scene.add(hologram);
+let hologramJenis = 'tanah';
+const JARAK_PASANG = 7.5; // jangkauan pasang dari mata player (blok)
+
+// Sel tujuan pasang valid? Di dalam map, belum terisi, tidak menembus
+// badan player (sel tepat di bawah kaki saat melompat tetap boleh
+// karena atasnya tidak melewati telapak +0,03).
+function selPasangValid(x, y, z) {
+  if (Math.abs(x) > BUILD_BOUND || Math.abs(z) > BUILD_BOUND) return false;
+  if (y < 0.5 || y > BUILD_MAX_Y) return false;
+  if (blocks.has(kunciBlok(x, y, z))) return false;
+  if (Math.abs(x - player.position.x) < BADAN_R + 0.5
+      && Math.abs(z - player.position.z) < BADAN_R + 0.5
+      && y - 0.5 < player.position.y + BADAN_TINGGI
+      && y + 0.5 > player.position.y + 0.03) return false;
+  return true;
+}
+// Tile tujuan pasang mengikuti arah pandang kamera (tengah layar):
+// raycast ke blok (menempel sisi/atasnya seperti Minecraft) atau ke
+// tanah kosong (tile mana pun dalam jangkauan, snap ke grid) — tidak
+// lagi memaksa di depan karakter. Di udara + kamera ke bawah = sel
+// tepat di bawah kaki. Null bila tidak valid / di luar jangkauan.
+function hitungSelPasang() {
+  const jenis = SLOT_JENIS[slotTerpilih];
+  if (!jenis || !started) return null;
+  if (!grounded && camPitch > 0.18) {
+    const x = Math.floor(player.position.x) + 0.5;
+    const z = Math.floor(player.position.z) + 0.5;
+    const y = Math.floor(player.position.y + 0.02) - 0.5;
+    return selPasangValid(x, y, z) ? { x, y, z } : null;
+  }
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  raycaster.far = 40;
+  const hits = raycaster.intersectObjects([...blocks.values(), ground], false);
+  if (!hits.length) return null;
+  const hit = hits[0];
+  let x, y, z;
+  if (hit.object === ground) {
+    x = Math.floor(hit.point.x) + 0.5;
+    z = Math.floor(hit.point.z) + 0.5;
+    y = 0.5;
+  } else {
+    if (!hit.face) return null;
+    const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    x = hit.object.position.x + Math.round(n.x);
+    y = hit.object.position.y + Math.round(n.y);
+    z = hit.object.position.z + Math.round(n.z);
+  }
+  const mata = new THREE.Vector3(player.position.x,
+    player.position.y + 1.58, player.position.z);
+  if (mata.distanceTo(new THREE.Vector3(x, y, z)) > JARAK_PASANG) return null;
+  return selPasangValid(x, y, z) ? { x, y, z } : null;
+}
+
 // Retakan bertahap: tekstur garis retak makin rapat tiap tahap
 function teksturRetak(tahap) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -311,15 +386,11 @@ function hancurkanBlok(mesh) {
 // Bukan dari zip Haru dan bukan suara game terkenal.
 const SFX_FILES = {
   langkah: 'assets/audio/langkah.ogg',
-  punchAyun: 'assets/audio/punch-ayunan.ogg',
   // Suara blok per bahan: tanah lunak, batu keras/mining, kayu plank.
-  tanahPukul: 'assets/audio/tanah-pukul.ogg',
   tanahHancur: 'assets/audio/tanah-hancur.ogg',
   tanahPasang: 'assets/audio/tanah-pasang.ogg',
-  batuPukul: 'assets/audio/batu-pukul.ogg',
   batuHancur: 'assets/audio/batu-hancur.ogg',
   batuPasang: 'assets/audio/batu-pasang.ogg',
-  kayuPukul: 'assets/audio/kayu-pukul.ogg',
   kayuHancur: 'assets/audio/kayu-hancur.ogg',
   kayuPasang: 'assets/audio/kayu-pasang.ogg',
   mendarat: 'assets/audio/mendarat.ogg',
@@ -346,7 +417,8 @@ function siapkanAudio() {
       .catch(() => { /* SFX gagal dimuat: game tetap jalan tanpa suara itu */ });
   }
 }
-// Nama SFX blok sesuai bahan: sfxBlok('batu','Pukul') -> 'batuPukul'.
+// Nama SFX blok sesuai bahan: sfxBlok('batu','Hancur') -> 'batuHancur'.
+// Suara punch/pukul dihapus atas permintaan Haru; yang tersisa hancur + pasang.
 function sfxBlok(jenis, aksi) {
   return (BLOCK_TYPES[jenis] ? jenis : 'tanah') + aksi;
 }
@@ -459,9 +531,9 @@ const loader = new GLTFLoader();
 // Material tak terlihat kamera tapi tetap melempar bayangan penuh (POV).
 const matBayanganSaja = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const FILES = {
-  cowok: 'assets/characters/male_default_blocky.glb?v=202612202035',
-  cewek: 'assets/characters/female_default_blocky.glb?v=202612202035',
-  muse: 'assets/characters/muse_default_blocky.glb?v=202612202035'
+  cowok: 'assets/characters/male_default_blocky.glb?v=202612202045',
+  cewek: 'assets/characters/female_default_blocky.glb?v=202612202045',
+  muse: 'assets/characters/muse_default_blocky.glb?v=202612202045'
 };
 // Bagian kelinci Muse ikut pivot lengan kiri; tato ikut lengan kanan.
 const BUNNY_PARTS = ['sleeve_left_bunny_ear_l', 'sleeve_left_bunny_ear_r',
@@ -493,14 +565,18 @@ function makePivot(root, names) {
 function makeCenterPivot(root, name) {
   const part = root.getObjectByName(name);
   if (!part) return null;
+  // Pivot harus dibuat di parent part saat ini (bisa grupAtas jongkok),
+  // bukan selalu di root: dulu mata player dibuat setelah grupAtas,
+  // posisinya dikurangi dua kali dan mata jatuh ke baju/dada.
+  const parent = part.parent || root;
+  root.updateWorldMatrix(true, true);
   const box = new THREE.Box3().expandByObject(part);
-  const center = box.getCenter(new THREE.Vector3());
+  const center = parent.worldToLocal(box.getCenter(new THREE.Vector3()));
   const pivot = new THREE.Group();
   pivot.position.copy(center);
-  root.add(pivot);
-  root.remove(part);
-  part.position.sub(pivot.position);
-  pivot.add(part);
+  parent.add(pivot);
+  pivot.updateWorldMatrix(true, false);
+  pivot.attach(part); // pertahankan posisi dunia part persis
   return pivot;
 }
 
@@ -542,7 +618,6 @@ async function loadCharacter(kind) {
       legL: makePivot(model, ['shorts_left', 'calf_left', 'pants_left', 'leg_left', 'shoe_left']),
       legR: makePivot(model, ['shorts_right', 'calf_right', 'pants_right', 'leg_right', 'shoe_right'])
     };
-    grupAtas = buatGrupAtas(model, limbs.legL, limbs.legR);
     torso = model.getObjectByName('torso_shirt') || null;
     // Tandai mesh lengan: saat POV badan disembunyikan, lengan tetap
     // terlihat agar animasi punch kelihatan dari mata karakter.
@@ -555,6 +630,9 @@ async function loadCharacter(kind) {
     blinkTimer = 2 + Math.random() * 3;
     blinkPhase = -1;
     mouthPivot = makeCenterPivot(model, 'mouth');
+    // Grup jongkok dibuat TERAKHIR agar pivot mata/mulut ikut terbawa
+    // ke badan atas dan tetap di kepala, bukan jatuh ke baju.
+    grupAtas = buatGrupAtas(model, limbs.legL, limbs.legR);
     player.add(model);
   } catch (e) {
     console.error('Gagal memuat karakter', e);
@@ -700,7 +778,6 @@ btnLompat.addEventListener('pointercancel', lepasLompat);
 // badan hampir diam, lengan kiri tetap di sisi/ayun jalan biasa.
 // Bisa sambil jalan/lari/lompat dan di POV (lengan kanan terlihat).
 function ayunTangan() {
-  if (punchPhase < 0) mainkanSfx('punchAyun', { volume: 0.32, pitch: 0.95 + Math.random() * 0.15 });
   if (punchPhase >= 0) {
     if (punchPhase > 0.35) punchQueued = true;
     return;
@@ -715,45 +792,24 @@ function punch() {
   if (targetBlock) {
     if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
     breakProgress += 0.3 / BLOCK_TYPES[targetBlock.userData.jenis].keras;
-    mainkanSfx(sfxBlok(targetBlock.userData.jenis, 'Pukul'), { volume: 0.5, pitch: 0.9 + Math.random() * 0.2 });
     spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 5);
     if (breakProgress >= 1) hancurkanBlok(targetBlock);
   }
 }
-// Pasang blok dari slot terpilih: menempel sisi blok target, atau di tanah
-// depan karakter bila tidak ada target. Animasi tangan kanan memasang.
+// Pasang blok dari slot terpilih di tile hologram: mengikuti arah
+// kamera ke tanah kosong / sisi blok mana pun dalam jangkauan, atau
+// tepat di bawah kaki saat melompat + kamera ke bawah (Minecraft).
 function pasangBlok() {
   const jenis = SLOT_JENIS[slotTerpilih];
   if (!jenis || placeCooldown > 0) return;
-  let x, y, z;
-  // Pasang blok tepat di bawah kaki seperti Minecraft: saat di udara
-  // (habis lompat) dan kamera mengarah ke bawah, sel kosong di bawah
-  // player yang dipasang, lalu player mendarat berdiri di atasnya.
-  // Berlaku tombol Pasang, tap layar mode Crosshair, dan F.
-  if (!grounded && camPitch > 0.18) {
-    x = Math.floor(player.position.x) + 0.5;
-    z = Math.floor(player.position.z) + 0.5;
-    y = Math.floor(player.position.y + 0.02) - 0.5;
-    if (y < 0.5) { if (velY > 0) pasangBawahTimer = 0.45; return; } // kaki belum cukup tinggi: antre sebentar / tahan Pasang mencoba lagi
-  } else if (targetBlock && targetHit && targetHit.face) {
-    const n = targetHit.face.normal.clone()
-      .transformDirection(targetBlock.matrixWorld);
-    x = targetBlock.position.x + Math.round(n.x);
-    y = targetBlock.position.y + Math.round(n.y);
-    z = targetBlock.position.z + Math.round(n.z);
-  } else {
-    const fx = Math.sin(facing), fz = Math.cos(facing);
-    x = Math.floor(player.position.x + fx * 1.6) + 0.5;
-    z = Math.floor(player.position.z + fz * 1.6) + 0.5;
-    y = 0.5;
+  const sel = hitungSelPasang();
+  if (!sel) {
+    // Tap Pasang sesaat setelah lompat, kaki belum cukup tinggi:
+    // antre sebentar, pasang di bawah kaki begitu selnya valid.
+    if (!grounded && camPitch > 0.18 && velY > 0) pasangBawahTimer = 0.45;
+    return;
   }
-  if (Math.abs(x) > BUILD_BOUND || Math.abs(z) > BUILD_BOUND || y < 0.5 || y > BUILD_MAX_Y) return;
-  if (blocks.has(kunciBlok(x, y, z))) return;
-  // Jangan pasang menembus badan player sendiri
-  if (Math.abs(x - player.position.x) < BADAN_R + 0.5
-      && Math.abs(z - player.position.z) < BADAN_R + 0.5
-      && y - 0.5 < player.position.y + BADAN_TINGGI && y + 0.5 > player.position.y + 0.03) return;
-  if (tambahBlok(jenis, x, y, z, true)) {
+  if (tambahBlok(jenis, sel.x, sel.y, sel.z, true)) {
     placeCooldown = 0.24;
     mainkanSfx(sfxBlok(jenis, 'Pasang'), { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
   }
@@ -1845,9 +1901,6 @@ function animate() {
     if (punchPhase >= 1) {
       punchPhase = (punchHeld || punchQueued) ? 0 : -1;
       punchQueued = false;
-      if (punchPhase === 0) {
-        mainkanSfx('punchAyun', { volume: 0.32, pitch: 0.95 + Math.random() * 0.15 });
-      }
     }
     if (punchPhase >= 0) {
       punchEnv = Math.pow(Math.sin(Math.min(punchPhase * 1.12, 1) * Math.PI), 0.65);
@@ -2028,7 +2081,6 @@ function animate() {
           bot.breakProgress += dt / BLOCK_TYPES[target.userData.jenis].keras;
           if (Math.random() < dt * 9) {
             spawnPartikel(target.position, target.userData.jenis, 3);
-            mainkanSfx(sfxBlok(target.userData.jenis, 'Pukul'), { volume: 0.26, pitch: 0.88 + Math.random() * 0.24, jedaMin: 0.14 });
           }
           target.position.set(
             b.x + (Math.random() - 0.5) * 0.012,
@@ -2352,6 +2404,19 @@ function animate() {
   } else {
     highlight.visible = false;
   }
+  // Hologram tile tujuan pasang (slot blok saja, posisi valid saja).
+  const selHologram = started && !pausedPortrait ? hitungSelPasang() : null;
+  if (selHologram) {
+    const jenisHologram = SLOT_JENIS[slotTerpilih];
+    if (jenisHologram !== hologramJenis) {
+      hologramJenis = jenisHologram;
+      hologramIsi.material = hologramBahan[jenisHologram];
+    }
+    hologram.position.set(selHologram.x, selHologram.y, selHologram.z);
+    hologram.visible = true;
+  } else {
+    hologram.visible = false;
+  }
   // Tahan punch dengan slot tangan ke blok: retak bertahap + partikel +
   // getaran halus, lalu hancur dengan ledakan partikel warna blok.
   if (punchHeld && slotTerpilih === 0 && targetBlock) {
@@ -2361,7 +2426,6 @@ function animate() {
     if (particleTimer <= 0) {
       particleTimer = 0.09;
       spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 4);
-      mainkanSfx(sfxBlok(targetBlock.userData.jenis, 'Pukul'), { volume: 0.34, pitch: 0.88 + Math.random() * 0.24, jedaMin: 0.12 });
     }
     const goyang = 0.012;
     targetBlock.position.set(
