@@ -4,13 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612192216">
+<link rel="stylesheet" href="src/style.css?v=202612192149">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "firebase/app":"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
-  "firebase/firestore":"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 }}
 </script>
 </head>
@@ -35,7 +33,6 @@
   <button id="btn-chat" class="hidden" type="button" aria-label="Buka chat" aria-expanded="false">
     <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 12h44a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H28l-14 11V18a6 6 0 0 1 6-6z" fill="currentColor"/><path d="M20 25h24M20 34h17" stroke="#14532d" stroke-width="5" stroke-linecap="round"/></svg>
   </button>
-  <div id="firebase-status" class="hidden" role="status">☁ Firebase: menyambung…</div>
   <div id="chat-history" class="hidden" aria-live="polite" aria-label="Riwayat chat"></div>
   <section id="chat-bar" class="hidden" aria-label="Ketik pesan chat">
     <div id="chat-form">
@@ -94,6 +91,6 @@
   </div>
 </div>
 <canvas id="game"></canvas>
-<script type="module" src="src/main.js?v=202612192216"></script>
+<script type="module" src="src/main.js?v=202612192149"></script>
 </body>
 </html>

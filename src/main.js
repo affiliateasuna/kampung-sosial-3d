@@ -952,136 +952,12 @@ function kirimChat() {
   chatSentAt.push(now);
   chatSentText.push(teks);
   tampilkanPesan({ nama: playerName, teks });
-  simpanChatFirestore(playerName, teks, 'player');
   jadwalBalasanChat(teks); // Muse/NPC membalas di bubble + history
   chatInput.value = '';
   updateChatCount();
   tutupChat(); // selesai kirim: kolom tertutup, keyboard otomatis off
 }
 updateChatCount();
-
-
-// ---------- Firebase Firestore: chat tersimpan + ingatan Muse ----------
-// Chat player dan balasan Muse tersimpan di koleksi `chat`, ingatan
-// sederhana Muse (nama player, topik terakhir) di `ingatan_muse/utama`.
-// SDK modular dimuat dinamis via CDN: bila offline/CDN gagal/rules belum
-// dipasang, game tetap jalan lokal dan indikator status jujur menunjukkannya.
-// Balasan masih logika lokal di game; otak AI LLM menyusul (butuh API key).
-const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyBUYSjxgCtBruJu2ajmftO2zt3GvR7gpG4',
-  authDomain: 'kampung-sosial-3d.firebaseapp.com',
-  projectId: 'kampung-sosial-3d',
-  storageBucket: 'kampung-sosial-3d.firebasestorage.app',
-  messagingSenderId: '611965263023',
-  appId: '1:611965263023:web:f41394f8ce9225933cc85a'
-};
-const firebaseStatusEl = document.getElementById('firebase-status');
-const sesiId = Math.random().toString(36).slice(2, 10);
-let fbDb = null, fbFns = null, fbSiap = false, fbMulai = false;
-const ingatanMuse = { namaPlayer: '', topikTerakhir: '', terakhirTeks: '', jumlahChat: 0 };
-
-function setStatusFirebase(teks, offline = false) {
-  if (!firebaseStatusEl) return;
-  firebaseStatusEl.textContent = teks;
-  firebaseStatusEl.classList.toggle('offline', offline);
-}
-async function sambungkanFirebase() {
-  if (fbMulai) return;
-  fbMulai = true;
-  setStatusFirebase('☁ Firebase: menyambung…');
-  try {
-    const [{ initializeApp }, fs] = await Promise.all([
-      import('firebase/app'), import('firebase/firestore')
-    ]);
-    fbFns = fs;
-    fbDb = fs.getFirestore(initializeApp(FIREBASE_CONFIG));
-    // Muat ingatan Muse dari sesi sebelumnya.
-    try {
-      const snap = await fs.getDoc(fs.doc(fbDb, 'ingatan_muse', 'utama'));
-      if (snap.exists()) Object.assign(ingatanMuse, snap.data());
-    } catch (e) { /* rules belum dipasang: ingatan lokal saja */ }
-    // Dengarkan chat: buktikan tersimpan, terima pesan sesi lain secara live.
-    const q = fs.query(fs.collection(fbDb, 'chat'),
-      fs.orderBy('waktu', 'desc'), fs.limit(30));
-    let snapshotPertama = true;
-    fs.onSnapshot(q, snap => {
-      if (!fbSiap) {
-        fbSiap = true;
-        setStatusFirebase('☁ Chat tersimpan di Firebase');
-        if (ingatanMuse.namaPlayer && ingatanMuse.topikTerakhir) {
-          tampilkanPesan({ nama: 'Muse', lokal: false,
-            teks: `Aku ingat obrolan terakhir kita soal ${ingatanMuse.topikTerakhir} ya, ${ingatanMuse.namaPlayer} 🤍` });
-        }
-      }
-      if (snapshotPertama) { snapshotPertama = false; return; }
-      for (const ubah of snap.docChanges()) {
-        if (ubah.type !== 'added') continue;
-        const d = ubah.doc.data();
-        if (!d || d.sesi === sesiId || typeof d.teks !== 'string') continue;
-        tampilkanPesan({ nama: String(d.nama || 'Pemain').slice(0, 24),
-          teks: d.teks.slice(0, 200), lokal: false });
-        if (d.dari === 'player') jadwalBalasanChat(d.teks.slice(0, 60), d.nama);
-      }
-    }, err => {
-      fbSiap = false;
-      setStatusFirebase('☁ Firebase belum tersambung, chat lokal saja', true);
-      console.warn('Firestore chat:', err.code || err.message);
-    });
-  } catch (e) {
-    fbSiap = false;
-    setStatusFirebase('☁ Offline, chat lokal saja', true);
-    console.warn('Firebase gagal dimuat:', e.message);
-  }
-}
-function simpanChatFirestore(nama, teks, dari) {
-  if (!fbDb || !fbFns) return;
-  fbFns.addDoc(fbFns.collection(fbDb, 'chat'), {
-    nama: String(nama).slice(0, 24),
-    teks: String(teks).slice(0, 200),
-    dari,
-    sesi: sesiId,
-    waktu: fbFns.serverTimestamp(),
-    posisi: {
-      x: Math.round(player.position.x * 10) / 10,
-      y: Math.round(player.position.y * 10) / 10,
-      z: Math.round(player.position.z * 10) / 10
-    }
-  }).catch(e => {
-    fbSiap = false;
-    setStatusFirebase('☁ Chat belum tersimpan, lokal saja', true);
-    console.warn('Simpan chat gagal:', e.code || e.message);
-  });
-}
-function deteksiTopik(teks) {
-  const t = teks.toLowerCase();
-  const peta = [
-    ['remedial', ['remedial', 'ujian', 'stpl', 'belajar']],
-    ['bangunan', ['bangun', 'rumah', 'menara', 'jembatan', 'blok', 'pagar', 'tangga', 'kebun']],
-    ['kampung', ['kampung', 'map', 'warga', 'npc']],
-    ['kelinci Muse', ['kelinci', 'boneka']],
-    ['makanan', ['makan', 'lapar', 'laper', 'minum']],
-    ['capek', ['capek', 'lelah', 'ngantuk', 'tidur']],
-    ['kuliah', ['kuliah', 'tuton', 'semester', 'proposal']],
-    ['motor', ['motor', 'vario', 'bensin']],
-    ['game', ['game', 'main', 'seru', 'punch', 'lompat', 'jongkok']]
-  ];
-  for (const [topik, kata] of peta) if (kata.some(k => t.includes(k))) return topik;
-  return ingatanMuse.topikTerakhir || 'obrolan santai';
-}
-function perbaruiIngatanMuse(teksPlayer, nama = playerName) {
-  ingatanMuse.namaPlayer = String(nama || playerName).slice(0, 24);
-  ingatanMuse.topikTerakhir = deteksiTopik(teksPlayer);
-  ingatanMuse.terakhirTeks = String(teksPlayer).slice(0, 60);
-  ingatanMuse.jumlahChat = (ingatanMuse.jumlahChat || 0) + 1;
-  if (!fbDb || !fbFns) return;
-  fbFns.setDoc(fbFns.doc(fbDb, 'ingatan_muse', 'utama'), {
-    namaPlayer: ingatanMuse.namaPlayer,
-    topikTerakhir: ingatanMuse.topikTerakhir,
-    terakhirTeks: ingatanMuse.terakhirTeks,
-    jumlahChat: ingatanMuse.jumlahChat,
-    diperbarui: fbFns.serverTimestamp()
-  }, { merge: true }).catch(e => console.warn('Simpan ingatan gagal:', e.code || e.message));
-}
 
 // ---------- Mod menu sementara: spawn NPC bergerak bebas ----------
 const BOT_MAX = 20;
@@ -1162,14 +1038,11 @@ function blokDiDepanNPC(bot, jarak = 0.95) {
 }
 function putuskanAksiBot(bot) {
   // Muse cenderung mengikuti/mendekati player bila tertinggal jauh.
-  if (bot.isMuse && bot.modeIkut !== false) {
+  if (bot.isMuse) {
     const dxp = player.position.x - bot.group.position.x;
     const dzp = player.position.z - bot.group.position.z;
     const jarakPlayer = Math.hypot(dxp, dzp);
-    if (bot.modeIkut === true && jarakPlayer <= 2.3) {
-      bot.state = 'idle'; bot.stateTimer = 1.2 + Math.random() * 1.6; return;
-    }
-    if (jarakPlayer > (bot.modeIkut === true ? 2.3 : 3.4)) {
+    if (jarakPlayer > 3.4) {
       const sudut = Math.random() * Math.PI * 2;
       bot.target.set(
         THREE.MathUtils.clamp(player.position.x + Math.sin(sudut) * 1.5, -BOUND, BOUND), 0,
@@ -1205,8 +1078,8 @@ function lompatBot(bot) {
 // satu dengan animasi tangan + suara sambil berjalan ke tiap sel.
 const acakPilih = arr => arr[Math.floor(Math.random() * arr.length)];
 const acakInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
-function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false) {
-  const jenisBangunan = jenisDipaksa || acakPilih(['rumah', 'rumah', 'menara', 'pagar',
+function buatRencanaBangunanNPC(bot) {
+  const jenisBangunan = acakPilih(['rumah', 'rumah', 'menara', 'pagar',
     'jembatan', 'tangga', 'kebun']);
   const bahanUtama = acakPilih(['kayu', 'kayu', 'batu', 'tanah']);
   const bahanAksen = acakPilih(['tanah', 'batu', 'kayu'].filter(b => b !== bahanUtama));
@@ -1215,17 +1088,10 @@ function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false) {
   let rencana = null;
 
   for (let percobaan = 0; percobaan < 10 && !rencana; percobaan++) {
-    // Perintah chat: bangun di depan player agar hasilnya langsung terlihat.
-    const basisX = dekatPlayer
-      ? player.position.x + Math.sin(facing) * 4.5 + (Math.random() * 4 - 2)
-      : bot.group.position.x + (Math.random() * 14 - 7);
-    const basisZ = dekatPlayer
-      ? player.position.z + Math.cos(facing) * 4.5 + (Math.random() * 4 - 2)
-      : bot.group.position.z + (Math.random() * 14 - 7);
     const ox = Math.floor(THREE.MathUtils.clamp(
-      basisX, -BUILD_BOUND + 4, BUILD_BOUND - 4)) + 0.5;
+      bot.group.position.x + (Math.random() * 14 - 7), -BUILD_BOUND + 4, BUILD_BOUND - 4)) + 0.5;
     const oz = Math.floor(THREE.MathUtils.clamp(
-      basisZ, -BUILD_BOUND + 4, BUILD_BOUND - 4)) + 0.5;
+      bot.group.position.z + (Math.random() * 14 - 7), -BUILD_BOUND + 4, BUILD_BOUND - 4)) + 0.5;
     const sel = new Map();
     const tambah = (u, v, y, jenis) => {
       const x = ox + kanan[0] * u + arah[0] * v;
@@ -1333,12 +1199,11 @@ function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false) {
   }
   return rencana;
 }
-function mulaiBangunNPC(bot, opsi = {}) {
+function mulaiBangunNPC(bot) {
   const pembangunAktif = bots.filter(b => b !== bot && b.state === 'build').length;
-  if ((pembangunAktif >= 2 && !opsi.perintah) || blocks.size > 850) return false;
-  const rencana = buatRencanaBangunanNPC(bot, opsi.jenis || null, !!opsi.dekatPlayer);
+  if (pembangunAktif >= 2 || blocks.size > 850) return false;
+  const rencana = buatRencanaBangunanNPC(bot);
   if (!rencana) return false;
-  bot.buildPerintah = !!opsi.perintah;
   bot.buildPlan = rencana.sel;
   bot.buildName = rencana.nama;
   bot.buildIndex = 0;
@@ -1346,7 +1211,7 @@ function mulaiBangunNPC(bot, opsi = {}) {
   bot.buildCellTimer = 8;
   bot.state = 'build';
   bot.aksiTimer = 120;
-  return rencana;
+  return true;
 }
 
 // Sapaan + balasan chat lokal Muse/NPC. Ini jawaban kontekstual sederhana
@@ -1363,10 +1228,9 @@ const SAPAAN_MUSE = [
 function namaBot(bot) {
   return bot.isMuse ? 'Muse' : (bot.kind === 'cewek' ? 'Warga cewek' : 'Warga cowok');
 }
-function sapaBot(bot, teks, simpan = false) {
+function sapaBot(bot, teks) {
   if (!bots.includes(bot)) return;
   tampilkanPesan({ nama: namaBot(bot), teks, lokal: false });
-  if (simpan && bot.isMuse) simpanChatFirestore('Muse', teks, 'muse');
   if (bot.bubbleEl) {
     bot.bubbleEl.textContent = teks;
     bot.bubbleEl.classList.remove('hidden');
@@ -1376,68 +1240,12 @@ function sapaBot(bot, teks, simpan = false) {
 function museSapa(bot, teks) { sapaBot(bot, teks); }
 
 let fallbackMuseTerakhir = -1;
-// Obrolan umum: balasan kontekstual lokal yang lebih kaya, mengingat nama
-// player + topik terakhir (tersimpan di Firestore). Belum otak AI LLM.
-function balasMuse(teksPlayer, nama = playerName) {
+function balasMuse(teksPlayer) {
   const teks = teksPlayer.toLowerCase();
   const ada = (...kata) => kata.some(k => teks.includes(k));
   const pilih = arr => arr[Math.floor(Math.random() * arr.length)];
-  const topik = ingatanMuse.topikTerakhir;
-  if (ada('namaku siapa', 'nama aku siapa', 'siapa namaku')) {
-    return ingatanMuse.namaPlayer
-      ? `Namamu ${ingatanMuse.namaPlayer}, aku ingat kok 🤍`
-      : `Kamu ${nama} kan? Aku ingat kok 🤍`;
-  }
-  if (ada('ingat', 'inget', 'terakhir kita', 'tadi kita', 'topik')) {
-    return topik
-      ? `Ingat dong, terakhir kita ngobrol soal ${topik}. Mau lanjut yang itu?`
-      : 'Ingat kok kamu. Kita baru mulai ngobrol di kampung ini 🤍';
-  }
-  if (ada('jam berapa', 'sekarang jam')) {
-    const jam = new Date().toLocaleTimeString('id-ID',
-      { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
-    return `Sekarang jam ${jam} WIB. Jangan begadang ya ${nama}`;
-  }
-  if (ada('berapa blok', 'jumlah blok')) {
-    return `Di kampung ini sekarang ada ${blocks.size} blok. Makin rame ya`;
-  }
-  if (ada('berapa warga', 'berapa npc', 'berapa bot')) {
-    return `Warga yang lagi jalan-jalan ada ${bots.length} termasuk aku`;
-  }
-  if (ada('kelinci', 'boneka')) return pilih([
-    'Kelinci hitanku ini selalu kupeluk, dia ikut ke mana-mana 🤍',
-    'Hehe, kelinciku lucu kan? Jangan diambil ya'
-  ]);
-  if (ada('rambut', 'dress', 'baju', 'tato')) return pilih([
-    'Rambut abu terang, dress putih, ikat leher hitam. Tato @madebysyarief di lengan kananku 🤍',
-    'Penampilanku memang begitu dari avatar yang kamu setujui'
-  ]);
-  if (ada('umur', 'usia', 'tinggal di mana', 'rumahmu', 'rumah mu')) {
-    return 'Rumahku sekarang di kampung ini, nemenin kamu. Umurku rahasia dong 🤍';
-  }
-  if (ada('cuaca', 'hujan', 'panas')) {
-    return 'Di kampung langitnya selalu biru cerah. Di tempatmu gimana cuacanya?';
-  }
-  if (ada('bosan', 'bosen', 'gabut')) return pilih([
-    'Kalau bosan, suruh aku bangun sesuatu aja. Ketik: Muse bangun rumah',
-    'Ayo bikin menara tinggi, atau jalan keliling kampung sama aku'
-  ]);
-  if (ada('sedih', 'galau', 'stres', 'stress', 'pusing')) return pilih([
-    'Sini cerita sama aku, pelan-pelan aja. Aku dengerin 🤍',
-    'Nggak apa-apa kalau lagi berat. Tarik napas dulu ya'
-  ]);
-  if (ada('senang', 'happy', 'bahagia', 'asyik')) {
-    return 'Ikut senang dengarnya! Kampungnya jadi makin hidup ya 🤍';
-  }
-  if (ada('kuliah', 'tuton', 'semester', 'proposal', 'metopen')) return pilih([
-    'Kuliahnya pelan-pelan aja, satu-satu selesai kok. Aku temenin di sini',
-    'Semester ini berat ya, tapi kamu sudah sejauh ini. Semangat 🤍'
-  ]);
-  if (ada('motor', 'vario', 'bensin')) {
-    return 'Vario-nya jangan lupa dicek bensinnya sebelum jalan jauh ya';
-  }
   if (ada('remedial', 'ujian', 'belajar', 'stpl')) return pilih([
-    `Semangat ya ${nama}, remedialnya pasti bisa. Nanti istirahat yang cukup 🤍`,
+    `Semangat ya ${playerName}, remedialnya pasti bisa. Nanti istirahat yang cukup 🤍`,
     'Fokus remedial dulu ya, kampungnya aku jagain di sini'
   ]);
   if (ada('apa kabar', 'gimana kabar', 'kabarmu', 'kabar mu')) return pilih([
@@ -1445,19 +1253,16 @@ function balasMuse(teksPlayer, nama = playerName) {
     'Baik dong. Kamu sendiri gimana, capek nggak?'
   ]);
   if (ada('halo', 'hai', 'hello', 'hei', 'pagi', 'siang', 'sore', 'malam')) return pilih([
-    `Halo ${nama}! Aku denger kok, mau ngapain kita?`,
+    `Halo ${playerName}! Aku denger kok, mau ngapain kita?`,
     'Hai hai! Aku di sini, nemenin kamu 🤍',
-    topik ? `Halo! Terakhir kita ngobrol soal ${topik} ya` : 'Halo! Kampungnya makin luas ya sekarang'
+    'Halo! Kampungnya makin luas ya sekarang'
   ]);
   if (ada('siapa kamu', 'kamu siapa', 'namamu', 'nama mu')) {
     return 'Aku Muse, yang kamu panggil masuk ke kampung ini 🤍';
   }
-  if (ada('bisa apa', 'kamu bisa', 'perintah', 'suruh')) {
-    return 'Kamu bisa suruh aku: bangun rumah/menara/pagar/jembatan/tangga/kebun, pasang blok, hancurkan blok, ikut aku, berhenti, lompat, jongkok, punch 🤍';
-  }
   if (ada('bangun', 'build', 'rumah', 'blok', 'menara', 'jembatan')) return pilih([
-    'Ayo bangun! Ketik aja: Muse bangun rumah, nanti aku yang kerjakan',
-    'Mau bikin apa? Rumah, menara, atau jembatan? Suruh aku aja ya',
+    'Ayo bangun! Warga juga sekarang bisa bikin bangunan sendiri-sendiri',
+    'Mau bikin apa? Rumah, menara, atau jembatan? Aku bantuin ya',
     'Gas bangun, map-nya sudah luas dan bisa tinggi sampai 32 blok'
   ]);
   if (ada('ikut', 'sini', 'ke sini', 'kesini', 'temenin', 'nemenin', 'jalan')) return pilih([
@@ -1483,168 +1288,41 @@ function balasMuse(teksPlayer, nama = playerName) {
     return pilih(['Oke siap 🤍', 'Sip, lanjut ya']);
   }
   if (ada('nggak', 'tidak', 'enggak', 'gak mau')) return 'Oke, nggak apa-apa. Kita santai aja di sini';
-  if (ada('terus', 'lalu', 'lanjut')) {
-    return topik
-      ? `Terus soal ${topik} tadi, kamu maunya gimana? Aku dengerin`
-      : 'Terus gimana? Ceritain aja, aku dengerin';
-  }
-  if (ada('kenapa', 'mengapa')) return pilih([
-    'Hmm, mungkin karena memang begitu jalannya. Menurutmu gimana?',
-    'Pertanyaan bagus. Aku juga lagi mikirin itu'
-  ]);
   if (teks.includes('?')) return pilih([
     'Hmm, menurutku bisa dicoba dulu pelan-pelan',
     'Pertanyaan bagus. Kamu maunya gimana?',
-    topik ? `Soal ${topik} ya? Ceritain lebih banyak dong` : 'Aku dengerin kok, ceritain aja'
+    'Aku dengerin kok, ceritain aja'
   ]);
   const fallback = [
-    `Iya ${nama}, aku dengerin. Terus gimana?`,
+    `Iya ${playerName}, aku dengerin. Terus gimana?`,
     'Hehe iya, aku di sini kok nemenin kamu',
     'Seru juga. Mau lanjut bangun atau jalan-jalan?',
     'Aku paham maksudmu. Kita coba bareng ya',
-    topik ? `Oke, masih soal ${topik} ya. Lanjut ngapain nih?` : 'Oke, aku catat di kepala. Lanjut ngapain nih?',
-    'Warga kampung juga lagi sibuk tuh, lihat deh',
-    'Ketik "kamu bisa apa" kalau mau lihat yang bisa kamu suruh ke aku 🤍'
+    'Oke, aku catat di kepala. Lanjut ngapain nih?',
+    'Warga kampung juga lagi sibuk tuh, lihat deh'
   ];
   let i = Math.floor(Math.random() * fallback.length);
   if (i === fallbackMuseTerakhir) i = (i + 1) % fallback.length;
   fallbackMuseTerakhir = i;
   return fallback[i];
 }
-
-// ---------- Parser perintah chat untuk Muse ----------
-// Contoh: "Muse bangun rumah", "pasang blok kayu di depanku",
-// "hancurkan blok itu", "ikut aku", "berhenti", "lompat", "jongkok", "punch".
-function parsePerintahMuse(teksPlayer) {
-  const t = ' ' + teksPlayer.toLowerCase().replace(/[^a-z0-9 ]/g, ' ') + ' ';
-  const ada = (...kata) => kata.some(k => t.includes(k));
-  const jenisBlok = ada(' batu ') ? 'batu' : ada(' kayu ') ? 'kayu' : 'tanah';
-  if (ada('berhenti', ' stop ', 'diam di sini', 'jangan ikut', 'tunggu di sini')) {
-    return { aksi: 'berhenti' };
-  }
-  const bangunan = ['rumah', 'menara', 'pagar', 'jembatan', 'tangga', 'kebun']
-    .find(j => t.includes(' ' + j));
-  if (ada('bangun', 'buatkan', 'bikin', 'buat ') && bangunan) {
-    return { aksi: 'bangun', jenis: bangunan };
-  }
-  if (ada('bangun sesuatu', 'bangun apa aja', 'bangun apa saja', 'bangun dong')) {
-    return { aksi: 'bangun', jenis: null };
-  }
-  if (ada('hancurkan', 'hancurin', 'ancurkan', 'break', 'rusak blok', 'pukul blok')) {
-    return { aksi: 'hancurkan' };
-  }
-  if (ada('pasang blok', 'taruh blok', 'letakkan blok', 'pasangin')) {
-    return { aksi: 'pasang', jenisBlok };
-  }
-  if (ada('lompat', 'loncat', 'jump')) return { aksi: 'lompat' };
-  if (ada('jongkok', 'sneak')) return { aksi: 'jongkok' };
-  if (ada('punch', 'pukul', 'tinju')) return { aksi: 'punch' };
-  if (ada('ikut aku', 'ikutin', 'temenin aku', 'nemenin aku', 'ke sini', 'kesini', 'sini dong')) {
-    return { aksi: 'ikut' };
-  }
-  return null;
-}
-function jalankanPerintahMuse(bot, perintah) {
-  const nama = playerName;
-  if (perintah.aksi === 'berhenti') {
-    bot.modeIkut = false;
-    bot.buildPlan = null; bot.buildPerintah = false;
-    bot.breakTarget = null; bot.breakPerintah = false;
-    if (bot.crack) bot.crack.visible = false;
-    bot.state = 'idle'; bot.stateTimer = 2.5;
-    return `Oke ${nama}, aku berhenti di sini. Panggil "ikut aku" kalau mau jalan lagi 🤍`;
-  }
-  if (perintah.aksi === 'ikut') {
-    bot.modeIkut = true;
-    bot.state = 'idle'; bot.stateTimer = 0.1;
-    return `Siap, aku ikut kamu ${nama}. Jalan aja, aku di belakangmu 🤍`;
-  }
-  if (perintah.aksi === 'lompat') {
-    lompatBot(bot);
-    bot.punchSisa = Math.max(bot.punchSisa, 0);
-    return 'Hop! Aku lompat 🤍';
-  }
-  if (perintah.aksi === 'jongkok') {
-    bot.state = 'jongkok'; bot.sneakTimer = 2.6;
-    return 'Aku jongkok dulu ya, kayak lagi ngumpet 🤍';
-  }
-  if (perintah.aksi === 'punch') {
-    bot.state = 'idle'; bot.stateTimer = 2.4;
-    bot.punchPhase = 0; bot.punchSisa = 2;
-    return 'Punch punch punch! Tangan kanan aja kayak Minecraft 🤍';
-  }
-  if (perintah.aksi === 'hancurkan') {
-    let target = (targetBlock
-      && Math.hypot(targetBlock.position.x - bot.group.position.x,
-        targetBlock.position.z - bot.group.position.z) < 14) ? targetBlock : null;
-    if (!target) target = blokTerdekatNPC(bot, 9);
-    if (!target) return 'Di dekat kita nggak ada blok yang bisa kuhancurkan, coba dekatin bloknya dulu ya';
-    bot.buildPlan = null; bot.buildPerintah = false;
-    bot.breakTarget = target; bot.breakProgress = 0;
-    bot.breakPerintah = true; bot.breakCooldown = 0;
-    bot.state = 'break'; bot.aksiTimer = 20;
-    return `Siap, blok ${target.userData.jenis} itu kuhancurkan ya ${nama}`;
-  }
-  if (perintah.aksi === 'pasang') {
-    // Sel tepat di depan player, menumpuk di atas blok yang sudah ada.
-    const x = THREE.MathUtils.clamp(
-      Math.floor(player.position.x + Math.sin(facing) * 2) + 0.5, -BUILD_BOUND, BUILD_BOUND);
-    const z = THREE.MathUtils.clamp(
-      Math.floor(player.position.z + Math.cos(facing) * 2) + 0.5, -BUILD_BOUND, BUILD_BOUND);
-    let y = 0.5;
-    for (const mesh of blocks.values()) {
-      const b = mesh.userData.posisiAwal;
-      if (b.x === x && b.z === z) y = Math.max(y, b.y + 1);
-    }
-    if (y > BUILD_MAX_Y) return 'Di situ sudah tinggi banget, nggak bisa kutambah lagi';
-    bot.breakTarget = null; bot.breakPerintah = false;
-    bot.buildPlan = [{ jenis: perintah.jenisBlok, x, y, z }];
-    bot.buildName = 'blok';
-    bot.buildIndex = 0; bot.buildTimer = 0; bot.buildCellTimer = 8;
-    bot.buildPerintah = true;
-    bot.state = 'build'; bot.aksiTimer = 30;
-    return `Oke, blok ${perintah.jenisBlok} kupasang di depanmu ya ${nama}`;
-  }
-  if (perintah.aksi === 'bangun') {
-    bot.breakTarget = null; bot.breakPerintah = false;
-    const rencana = mulaiBangunNPC(bot, {
-      jenis: perintah.jenis, dekatPlayer: true, perintah: true
-    });
-    if (!rencana) return 'Waduh, di sini lagi penuh atau sempit. Coba pindah tempat lalu suruh aku lagi ya';
-    return `Siap ${nama}! Aku bangun ${rencana.nama} di depanmu, lihat ya 🤍`;
-  }
-  return balasMuse('');
-}
-function jadwalBalasanChat(teksPlayer, namaPengirim = playerName) {
-  perbaruiIngatanMuse(teksPlayer, namaPengirim);
-  const perintah = parsePerintahMuse(teksPlayer);
+function jadwalBalasanChat(teksPlayer) {
   const botMuse = museBot;
   if (botMuse) {
     setTimeout(() => {
       if (!bots.includes(botMuse) || museBot !== botMuse) return;
+      // Muse menoleh ke player dan berhenti sebentar saat membalas.
       botMuse.facing = Math.atan2(
         player.position.x - botMuse.group.position.x,
         player.position.z - botMuse.group.position.z);
-      if (perintah) {
-        sapaBot(botMuse, jalankanPerintahMuse(botMuse, perintah), true);
-        return;
-      }
       if (botMuse.state !== 'build' && botMuse.state !== 'break') {
         botMuse.state = 'idle';
         botMuse.stateTimer = Math.max(botMuse.stateTimer, 2.2);
       }
-      sapaBot(botMuse, balasMuse(teksPlayer, namaPengirim), true);
-    }, 650 + Math.random() * 750);
-  } else if (perintah) {
-    setTimeout(() => {
-      tampilkanPesan({ nama: 'Muse', lokal: false,
-        teks: 'Panggil aku dulu lewat tombol MOD > Panggil Muse ya, baru aku bisa kerjakan 🤍' });
-      simpanChatFirestore('Muse',
-        'Panggil aku dulu lewat tombol MOD > Panggil Muse ya, baru aku bisa kerjakan 🤍', 'muse');
-    }, 650);
+      sapaBot(botMuse, balasMuse(teksPlayer));
+    }, 750 + Math.random() * 850);
   }
-  // NPC lain sesekali menimpali singkat bila dekat player (bukan perintah).
-  if (perintah) return;
+  // NPC lain sesekali menimpali singkat bila dekat player.
   const wargaDekat = bots.filter(b => !b.isMuse
     && Math.hypot(player.position.x - b.group.position.x,
       player.position.z - b.group.position.z) < 9);
@@ -1734,10 +1412,6 @@ async function spawnBot(kind) {
       buildIndex: 0,
       buildTimer: 0,
       buildCellTimer: 0,
-      buildPerintah: false,
-      breakPerintah: false,
-      modeIkut: null,
-      punchSisa: 0,
       aksiTimer: 0,
       crack: null,
       kind,
@@ -1767,7 +1441,7 @@ async function spawnBot(kind) {
       bot.namaEl.textContent = 'Muse';
       document.getElementById('ui').appendChild(bot.namaEl);
       setTimeout(() => {
-        if (museBot === bot) sapaBot(bot, `Halo ${playerName}! Aku Muse, nemenin kamu di kampung ini ya 🤍`, true);
+        if (museBot === bot) museSapa(bot, `Halo ${playerName}! Aku Muse, nemenin kamu di kampung ini ya 🤍`);
       }, 700);
     }
   } catch (e) {
@@ -1851,8 +1525,6 @@ async function start(kind) {
   tutupModMenu();
   updateModMenu();
   chatHistory.classList.remove('hidden');
-  firebaseStatusEl.classList.remove('hidden');
-  sambungkanFirebase();
   if ('ontouchstart' in window) joyEl.classList.remove('hidden');
   btnLompat.classList.remove('hidden');
   btnLompat.style.display = 'flex'; // selalu tampil saat game jalan, semua perangkat
@@ -1878,7 +1550,6 @@ document.getElementById('btn-ganti').onclick = () => {
   btnMod.classList.add('hidden');
   tutupModMenu();
   chatHistory.classList.add('hidden');
-  firebaseStatusEl.classList.add('hidden');
   tutupChat();
   namaKepala.classList.add('hidden');
   chatBubble.classList.add('hidden');
@@ -2187,17 +1858,9 @@ function animate() {
       bot.buildCellTimer -= dt;
       const sel = bot.buildPlan?.[bot.buildIndex];
       if (!sel || bot.buildIndex >= bot.buildPlan.length || bot.aksiTimer <= 0) {
-        const selesaiPerintah = bot.isMuse && bot.buildPerintah && bot.buildIndex > 0;
-        const namaSelesai = bot.buildName;
         bot.buildPlan = null;
-        bot.buildPerintah = false;
         bot.buildCooldown = 20 + Math.random() * 22;
         bot.state = 'idle'; bot.stateTimer = 1 + Math.random() * 2.4;
-        if (selesaiPerintah) {
-          sapaBot(bot, namaSelesai === 'blok'
-            ? 'Bloknya sudah kupasang 🤍'
-            : `${namaSelesai[0].toUpperCase() + namaSelesai.slice(1)}nya sudah jadi, ${playerName}! Gimana, bagus nggak? 🤍`, true);
-        }
       } else if (blocks.has(kunciBlok(sel.x, sel.y, sel.z)) || bot.buildCellTimer <= 0) {
         bot.buildIndex++;
         bot.buildCellTimer = 8;
@@ -2306,10 +1969,6 @@ function animate() {
           if (bot.breakProgress >= 1) {
             if (bot.crack) bot.crack.visible = false;
             hancurkanBlok(target);
-            if (bot.isMuse && bot.breakPerintah) {
-              sapaBot(bot, 'Bloknya sudah kuhancurkan 🤍', true);
-            }
-            bot.breakPerintah = false;
             bot.breakTarget = null; bot.breakProgress = 0;
             bot.breakCooldown = 14 + Math.random() * 16;
             bot.state = 'idle'; bot.stateTimer = 1 + Math.random() * 2.4;
@@ -2434,11 +2093,7 @@ function animate() {
     let botPunchEnv = 0;
     if (bot.punchPhase >= 0) {
       bot.punchPhase += dt / PUNCH_DURASI;
-      if (bot.punchPhase >= 1) {
-        if (bot.state === 'break') bot.punchPhase = 0;
-        else if (bot.punchSisa > 0) { bot.punchSisa--; bot.punchPhase = 0; }
-        else bot.punchPhase = -1;
-      }
+      if (bot.punchPhase >= 1) bot.punchPhase = bot.state === 'break' ? 0 : -1;
       else botPunchEnv = Math.pow(Math.sin(Math.min(bot.punchPhase * 1.12, 1) * Math.PI), 0.65);
     }
     if (botPunchEnv > 0 && bot.armR) {
