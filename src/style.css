@@ -148,27 +148,3 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .nama-npc{position:absolute;z-index:23;left:0;top:0;will-change:transform;transform:translate3d(-200px,-200px,0) translate(-50%,-100%);color:#fff;font-size:17px;font-weight:900;line-height:1.2;text-align:center;white-space:nowrap;text-shadow:0 2px 3px rgba(0,0,0,.85),0 0 7px rgba(0,0,0,.65),1px 0 0 rgba(51,65,85,.95),-1px 0 0 rgba(51,65,85,.95),0 1px 0 rgba(51,65,85,.95),0 -1px 0 rgba(51,65,85,.95);pointer-events:none}
 .bubble-npc{position:absolute;z-index:24;left:0;top:0;will-change:transform;transform:translate3d(-200px,-200px,0) translate(-50%,calc(-100% - 14px));max-width:min(320px,58vw);background:#fff;color:#1e293b;font-size:16px;font-weight:700;line-height:1.35;text-align:center;padding:10px 14px;border-radius:17px;box-shadow:0 7px 24px rgba(0,0,0,.25);word-break:break-word;pointer-events:none}
 .bubble-npc::after{content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);border-left:10px solid transparent;border-right:10px solid transparent;border-top:11px solid #fff}
-
-/* Paket dunia hidup 22.30: minimap, kompas, quest, emote, hotbar luas */
-#kompas{position:absolute;z-index:23;left:14px;top:148px;display:flex;gap:8px;pointer-events:none;color:#fff;font-weight:900;text-shadow:0 2px 3px rgba(0,0,0,.7)}
-#kompas span{background:rgba(15,23,42,.45);border-radius:99px;padding:4px 10px}
-#minimap{position:absolute;z-index:22;right:98px;top:86px;width:118px;height:118px;border:3px solid rgba(255,255,255,.75);border-radius:18px;background:rgba(74,222,128,.55);box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none}
-#quest{position:absolute;z-index:23;left:14px;top:184px;max-width:300px;color:#fff;background:rgba(120,53,15,.55);border-radius:14px;padding:7px 11px;font-size:13px;font-weight:800;line-height:1.35;text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none}
-#aksi-cepat{position:absolute;z-index:26;right:98px;top:214px;flex-direction:row;display:flex;flex-direction:column;gap:8px}
-#aksi-cepat button{width:54px;height:54px;border:none;border-radius:17px;background:rgba(255,255,255,.92);font-size:25px;box-shadow:0 5px 16px rgba(0,0,0,.25);cursor:pointer}
-#aksi-cepat button.aktif{background:#fde68a;outline:3px solid #f59e0b}
-#emote-menu{position:absolute;z-index:27;right:98px;top:276px;display:flex;flex-direction:column;gap:7px}
-#emote-menu button{min-width:112px;min-height:46px;border:none;border-radius:14px;background:rgba(255,255,255,.95);font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 5px 16px rgba(0,0,0,.22)}
-#hotbar{max-width:min(760px,72vw);overflow-x:auto;scrollbar-width:none;padding:4px}
-#hotbar::-webkit-scrollbar{display:none}
-.hotbar-slot{flex:0 0 auto}
-.blok-pasir{background:linear-gradient(135deg,#fde68a,#d6b25e)}
-.blok-kaca{background:linear-gradient(135deg,rgba(186,230,253,.9),rgba(224,242,254,.45));border:2px solid #e0f2fe}
-.blok-daun{background:linear-gradient(135deg,#22c55e,#166534)}
-.blok-papan{background:repeating-linear-gradient(0deg,#c98a3d 0 7px,#92400e 7px 9px)}
-.blok-bata{background:repeating-linear-gradient(0deg,#b91c1c 0 8px,#fecaca 8px 10px),repeating-linear-gradient(90deg,transparent 0 14px,#fecaca 14px 16px)}
-.blok-lampu{background:radial-gradient(circle,#fef9c3,#facc15 65%,#a16207)}
-.blok-tangga{background:linear-gradient(135deg,#d6a35c 50%,#92400e 50%)}
-.blok-pintu{background:linear-gradient(90deg,#92400e 45%,#facc15 46% 54%,#b45309 55%)}
-.blok-bibit{background:radial-gradient(circle at 50% 30%,#4ade80 0 24%,transparent 25%),linear-gradient(#65a30d,#365314)}
-@media (max-width:900px){#minimap{width:92px;height:92px}#quest{display:none}#aksi-cepat{right:92px;top:188px}#emote-menu{right:92px;top:248px}}

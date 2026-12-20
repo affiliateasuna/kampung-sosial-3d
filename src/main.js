@@ -23,8 +23,7 @@ scene.fog = new THREE.Fog(0xaee2ff, 55, 125);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
 
 // Cahaya
-const cahayaLangit = new THREE.HemisphereLight(0xffffff, 0x7ec850, 0.95);
-scene.add(cahayaLangit);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7ec850, 0.95));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(8, 14, 6);
 sun.castShadow = true;
@@ -71,16 +70,7 @@ for (const [x, z, sx, sz] of [
 const BLOCK_TYPES = {
   tanah: { nama: 'Tanah', keras: 0.65, warna: 0x8a5a33 },
   batu: { nama: 'Batu', keras: 2.0, warna: 0x8b939e },
-  kayu: { nama: 'Kayu', keras: 1.25, warna: 0xa16207 },
-  pasir: { nama: 'Pasir', keras: 0.45, warna: 0xe7c873 },
-  kaca: { nama: 'Kaca', keras: 0.35, warna: 0xbae6fd },
-  daun: { nama: 'Daun', keras: 0.3, warna: 0x2f9e44 },
-  papan: { nama: 'Papan', keras: 1.0, warna: 0xc98a3d },
-  bata: { nama: 'Bata', keras: 1.8, warna: 0xb91c1c },
-  lampu: { nama: 'Lampu', keras: 0.8, warna: 0xfacc15 },
-  tangga: { nama: 'Tangga', keras: 1.0, warna: 0xd6a35c },
-  pintu: { nama: 'Pintu', keras: 1.0, warna: 0x92400e },
-  bibit: { nama: 'Bibit', keras: 0.25, warna: 0x65a30d }
+  kayu: { nama: 'Kayu', keras: 1.25, warna: 0xa16207 }
 };
 const blocks = new Map();       // kunci "x,y,z" -> mesh blok
 const particles = [];           // partikel kecil saat blok retak/hancur
@@ -137,7 +127,7 @@ function teksturBlok(jenis, mode, varian = 0) {
       g.strokeStyle = 'rgba(55,65,81,.55)'; g.lineWidth = 3;
       g.beginPath(); g.moveTo(0, 22); g.lineTo(64, 18); g.moveTo(0, 45); g.lineTo(64, 50); g.stroke();
     }
-  } else if (jenis === 'kayu') {
+  } else {
     if (mode === 'atas' || mode === 'atasSambung') {
       g.fillStyle = '#c98a3d'; g.fillRect(0, 0, 64, 64);
       g.strokeStyle = '#92400e'; g.lineWidth = 3;
@@ -157,49 +147,6 @@ function teksturBlok(jenis, mode, varian = 0) {
       }
       acak('#7c2d12', 35, 3);
     }
-  } else if (jenis === 'pasir') {
-    g.fillStyle = '#ecd28a'; g.fillRect(0, 0, 64, 64);
-    acak('#d6b25e', 110, 4); acak('#fff3c4', 70, 3);
-  } else if (jenis === 'kaca') {
-    g.fillStyle = 'rgba(186,230,253,.55)'; g.fillRect(0, 0, 64, 64);
-    g.strokeStyle = 'rgba(240,249,255,.95)'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60);
-    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 5;
-    g.beginPath(); g.moveTo(12, 52); g.lineTo(38, 12); g.moveTo(30, 56); g.lineTo(54, 18); g.stroke();
-  } else if (jenis === 'daun' || jenis === 'bibit') {
-    g.fillStyle = jenis === 'daun' ? '#2f9e44' : '#4d7c0f'; g.fillRect(0, 0, 64, 64);
-    acak('#166534', 100, 6); acak('#4ade80', 80, 5); acak('#bbf7d0', 25, 3);
-    if (jenis === 'bibit') { g.fillStyle = '#78350f'; g.fillRect(0, 48, 64, 16); }
-  } else if (jenis === 'papan' || jenis === 'tangga') {
-    g.fillStyle = '#c98a3d'; g.fillRect(0, 0, 64, 64);
-    for (let y = 0; y < 64; y += 16) {
-      g.fillStyle = y % 32 ? '#b97c31' : '#d6a35c'; g.fillRect(0, y, 64, 14);
-      g.fillStyle = 'rgba(69,26,3,.65)'; g.fillRect(0, y + 14, 64, 2);
-    }
-    acak('#92400e', 35, 3);
-    if (jenis === 'tangga') {
-      g.fillStyle = 'rgba(69,26,3,.55)';
-      g.fillRect(0, 42, 22, 22); g.fillRect(0, 21, 43, 21);
-    }
-  } else if (jenis === 'bata') {
-    g.fillStyle = '#e7e5e4'; g.fillRect(0, 0, 64, 64);
-    for (let y = 0; y < 64; y += 16) {
-      const geser = (y / 16) % 2 ? -16 : 0;
-      for (let x = geser; x < 64; x += 32) {
-        g.fillStyle = '#b91c1c'; g.fillRect(x + 2, y + 2, 28, 12);
-        g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 2, y + 2, 28, 3);
-      }
-    }
-  } else if (jenis === 'lampu') {
-    g.fillStyle = '#a16207'; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#fef08a'; g.fillRect(8, 8, 48, 48);
-    g.fillStyle = '#fffbeb'; g.fillRect(20, 20, 24, 24);
-    g.strokeStyle = '#713f12'; g.lineWidth = 5; g.strokeRect(4, 4, 56, 56);
-    g.beginPath(); g.moveTo(32, 4); g.lineTo(32, 60); g.moveTo(4, 32); g.lineTo(60, 32); g.stroke();
-  } else if (jenis === 'pintu') {
-    g.fillStyle = '#92400e'; g.fillRect(0, 0, 64, 64);
-    for (let x = 0; x < 64; x += 16) { g.fillStyle = x % 32 ? '#7c2d12' : '#a16207'; g.fillRect(x, 0, 13, 64); }
-    g.strokeStyle = '#451a03'; g.lineWidth = 4; g.strokeRect(5, 5, 54, 54);
-    g.fillStyle = '#facc15'; g.beginPath(); g.arc(50, 34, 5, 0, Math.PI * 2); g.fill();
   }
   tepi();
   const tex = new THREE.CanvasTexture(c);
@@ -213,13 +160,7 @@ for (const jenis of Object.keys(BLOCK_TYPES)) {
   for (const mode of ['luar', 'sambung', 'rumput', 'atas', 'atasSambung']) {
     // 4 varian pola agar blok bersebelahan tidak terlihat mengulang pola sama
     blockMaterials[jenis][mode] = [0, 1, 2, 3].map(v =>
-      new THREE.MeshLambertMaterial({
-        map: teksturBlok(jenis, mode, v),
-        transparent: jenis === 'kaca' || jenis === 'daun',
-        opacity: jenis === 'kaca' ? 0.55 : jenis === 'daun' ? 0.92 : 1,
-        emissive: jenis === 'lampu' ? 0xffc933 : 0x000000,
-        emissiveIntensity: jenis === 'lampu' ? 0.85 : 0
-      }));
+      new THREE.MeshLambertMaterial({ map: teksturBlok(jenis, mode, v) }));
   }
 }
 const varianBlok = (x, y, z) => Math.abs(Math.round(x * 7 + y * 13 + z * 29)) % 4;
@@ -260,40 +201,19 @@ function segarkanTetanggaBlok(x, y, z) {
     segarkanTeksturBlok(blocks.get(kunciBlok(x + dx, y + dy, z + dz)));
   }
 }
-const tanamanTumbuh = []; // bibit yang membesar bertahap
-let lampuTitikAktif = 0;
-function tambahBlok(jenis, x, y, z, animasi = false, opsi = {}) {
+function tambahBlok(jenis, x, y, z, animasi = false) {
   const kunci = kunciBlok(x, y, z);
-  if (blocks.has(kunci) || !BLOCK_TYPES[jenis]) return null;
+  if (blocks.has(kunci)) return null;
   const mesh = new THREE.Mesh(blockGeo, blockMaterials[jenis].luar[0]);
   mesh.position.set(x, y, z);
-  mesh.castShadow = jenis !== 'kaca';
+  mesh.castShadow = true;
   mesh.receiveShadow = true;
-  mesh.userData = { isBlock: true, jenis, kunci,
-    posisiAwal: new THREE.Vector3(x, y, z),
-    pintuTerbuka: false, umurTumbuh: 0, tahapTumbuh: 0,
-    tersimpan: !!opsi.tersimpan };
-  if (jenis === 'pintu') mesh.scale.set(0.92, 1, 0.18);
-  if (jenis === 'bibit') mesh.scale.set(0.55, 0.45, 0.55);
-  if (jenis === 'tangga') mesh.scale.set(1, 0.72, 1);
+  mesh.userData = { isBlock: true, jenis, kunci, posisiAwal: new THREE.Vector3(x, y, z) };
   scene.add(mesh);
   blocks.set(kunci, mesh);
   segarkanTeksturBlok(mesh);
   segarkanTetanggaBlok(x, y, z);
-  if (jenis === 'bibit') tanamanTumbuh.push(mesh);
-  if (jenis === 'lampu' && lampuTitikAktif < 6) {
-    const cahaya = new THREE.PointLight(0xffd166, 0, 9, 1.6);
-    cahaya.position.set(x, y + 0.4, z);
-    mesh.userData.cahayaLampu = cahaya;
-    scene.add(cahaya);
-    lampuTitikAktif++;
-  }
-  if (animasi) {
-    const skalaAwal = mesh.scale.clone();
-    mesh.scale.multiplyScalar(0.55);
-    placingAnims.push({ mesh, t: 0, skalaAwal });
-  }
-  if (opsi.simpan) simpanBlokFirestore(jenis, x, y, z);
+  if (animasi) { mesh.scale.setScalar(0.55); placingAnims.push({ mesh, t: 0 }); }
   return mesh;
 }
 // Blok tes awal tersebar di map 12x12: dekat spawn dan beberapa titik jauh
@@ -310,402 +230,6 @@ for (const [jenis, x, y, z] of [
   ['batu', -5.5, 0.5, 17.5], ['kayu', 7.5, 0.5, 18.5],
   ['tanah', 19.5, 0.5, -4.5], ['batu', -19.5, 0.5, -5.5]
 ]) tambahBlok(jenis, x, y, z);
-
-
-// ---------- Dunia hidup: jalan kampung, kolam, pohon, dekor ----------
-// Semua dekor awal ringan (mesh/block bersama) agar HP tetap lancar.
-const KOLAM = { x1: 9.5, x2: 18.5, z1: 7.5, z2: 15.5 };
-const diKolam = (x, z) => x > KOLAM.x1 && x < KOLAM.x2 && z > KOLAM.z1 && z < KOLAM.z2;
-function bidangDekor(w, d, warna, x, z, y = 0.02, opacity = 1) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
-    new THREE.MeshLambertMaterial({ color: warna, transparent: opacity < 1, opacity }));
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(x, y, z);
-  m.receiveShadow = true;
-  scene.add(m);
-  return m;
-}
-// Jalan kampung menyilang + plaza tengah + jalan ke kolam.
-bidangDekor(3.2, MAP - 2, 0xd9c29a, 0, 0, 0.015);
-bidangDekor(MAP - 2, 3.2, 0xd9c29a, 0, 0, 0.016);
-bidangDekor(7, 7, 0xcbb489, 0, 0, 0.017);
-bidangDekor(10, 2.4, 0xd9c29a, 7, 11.5, 0.015);
-for (let i = -20; i <= 20; i += 4) { // garis tepi jalan
-  bidangDekor(0.18, 1.6, 0xffffff, -1.45, i, 0.025);
-  bidangDekor(0.18, 1.6, 0xffffff, 1.45, i, 0.025);
-}
-// Kolam/sungai kecil: air biru transparan beranimasi + pasir di tepinya.
-bidangDekor(KOLAM.x2 - KOLAM.x1 + 1.6, KOLAM.z2 - KOLAM.z1 + 1.6, 0xecd28a,
-  (KOLAM.x1 + KOLAM.x2) / 2, (KOLAM.z1 + KOLAM.z2) / 2, 0.018);
-const airKolam = bidangDekor(KOLAM.x2 - KOLAM.x1, KOLAM.z2 - KOLAM.z1, 0x38bdf8,
-  (KOLAM.x1 + KOLAM.x2) / 2, (KOLAM.z1 + KOLAM.z2) / 2, 0.06, 0.72);
-// Jembatan papan menyeberangi kolam.
-for (let i = 0; i < 9; i++) tambahBlok('papan', 10.5 + i, 0.5, 11.5);
-for (let i = 0; i < 9; i += 2) {
-  tambahBlok('kayu', 10.5 + i, 1.5, 10.5);
-  tambahBlok('kayu', 10.5 + i, 1.5, 12.5);
-}
-// Pohon blocky: batang kayu + tajuk daun, tersebar menjauhi jalan/kolam.
-function buatPohon(x, z, tinggi = 3) {
-  for (let y = 0; y < tinggi; y++) tambahBlok('kayu', x, y + 0.5, z);
-  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-    if (Math.abs(dx) === 1 && Math.abs(dz) === 1 && Math.random() < 0.4) continue;
-    tambahBlok('daun', x + dx, tinggi + 0.5, z + dz);
-    if (Math.abs(dx) + Math.abs(dz) < 2) tambahBlok('daun', x + dx, tinggi + 1.5, z + dz);
-  }
-  tambahBlok('daun', x, tinggi + 2.5, z);
-}
-let benihDunia = 20261219;
-const acakDunia = () => { benihDunia = (benihDunia * 16807) % 2147483647; return benihDunia / 2147483647; };
-const posisiPohon = [[-8.5,-8.5],[-13.5,-4.5],[-6.5,6.5],[-11.5,12.5],[6.5,-9.5],
-  [12.5,-6.5],[18.5,-12.5],[-18.5,4.5],[5.5,17.5],[-5.5,-16.5],[16.5,18.5],
-  [-16.5,-15.5],[20.5,3.5],[-20.5,-9.5],[8.5,-17.5],[-9.5,19.5]];
-posisiPohon.forEach(([x, z], i) => buatPohon(x, z, 3 + (i % 2)));
-// Bunga, rumput tinggi, batu alam, pagar kebun.
-const warnaBunga = [0xf472b6, 0xfacc15, 0xffffff, 0xa78bfa, 0xfb7185];
-const geoBunga = new THREE.SphereGeometry(0.11, 6, 5);
-const geoTangkai = new THREE.CylinderGeometry(0.025, 0.025, 0.42, 5);
-const matTangkai = new THREE.MeshLambertMaterial({ color: 0x2f9e44 });
-for (let i = 0; i < 90; i++) {
-  const x = acakDunia() * 44 - 22, z = acakDunia() * 44 - 22;
-  if (Math.abs(x) < 2.4 || Math.abs(z) < 2.4 || diKolam(x, z)) continue;
-  const tangkai = new THREE.Mesh(geoTangkai, matTangkai);
-  tangkai.position.set(x, 0.21, z); scene.add(tangkai);
-  const bunga = new THREE.Mesh(geoBunga,
-    new THREE.MeshLambertMaterial({ color: warnaBunga[i % warnaBunga.length] }));
-  bunga.position.set(x, 0.48, z); scene.add(bunga);
-}
-for (const [x, z] of [[-4.5,-13.5],[14.5,4.5],[-15.5,8.5],[4.5,14.5],[-19.5,16.5]]) {
-  tambahBlok('batu', x, 0.5, z); tambahBlok('batu', x + 1, 0.5, z);
-  if (Math.random() < 0.8) tambahBlok('batu', x, 1.5, z);
-}
-for (let i = 0; i < 7; i++) { // pagar kebun dekat plaza
-  tambahBlok('papan', -6.5 + i, 0.5, -4.5);
-  tambahBlok('papan', -6.5 + i, 0.5, 4.5);
-}
-// Lampu jalan di sepanjang jalan utama (menyala saat gelap).
-const lampuJalan = [];
-for (const [x, z] of [[-2.5,-10.5],[2.5,-4.5],[-2.5,4.5],[2.5,10.5],[-10.5,2.5],[10.5,-2.5]]) {
-  tambahBlok('kayu', x, 0.5, z); tambahBlok('kayu', x, 1.5, z);
-  tambahBlok('lampu', x, 2.5, z);
-  lampuJalan.push([x, z]);
-}
-// Dua rumah contoh warga + sumur + pasar kecil + menara jam + kincir angin.
-function rumahContoh(ox, oz, bahan) {
-  const w = 5, d = 4, h = 3;
-  for (let y = 0; y < h; y++) for (let u = 0; u < w; u++) for (let v = 0; v < d; v++) {
-    const tepi = u === 0 || v === 0 || u === w - 1 || v === d - 1;
-    if (!tepi) continue;
-    if (v === 0 && u === 2 && y < 2) { if (y === 0) tambahBlok('pintu', ox + u, 0.5, oz + v); continue; }
-    if (y === 1 && (u === 0 || u === w - 1) && v === 2) { tambahBlok('kaca', ox + u, y + 0.5, oz + v); continue; }
-    tambahBlok(bahan, ox + u, y + 0.5, oz + v);
-  }
-  for (let u = -1; u <= w; u++) for (let v = -1; v <= d; v++) {
-    if (u === -1 || v === -1 || u === w || v === d || Math.random() < 0.7) {
-      tambahBlok('papan', ox + u, h + 0.5, oz + v);
-    }
-  }
-  tambahBlok('lampu', ox + 2, 2.5, oz - 1);
-}
-rumahContoh(-12.5, -14.5, 'papan');
-rumahContoh(6.5, -15.5, 'bata');
-// Sumur kampung di plaza.
-for (const [dx, dz] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[-1,1],[1,-1]]) {
-  tambahBlok('batu', 4.5 + dx, 0.5, -4.5 + dz);
-}
-tambahBlok('kayu', 3.5, 1.5, -4.5); tambahBlok('kayu', 5.5, 1.5, -4.5);
-tambahBlok('papan', 3.5, 2.5, -4.5); tambahBlok('papan', 4.5, 2.5, -4.5); tambahBlok('papan', 5.5, 2.5, -4.5);
-// Pasar/stall: meja papan, tiang, atap kain warna, peti.
-for (let i = 0; i < 4; i++) tambahBlok('papan', -8.5 + i, 0.5, 8.5);
-for (const dx of [0, 3]) { tambahBlok('kayu', -8.5 + dx, 1.5, 8.5); tambahBlok('kayu', -8.5 + dx, 2.5, 8.5); }
-const atapPasar = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.16, 2.2),
-  new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-atapPasar.position.set(-7, 3.15, 8.5); atapPasar.rotation.z = 0.08;
-atapPasar.castShadow = true; scene.add(atapPasar);
-tambahBlok('kayu', -9.5, 0.5, 9.5); tambahBlok('pasir', -4.5, 0.5, 9.5);
-// Menara jam sederhana.
-for (let y = 0; y < 7; y++) {
-  tambahBlok('bata', -18.5, y + 0.5, -18.5); tambahBlok('bata', -17.5, y + 0.5, -18.5);
-  tambahBlok('bata', -18.5, y + 0.5, -17.5); tambahBlok('bata', -17.5, y + 0.5, -17.5);
-}
-tambahBlok('lampu', -18.5, 7.5, -17.5); tambahBlok('papan', -17.5, 7.5, -18.5);
-tambahBlok('papan', -18, 8.5, -18);
-// Kincir angin berputar.
-const kincir = new THREE.Group();
-for (let y = 0; y < 6; y++) tambahBlok('kayu', 19.5, y + 0.5, -18.5);
-const balingKincir = new THREE.Group();
-for (let i = 0; i < 4; i++) {
-  const bilah = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.6, 0.08),
-    new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
-  bilah.position.y = 1.3;
-  const lengan = new THREE.Group(); lengan.rotation.z = i * Math.PI / 2;
-  lengan.add(bilah); balingKincir.add(lengan);
-}
-balingKincir.position.set(19.5, 6.2, -17.7);
-scene.add(balingKincir);
-// Bangku-bangku plaza + papan pengumuman.
-const posisiBangku = [[-3.5, 3.5], [3.5, 3.5], [-3.5, -3.5]];
-for (const [x, z] of posisiBangku) {
-  tambahBlok('papan', x, 0.5, z); tambahBlok('papan', x + 1, 0.5, z);
-}
-tambahBlok('kayu', -4.5, 0.5, -6.5); tambahBlok('kayu', -4.5, 1.5, -6.5);
-tambahBlok('papan', -4.5, 2.5, -6.5);
-// Perahu kecil goyang di kolam + ikan melompat sesekali.
-const perahu = new THREE.Group();
-const lambung = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 1),
-  new THREE.MeshLambertMaterial({ color: 0x92400e }));
-lambung.castShadow = true; perahu.add(lambung);
-const tiangPerahu = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.7, 6),
-  new THREE.MeshLambertMaterial({ color: 0x78350f }));
-tiangPerahu.position.y = 0.9; perahu.add(tiangPerahu);
-const layar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.1, 0.8),
-  new THREE.MeshLambertMaterial({ color: 0xffffff }));
-layar.position.set(0.1, 1.05, 0); perahu.add(layar);
-perahu.position.set(16.5, 0.22, 13.5);
-scene.add(perahu);
-const ikan = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 6),
-  new THREE.MeshLambertMaterial({ color: 0xfb923c }));
-ikan.visible = false; scene.add(ikan);
-let ikanTimer = 4, ikanFase = -1;
-// Awan blocky bergerak, matahari, bulan, bintang, balon udara, burung.
-const awanList = [];
-const matAwan = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
-for (let i = 0; i < 9; i++) {
-  const awan = new THREE.Group();
-  for (let j = 0; j < 4; j++) {
-    const gumpal = new THREE.Mesh(new THREE.BoxGeometry(2.6 + acakDunia() * 2.4, 0.75, 1.7 + acakDunia()), matAwan);
-    gumpal.position.set(j * 1.55 - 2.2, acakDunia() * 0.35, acakDunia() * 1.2 - 0.6);
-    awan.add(gumpal);
-  }
-  awan.position.set(acakDunia() * 90 - 45, 21 + acakDunia() * 6, acakDunia() * 90 - 45);
-  scene.add(awan); awanList.push(awan);
-}
-const matahariMesh = new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 12),
-  new THREE.MeshBasicMaterial({ color: 0xffdf6b }));
-scene.add(matahariMesh);
-const bulanMesh = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 12),
-  new THREE.MeshBasicMaterial({ color: 0xf1f5f9 }));
-scene.add(bulanMesh);
-const geoBintang = new THREE.BufferGeometry();
-{
-  const pos = [];
-  for (let i = 0; i < 420; i++) {
-    const a = acakDunia() * Math.PI * 2, e = Math.acos(acakDunia() * 0.95);
-    pos.push(Math.sin(e) * Math.cos(a) * 95, Math.cos(e) * 95 + 4, Math.sin(e) * Math.sin(a) * 95);
-  }
-  geoBintang.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-}
-const bintang = new THREE.Points(geoBintang,
-  new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, transparent: true, opacity: 0 }));
-scene.add(bintang);
-const balonUdara = new THREE.Group();
-const balonMesh = new THREE.Mesh(new THREE.SphereGeometry(1.7, 14, 10),
-  new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-balonMesh.scale.y = 1.15; balonUdara.add(balonMesh);
-const keranjangBalon = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.65, 0.8),
-  new THREE.MeshLambertMaterial({ color: 0x92400e }));
-keranjangBalon.position.y = -2.25; balonUdara.add(keranjangBalon);
-balonUdara.position.set(-38, 25, -30);
-scene.add(balonUdara);
-const burungList = [];
-for (let i = 0; i < 5; i++) {
-  const burung = new THREE.Group();
-  const matBurung = new THREE.MeshBasicMaterial({ color: 0x334155 });
-  const sayapL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 0.22), matBurung);
-  sayapL.position.x = -0.38;
-  const sayapR = sayapL.clone(); sayapR.position.x = 0.38;
-  burung.add(sayapL, sayapR);
-  burung.userData = { sayapL, sayapR, fase: i * 1.3, kecepatan: 2.2 + i * 0.22 };
-  burung.position.set(-42 + i * 3, 16 + i, -24 + i * 2);
-  scene.add(burung); burungList.push(burung);
-}
-// Kupu-kupu siang + kunang-kunang malam.
-const kupuList = [];
-for (let i = 0; i < 7; i++) {
-  const kupu = new THREE.Group();
-  const matKupu = new THREE.MeshBasicMaterial({
-    color: warnaBunga[i % warnaBunga.length], side: THREE.DoubleSide });
-  const sayapL = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.24), matKupu);
-  sayapL.position.x = -0.16;
-  const sayapR = sayapL.clone(); sayapR.position.x = 0.16;
-  kupu.add(sayapL, sayapR);
-  kupu.userData = { sayapL, sayapR, fase: i * 0.9,
-    pusat: new THREE.Vector3(acakDunia() * 30 - 15, 1.1, acakDunia() * 30 - 15) };
-  scene.add(kupu); kupuList.push(kupu);
-}
-const kunangGeo = new THREE.BufferGeometry();
-{
-  const pos = [];
-  for (let i = 0; i < 70; i++) pos.push(acakDunia() * 44 - 22, 0.6 + acakDunia() * 2.2, acakDunia() * 44 - 22);
-  kunangGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-}
-const kunang = new THREE.Points(kunangGeo,
-  new THREE.PointsMaterial({ color: 0xfde047, size: 0.16, transparent: true, opacity: 0 }));
-scene.add(kunang);
-// Hujan sesekali + pelangi setelahnya + kilat petir jauh.
-const HUJAN_JUMLAH = 650;
-const hujanGeo = new THREE.BufferGeometry();
-{
-  const pos = new Float32Array(HUJAN_JUMLAH * 3);
-  for (let i = 0; i < HUJAN_JUMLAH; i++) {
-    pos[i * 3] = Math.random() * 56 - 28;
-    pos[i * 3 + 1] = Math.random() * 24;
-    pos[i * 3 + 2] = Math.random() * 56 - 28;
-  }
-  hujanGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-}
-const hujan = new THREE.Points(hujanGeo,
-  new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.14, transparent: true, opacity: 0.75 }));
-hujan.visible = false;
-scene.add(hujan);
-let cuaca = 'cerah', cuacaTimer = 75 + Math.random() * 90, pelangiTimer = 0, kilatTimer = 0;
-const pelangi = new THREE.Group();
-[0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0x8b5cf6].forEach((warna, i) => {
-  const busur = new THREE.Mesh(
-    new THREE.TorusGeometry(30 - i * 0.85, 0.34, 6, 42, Math.PI),
-    new THREE.MeshBasicMaterial({ color: warna, transparent: true, opacity: 0.5 }));
-  pelangi.add(busur);
-});
-pelangi.position.set(0, 0, -42);
-pelangi.visible = false;
-scene.add(pelangi);
-// Siklus siang-sore-malam halus, satu putaran ±10 menit.
-let waktuDunia = 0.34; // pagi menjelang siang
-const DURASI_HARI = 600;
-function faseHari() {
-  if (waktuDunia < 0.22) return 'malam';
-  if (waktuDunia < 0.34) return 'pagi';
-  if (waktuDunia < 0.62) return 'siang';
-  if (waktuDunia < 0.76) return 'sore';
-  return 'malam';
-}
-const WARNA_LANGIT = [
-  [0.00, new THREE.Color(0x0b1026)], [0.20, new THREE.Color(0x1e2a4a)],
-  [0.27, new THREE.Color(0xf7b267)], [0.36, new THREE.Color(0xaee2ff)],
-  [0.60, new THREE.Color(0x9fdcff)], [0.70, new THREE.Color(0xf7a56b)],
-  [0.78, new THREE.Color(0x2b3460)], [1.00, new THREE.Color(0x0b1026)]
-];
-function warnaLangitSaat(t) {
-  for (let i = 1; i < WARNA_LANGIT.length; i++) {
-    if (t <= WARNA_LANGIT[i][0]) {
-      const [t0, c0] = WARNA_LANGIT[i - 1], [t1, c1] = WARNA_LANGIT[i];
-      return c0.clone().lerp(c1, (t - t0) / Math.max(t1 - t0, 0.001));
-    }
-  }
-  return WARNA_LANGIT[0][1].clone();
-}
-let gelapMalam = 0; // 0 siang penuh, 1 malam penuh
-function perbaruiLangit(dt, t) {
-  waktuDunia = (waktuDunia + dt / DURASI_HARI) % 1;
-  const sudut = (waktuDunia - 0.25) * Math.PI * 2; // terbit di 0.25, terbenam 0.75
-  const tinggiMatahari = Math.sin(sudut);
-  gelapMalam = THREE.MathUtils.clamp(0.5 - tinggiMatahari * 1.15, 0, 1);
-  let langit = warnaLangitSaat(waktuDunia);
-  if (cuaca === 'hujan') langit.lerp(new THREE.Color(0x64748b), 0.55);
-  scene.background.copy(langit);
-  scene.fog.color.copy(langit);
-  cahayaLangit.intensity = THREE.MathUtils.lerp(0.95, 0.34, gelapMalam)
-    * (cuaca === 'hujan' ? 0.78 : 1);
-  sun.intensity = THREE.MathUtils.clamp(tinggiMatahari, 0, 1) * 1.6
-    * (cuaca === 'hujan' ? 0.45 : 1) + (kilatTimer > 0 ? 1.8 : 0);
-  matahariMesh.position.set(Math.cos(sudut) * 78, tinggiMatahari * 62 + 3, -48);
-  matahariMesh.visible = tinggiMatahari > -0.12;
-  bulanMesh.position.set(-Math.cos(sudut) * 78, -tinggiMatahari * 58 + 6, -52);
-  bulanMesh.visible = tinggiMatahari < 0.18;
-  bintang.material.opacity = gelapMalam * 0.95;
-  kunang.material.opacity = gelapMalam * (0.55 + 0.35 * Math.sin(t * 3));
-  // Lampu blok menyala makin terang saat gelap.
-  for (const mesh of blocks.values()) {
-    if (mesh.userData.cahayaLampu) {
-      mesh.userData.cahayaLampu.intensity = gelapMalam * 14;
-    }
-  }
-  for (const awan of awanList) {
-    awan.position.x += dt * 0.55;
-    if (awan.position.x > 52) awan.position.x = -52;
-    matAwan.opacity = cuaca === 'hujan' ? 0.98 : 0.92;
-    matAwan.color.setHex(cuaca === 'hujan' ? 0x94a3b8 : 0xffffff);
-  }
-  balingKincir.rotation.z += dt * (cuaca === 'hujan' ? 1.6 : 0.75);
-  balonUdara.position.x += dt * 0.8;
-  balonUdara.position.y = 25 + Math.sin(t * 0.35) * 1.4;
-  if (balonUdara.position.x > 55) balonUdara.position.x = -55;
-  for (const burung of burungList) {
-    burung.visible = gelapMalam < 0.55 && cuaca !== 'hujan';
-    burung.position.x += dt * burung.userData.kecepatan;
-    burung.position.y += Math.sin(t * 2 + burung.userData.fase) * dt * 0.35;
-    const kepak = Math.sin(t * 11 + burung.userData.fase) * 0.65;
-    burung.userData.sayapL.rotation.z = kepak;
-    burung.userData.sayapR.rotation.z = -kepak;
-    if (burung.position.x > 52) burung.position.x = -52;
-  }
-  for (const kupu of kupuList) {
-    kupu.visible = gelapMalam < 0.4 && cuaca !== 'hujan';
-    const f = kupu.userData.fase;
-    kupu.position.set(
-      kupu.userData.pusat.x + Math.sin(t * 0.45 + f) * 2.6,
-      1.05 + Math.sin(t * 1.7 + f) * 0.35,
-      kupu.userData.pusat.z + Math.cos(t * 0.38 + f) * 2.6);
-    kupu.rotation.y = t * 0.45 + f;
-    const kepak = Math.sin(t * 17 + f) * 0.9;
-    kupu.userData.sayapL.rotation.y = kepak;
-    kupu.userData.sayapR.rotation.y = -kepak;
-  }
-  perahu.position.y = 0.22 + Math.sin(t * 1.25) * 0.045;
-  perahu.rotation.z = Math.sin(t * 0.9) * 0.045;
-  perahu.rotation.y = Math.sin(t * 0.16) * 0.35;
-  airKolam.material.opacity = 0.66 + Math.sin(t * 1.8) * 0.07;
-  // Ikan melompat sesekali di kolam.
-  ikanTimer -= dt;
-  if (ikanTimer <= 0 && ikanFase < 0) { ikanFase = 0; ikan.visible = true; }
-  if (ikanFase >= 0) {
-    ikanFase += dt / 0.85;
-    const k = Math.min(ikanFase, 1);
-    ikan.position.set(12 + k * 3.2, 0.15 + Math.sin(k * Math.PI) * 1.15, 13.8);
-    ikan.rotation.z = (0.5 - k) * 1.7;
-    if (ikanFase >= 1) { ikanFase = -1; ikan.visible = false; ikanTimer = 5 + Math.random() * 9; }
-  }
-  // Tanaman tumbuh bertahap lalu bisa dipanen (punch bibit besar).
-  for (const mesh of tanamanTumbuh) {
-    mesh.userData.umurTumbuh += dt * (cuaca === 'hujan' ? 1.7 : 1);
-    const tahap = Math.min(3, Math.floor(mesh.userData.umurTumbuh / 22));
-    if (tahap !== mesh.userData.tahapTumbuh) {
-      mesh.userData.tahapTumbuh = tahap;
-      const skala = [0.55, 0.75, 0.95, 1.12][tahap];
-      mesh.scale.set(skala, [0.45, 0.68, 0.9, 1.08][tahap], skala);
-    }
-  }
-  // Cuaca berganti sendiri: cerah lama, hujan sebentar, pelangi sesudahnya.
-  cuacaTimer -= dt;
-  kilatTimer = Math.max(0, kilatTimer - dt);
-  if (cuacaTimer <= 0) {
-    if (cuaca === 'cerah') {
-      cuaca = 'hujan'; cuacaTimer = 32 + Math.random() * 30;
-      hujan.visible = true;
-      if (started) showToast('🌧 Hujan turun di kampung. Berteduh di rumah contoh yuk!');
-    } else {
-      cuaca = 'cerah'; cuacaTimer = 110 + Math.random() * 130;
-      hujan.visible = false;
-      if (gelapMalam < 0.35) { pelangi.visible = true; pelangiTimer = 42; }
-    }
-  }
-  if (cuaca === 'hujan') {
-    const pos = hujanGeo.attributes.position;
-    for (let i = 0; i < HUJAN_JUMLAH; i++) {
-      let y = pos.getY(i) - dt * 17;
-      if (y < 0) y = 24;
-      pos.setY(i, y);
-      pos.setX(i, pos.getX(i) + dt * 1.4 > 28 ? -28 : pos.getX(i) + dt * 1.4);
-    }
-    pos.needsUpdate = true;
-    hujan.position.set(player.position.x, 0, player.position.z);
-    if (Math.random() < dt * 0.055) kilatTimer = 0.14; // kilat jauh sesekali
-  }
-  if (pelangiTimer > 0) {
-    pelangiTimer -= dt;
-    if (pelangiTimer <= 0) pelangi.visible = false;
-  }
-}
 
 // Highlight target: tepi hitam + lapisan putih tipis mengelilingi blok
 const highlight = new THREE.Group();
@@ -766,17 +290,8 @@ function spawnPartikel(posisi, jenis, jumlah, ledakan = false) {
     scene.add(m);
   }
 }
-function hancurkanBlok(mesh, opsi = {}) {
-  if (!mesh) return;
+function hancurkanBlok(mesh) {
   spawnPartikel(mesh.position, mesh.userData.jenis, 42, true);
-  if (mesh.userData.cahayaLampu) {
-    scene.remove(mesh.userData.cahayaLampu);
-    lampuTitikAktif = Math.max(0, lampuTitikAktif - 1);
-  }
-  const idxTumbuh = tanamanTumbuh.indexOf(mesh);
-  if (idxTumbuh >= 0) tanamanTumbuh.splice(idxTumbuh, 1);
-  if (opsi.simpan) hapusBlokFirestore(mesh);
-  if (opsi.olehPlayer) catatQuest('hancur');
   mainkanSfx('hancur', { volume: 0.55, pitch: 0.92 + Math.random() * 0.16 });
   blocks.delete(mesh.userData.kunci);
   segarkanTetanggaBlok(mesh.userData.posisiAwal.x,
@@ -824,61 +339,6 @@ function siapkanAudio() {
       .catch(() => { /* SFX gagal dimuat: game tetap jalan tanpa suara itu */ });
   }
 }
-let ambienceGain = null, ambienceTimer = 3;
-function siapkanAmbience() {
-  if (!audioCtx || ambienceGain) return;
-  ambienceGain = audioCtx.createGain();
-  ambienceGain.gain.value = 0.035;
-  ambienceGain.connect(masterGain);
-  const durasi = 2, buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * durasi, audioCtx.sampleRate);
-  const data = buffer.getChannelData(0);
-  let nilai = 0;
-  for (let i = 0; i < data.length; i++) {
-    nilai = nilai * 0.985 + (Math.random() * 2 - 1) * 0.015; // angin lembut
-    data[i] = nilai * 7;
-  }
-  const sumber = audioCtx.createBufferSource();
-  sumber.buffer = buffer; sumber.loop = true;
-  const saring = audioCtx.createBiquadFilter();
-  saring.type = 'lowpass'; saring.frequency.value = 520;
-  sumber.connect(saring).connect(ambienceGain);
-  sumber.start();
-}
-function bunyiAmbience(dt) {
-  if (!audioCtx || suaraMati || !started) return;
-  siapkanAmbience();
-  ambienceTimer -= dt;
-  if (ambienceTimer > 0) return;
-  ambienceTimer = cuaca === 'hujan' ? 2.5 : 4 + Math.random() * 7;
-  const sekarang = audioCtx.currentTime;
-  const osilator = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osilator.connect(gain).connect(masterGain);
-  if (cuaca === 'hujan') { // tetes hujan jauh: bunyi pendek lembut
-    osilator.frequency.setValueAtTime(1150 + Math.random() * 500, sekarang);
-    osilator.frequency.exponentialRampToValueAtTime(650, sekarang + 0.09);
-    gain.gain.setValueAtTime(0.012, sekarang);
-    gain.gain.exponentialRampToValueAtTime(0.0001, sekarang + 0.1);
-    osilator.start(sekarang); osilator.stop(sekarang + 0.11);
-  } else if (gelapMalam > 0.55) { // jangkrik malam
-    osilator.frequency.value = 4200 + Math.random() * 500;
-    gain.gain.setValueAtTime(0.0001, sekarang);
-    for (let i = 0; i < 4; i++) {
-      gain.gain.linearRampToValueAtTime(0.008, sekarang + i * 0.13 + 0.03);
-      gain.gain.linearRampToValueAtTime(0.0001, sekarang + i * 0.13 + 0.09);
-    }
-    osilator.start(sekarang); osilator.stop(sekarang + 0.6);
-  } else { // kicau burung siang
-    const dasar = 2300 + Math.random() * 900;
-    osilator.frequency.setValueAtTime(dasar, sekarang);
-    osilator.frequency.linearRampToValueAtTime(dasar * 1.28, sekarang + 0.09);
-    osilator.frequency.linearRampToValueAtTime(dasar * 0.92, sekarang + 0.18);
-    gain.gain.setValueAtTime(0.0001, sekarang);
-    gain.gain.linearRampToValueAtTime(0.016, sekarang + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, sekarang + 0.22);
-    osilator.start(sekarang); osilator.stop(sekarang + 0.24);
-  }
-}
 function mainkanSfx(nama, { volume = 0.5, pitch = 1, jedaMin = 0.04 } = {}) {
   if (!audioCtx || suaraMati || !sfxBuffers[nama]) return;
   const now = audioCtx.currentTime;
@@ -919,8 +379,6 @@ const BADAN_R = 0.32;
 const BADAN_TINGGI = 1.8;
 function blokBertabrakan(px, py, pz) {
   for (const mesh of blocks.values()) {
-    if (mesh.userData.jenis === 'bibit') continue;
-    if (mesh.userData.jenis === 'pintu' && mesh.userData.pintuTerbuka) continue;
     const b = mesh.userData.posisiAwal;
     if (Math.abs(px - b.x) < BADAN_R + 0.5
         && Math.abs(pz - b.z) < BADAN_R + 0.5
@@ -933,8 +391,6 @@ function blokBertabrakan(px, py, pz) {
 function tinggiPijakan(px, py, pz) {
   let pijakan = 0;
   for (const mesh of blocks.values()) {
-    if (mesh.userData.jenis === 'bibit') continue;
-    if (mesh.userData.jenis === 'pintu' && mesh.userData.pintuTerbuka) continue;
     const b = mesh.userData.posisiAwal;
     if (Math.abs(px - b.x) < BADAN_R + 0.5 && Math.abs(pz - b.z) < BADAN_R + 0.5) {
       const atas = b.y + 0.5;
@@ -957,103 +413,6 @@ function gerakHorizontal(pos, dx, dz) {
     else pos.z += dz;
   }
   return terhalang;
-}
-
-
-// ---------- Hewan blocky: ayam mematuk, kucing jalan/duduk ----------
-const hewanList = [];
-function kotakHewan(w, h, d, warna, x, y, z) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshLambertMaterial({ color: warna }));
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  return m;
-}
-function buatAyam(x, z) {
-  const g = new THREE.Group();
-  const badan = kotakHewan(0.52, 0.44, 0.68, 0xffffff, 0, 0.42, 0);
-  const kepala = kotakHewan(0.34, 0.34, 0.34, 0xffffff, 0, 0.78, 0.34);
-  const paruh = kotakHewan(0.16, 0.1, 0.2, 0xf59e0b, 0, 0.74, 0.58);
-  const jengger = kotakHewan(0.1, 0.16, 0.3, 0xef4444, 0, 1.0, 0.32);
-  const ekor = kotakHewan(0.4, 0.42, 0.14, 0xfde68a, 0, 0.66, -0.4);
-  ekor.rotation.x = -0.5;
-  g.add(badan, kepala, paruh, jengger, ekor,
-    kotakHewan(0.07, 0.28, 0.07, 0xf59e0b, -0.14, 0.14, 0.05),
-    kotakHewan(0.07, 0.28, 0.07, 0xf59e0b, 0.14, 0.14, 0.05));
-  g.position.set(x, 0, z);
-  scene.add(g);
-  hewanList.push({ grup: g, kepala, jenis: 'ayam', target: new THREE.Vector3(x, 0, z),
-    timer: Math.random() * 3, fase: Math.random() * 9, kecepatan: 0.85 });
-}
-function buatKucing(x, z, warna = 0xf59e0b) {
-  const g = new THREE.Group();
-  const badan = kotakHewan(0.42, 0.36, 0.78, warna, 0, 0.42, 0);
-  const kepala = kotakHewan(0.4, 0.38, 0.4, warna, 0, 0.72, 0.5);
-  const telingaL = kotakHewan(0.13, 0.2, 0.08, warna, -0.14, 0.99, 0.46);
-  const telingaR = kotakHewan(0.13, 0.2, 0.08, warna, 0.14, 0.99, 0.46);
-  const ekor = kotakHewan(0.11, 0.72, 0.11, warna, 0, 0.72, -0.48);
-  ekor.rotation.x = 0.45;
-  g.add(badan, kepala, telingaL, telingaR, ekor);
-  for (const [dx, dz] of [[-0.14, 0.26], [0.14, 0.26], [-0.14, -0.26], [0.14, -0.26]]) {
-    g.add(kotakHewan(0.11, 0.34, 0.11, warna, dx, 0.17, dz));
-  }
-  g.position.set(x, 0, z);
-  scene.add(g);
-  hewanList.push({ grup: g, kepala, ekor, jenis: 'kucing',
-    target: new THREE.Vector3(x, 0, z), timer: Math.random() * 4,
-    fase: Math.random() * 9, kecepatan: 1.25, dudukTimer: 0 });
-}
-buatAyam(-6, 7); buatAyam(-5, 8.5); buatAyam(7, 5); buatAyam(-10, -7); buatAyam(12, -9);
-buatKucing(3.5, 6.5, 0xf59e0b); buatKucing(-7.5, -6.5, 0x94a3b8); buatKucing(9, -5, 0x1f2937);
-function perbaruiHewan(dt, t) {
-  for (const hewan of hewanList) {
-    hewan.timer -= dt;
-    const pos = hewan.grup.position;
-    if (hewan.dudukTimer > 0) {
-      hewan.dudukTimer -= dt;
-      hewan.grup.rotation.x = -0.28; // kucing duduk santai
-      if (hewan.ekor) hewan.ekor.rotation.z = Math.sin(t * 2.4 + hewan.fase) * 0.35;
-      continue;
-    }
-    hewan.grup.rotation.x = 0;
-    if (hewan.timer <= 0) {
-      hewan.timer = 2.5 + Math.random() * 4.5;
-      if (hewan.jenis === 'kucing' && Math.random() < 0.3) {
-        hewan.dudukTimer = 3 + Math.random() * 4;
-        continue;
-      }
-      // Anti-stuck: target baru selalu di darat, jauh dari kolam/jalan tengah.
-      for (let i = 0; i < 8; i++) {
-        const tx = pos.x + (Math.random() * 10 - 5);
-        const tz = pos.z + (Math.random() * 10 - 5);
-        if (Math.abs(tx) < BOUND - 1 && Math.abs(tz) < BOUND - 1 && !diKolam(tx, tz)) {
-          hewan.target.set(tx, 0, tz); break;
-        }
-      }
-    }
-    const dx = hewan.target.x - pos.x, dz = hewan.target.z - pos.z;
-    const jarak = Math.hypot(dx, dz);
-    if (jarak > 0.25) {
-      const arah = Math.atan2(dx, dz);
-      let beda = arah - hewan.grup.rotation.y;
-      while (beda > Math.PI) beda -= Math.PI * 2;
-      while (beda < -Math.PI) beda += Math.PI * 2;
-      hewan.grup.rotation.y += beda * Math.min(1, dt * 5);
-      const terhalang = gerakHorizontal(pos,
-        Math.sin(hewan.grup.rotation.y) * hewan.kecepatan * dt,
-        Math.cos(hewan.grup.rotation.y) * hewan.kecepatan * dt);
-      if (terhalang) hewan.timer = 0; // belok cari target lain, tidak nyangkut
-      pos.y = tinggiPijakan(pos.x, pos.y + 0.6, pos.z);
-      hewan.grup.position.y = pos.y + Math.abs(Math.sin(t * 9 + hewan.fase)) * 0.035;
-    } else if (hewan.jenis === 'ayam') {
-      // Ayam mematuk tanah sesekali.
-      hewan.kepala.rotation.x = Math.max(0, Math.sin(t * 3.2 + hewan.fase)) * 0.75;
-      hewan.grup.position.y = tinggiPijakan(pos.x, pos.y + 0.6, pos.z);
-    }
-    if (hewan.ekor && hewan.jenis === 'kucing') {
-      hewan.ekor.rotation.z = Math.sin(t * 2.1 + hewan.fase) * 0.28;
-    }
-  }
 }
 
 // ---------- Player ----------
@@ -1081,9 +440,8 @@ let punchHoldTimer = null; // tahan layar mode Crosshair sebentar sebelum punch 
 const PUNCH_DURASI = 0.26; // ayunan singkat khas Minecraft
 let sneakHeld = false;    // tombol Jongkok / C / Ctrl ditahan
 let sneakBlend = 0;       // 0 berdiri, 1 jongkok penuh (transisi halus)
-let slotTerpilih = 0;
-const SLOT_JENIS = [null, 'tanah', 'batu', 'kayu', 'pasir', 'kaca', 'daun',
-  'papan', 'bata', 'lampu', 'tangga', 'pintu', 'bibit'];
+let slotTerpilih = 0;     // 0 tangan, 1 tanah, 2 batu, 3 kayu
+const SLOT_JENIS = [null, 'tanah', 'batu', 'kayu'];
 
 const loader = new GLTFLoader();
 // Material tak terlihat kamera tapi tetap melempar bayangan penuh (POV).
@@ -1265,11 +623,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
     sneakHeld = true;
   }
-  const petaSlot = { Digit1:0, Digit2:1, Digit3:2, Digit4:3, Digit5:4,
-    Digit6:5, Digit7:6, Digit8:7, Digit9:8, Digit0:9, Minus:10, Equal:11, KeyQ:12 };
-  if (e.code in petaSlot) pilihSlot(petaSlot[e.code]);
-  if (e.code === 'KeyE' && !e.repeat) toggleDuduk();
-  if (e.code === 'KeyR' && !e.repeat) putarKameraBelakang();
+  if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+    pilihSlot(Number(e.code.slice(-1)) - 1);
+  }
 });
 addEventListener('keyup', e => {
   keys[e.key.toLowerCase()] = false;
@@ -1314,32 +670,13 @@ function punch() {
   if (!started || pausedPortrait) return;
   ayunTangan();
   if (slotTerpilih > 0) { pasangBlok(); return; }
-  // Tap pintu = buka/tutup, bukan menghancurkan.
-  if (targetBlock && targetBlock.userData.jenis === 'pintu') {
-    targetBlock.userData.pintuTerbuka = !targetBlock.userData.pintuTerbuka;
-    targetBlock.rotation.y = targetBlock.userData.pintuTerbuka ? Math.PI / 2.4 : 0;
-    mainkanSfx('slot', { volume: 0.5, pitch: targetBlock.userData.pintuTerbuka ? 1.2 : 0.8 });
-    showToast(targetBlock.userData.pintuTerbuka ? '🚪 Pintu dibuka' : '🚪 Pintu ditutup');
-    return;
-  }
-  // Panen bibit yang sudah besar: tap memberi hasil, tanaman mulai lagi.
-  if (targetBlock && targetBlock.userData.jenis === 'bibit'
-      && targetBlock.userData.tahapTumbuh >= 3) {
-    targetBlock.userData.umurTumbuh = 0;
-    targetBlock.userData.tahapTumbuh = 0;
-    targetBlock.scale.set(0.55, 0.45, 0.55);
-    spawnPartikel(targetBlock.position, 'daun', 16, true);
-    catatQuest('panen');
-    showToast('🌾 Panen! Tanaman mulai tumbuh lagi.');
-    return;
-  }
   // Tap sekali ke blok target memberi kemajuan retak; tahan untuk menghancurkan.
   if (targetBlock) {
     if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
     breakProgress += 0.3 / BLOCK_TYPES[targetBlock.userData.jenis].keras;
     mainkanSfx('punchKena', { volume: 0.45, pitch: 0.9 + Math.random() * 0.2 });
     spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 5);
-    if (breakProgress >= 1) hancurkanBlok(targetBlock, { simpan: true, olehPlayer: true });
+    if (breakProgress >= 1) hancurkanBlok(targetBlock);
   }
 }
 // Pasang blok dari slot terpilih: menempel sisi blok target, atau di tanah
@@ -1375,8 +712,7 @@ function pasangBlok() {
   if (Math.abs(x - player.position.x) < BADAN_R + 0.5
       && Math.abs(z - player.position.z) < BADAN_R + 0.5
       && y - 0.5 < player.position.y + BADAN_TINGGI && y + 0.5 > player.position.y + 0.03) return;
-  if (tambahBlok(jenis, x, y, z, true, { simpan: true })) {
-    catatQuest('pasang');
+  if (tambahBlok(jenis, x, y, z, true)) {
     placeCooldown = 0.24;
     mainkanSfx('pasang', { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
   }
@@ -1415,9 +751,8 @@ btnJongkok.addEventListener('pointercancel', lepasJongkok);
 const hotbarEl = document.getElementById('hotbar');
 const hotbarSlots = [...document.querySelectorAll('.hotbar-slot')];
 function pilihSlot(i) {
-  const berubah = THREE.MathUtils.clamp(i, 0, SLOT_JENIS.length - 1) !== slotTerpilih;
-  slotTerpilih = THREE.MathUtils.clamp(i, 0, SLOT_JENIS.length - 1);
-  hotbarSlots[slotTerpilih]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const berubah = THREE.MathUtils.clamp(i, 0, 3) !== slotTerpilih;
+  slotTerpilih = THREE.MathUtils.clamp(i, 0, 3);
   if (berubah && started) mainkanSfx('slot', { volume: 0.4 });
   hotbarSlots.forEach((el, idx) => el.classList.toggle('terpilih', idx === slotTerpilih));
   // Tombol aksi berubah nama: tangan = Punch, blok = Pasang.
@@ -1434,192 +769,6 @@ hotbarSlots.forEach(el => {
   });
 });
 pilihSlot(0);
-
-
-// ---------- Minimap, kompas, quest harian, emote, duduk, foto ----------
-const minimapEl = document.getElementById('minimap');
-const kompasEl = document.getElementById('kompas');
-const questEl = document.getElementById('quest');
-const aksiCepatEl = document.getElementById('aksi-cepat');
-const emoteMenuEl = document.getElementById('emote-menu');
-let minimapTimer = 0;
-function gambarMinimap() {
-  if (!minimapEl || !started) return;
-  const g = minimapEl.getContext('2d');
-  const W = minimapEl.width, skala = W / MAP;
-  const px = x => (x + MAP / 2) * skala, pz = z => (z + MAP / 2) * skala;
-  g.clearRect(0, 0, W, W);
-  g.fillStyle = gelapMalam > 0.5 ? '#14532d' : '#4ade80';
-  g.fillRect(0, 0, W, W);
-  g.fillStyle = '#d9c29a';
-  g.fillRect(px(-1.6), 0, 3.2 * skala, W);
-  g.fillRect(0, pz(-1.6), W, 3.2 * skala);
-  g.fillStyle = '#38bdf8';
-  g.fillRect(px(KOLAM.x1), pz(KOLAM.z1),
-    (KOLAM.x2 - KOLAM.x1) * skala, (KOLAM.z2 - KOLAM.z1) * skala);
-  g.fillStyle = '#166534';
-  for (const [x, z] of posisiPohon) { g.beginPath(); g.arc(px(x), pz(z), 3, 0, 7); g.fill(); }
-  for (const bot of bots) {
-    g.fillStyle = bot.isMuse ? '#ffffff' : '#fde047';
-    g.beginPath(); g.arc(px(bot.group.position.x), pz(bot.group.position.z),
-      bot.isMuse ? 4 : 3, 0, 7); g.fill();
-  }
-  for (const hewan of hewanList) {
-    g.fillStyle = '#fb923c';
-    g.fillRect(px(hewan.grup.position.x) - 1.5, pz(hewan.grup.position.z) - 1.5, 3, 3);
-  }
-  // Panah player mengikuti arah hadap.
-  g.save();
-  g.translate(px(player.position.x), pz(player.position.z));
-  g.rotate(Math.atan2(Math.sin(facing), -Math.cos(facing)));
-  g.fillStyle = '#ef4444';
-  g.beginPath(); g.moveTo(0, -7); g.lineTo(4.5, 5); g.lineTo(-4.5, 5); g.closePath(); g.fill();
-  g.restore();
-  const arahNama = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
-  const sudutKompas = ((Math.atan2(Math.sin(facing), -Math.cos(facing)) * 180 / Math.PI) + 360) % 360;
-  document.getElementById('kompas-arah').textContent =
-    '🧭 ' + arahNama[Math.round(sudutKompas / 45) % 8];
-  const ikonFase = { pagi: '🌅 Pagi', siang: '☀ Siang', sore: '🌇 Sore', malam: '🌙 Malam' };
-  document.getElementById('kompas-jam').textContent =
-    (cuaca === 'hujan' ? '🌧 Hujan' : ikonFase[faseHari()]);
-}
-// Quest harian sederhana, tersimpan per tanggal di HP.
-const QUEST_TARGET = { pasang: 10, hancur: 5, chat: 3, panen: 1, kolam: 1 };
-const QUEST_NAMA = { pasang: 'Pasang blok', hancur: 'Hancurkan blok',
-  chat: 'Ngobrol di chat', panen: 'Panen tanaman', kolam: 'Main ke kolam' };
-let questHariIni = { tanggal: '', progres: {}, selesai: false };
-try {
-  const tersimpan = JSON.parse(localStorage.getItem('ks3d-quest') || '{}');
-  if (tersimpan && typeof tersimpan === 'object') questHariIni = tersimpan;
-} catch (e) {}
-function segarkanQuest() {
-  const hariIni = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-  if (questHariIni.tanggal !== hariIni) {
-    questHariIni = { tanggal: hariIni, progres: {}, selesai: false };
-  }
-  if (!questEl) return;
-  const baris = Object.keys(QUEST_TARGET).map(kunci => {
-    const nilai = Math.min(questHariIni.progres[kunci] || 0, QUEST_TARGET[kunci]);
-    return `${nilai >= QUEST_TARGET[kunci] ? '✅' : '⬜'} ${QUEST_NAMA[kunci]} ${nilai}/${QUEST_TARGET[kunci]}`;
-  });
-  questEl.innerHTML = '<b>🎯 Quest hari ini</b><br>' + baris.join('<br>');
-}
-function catatQuest(kunci) {
-  segarkanQuest();
-  questHariIni.progres[kunci] = (questHariIni.progres[kunci] || 0) + 1;
-  const semuaSelesai = Object.keys(QUEST_TARGET)
-    .every(k => (questHariIni.progres[k] || 0) >= QUEST_TARGET[k]);
-  if (semuaSelesai && !questHariIni.selesai) {
-    questHariIni.selesai = true;
-    showToast('🎉 Quest hari ini selesai semua! Kampung bangga sama kamu.');
-    mainkanSfx('slot', { volume: 0.7, pitch: 1.5 });
-  }
-  try { localStorage.setItem('ks3d-quest', JSON.stringify(questHariIni)); } catch (e) {}
-  segarkanQuest();
-}
-segarkanQuest();
-// Duduk santai (tombol/E), gerak membatalkan.
-let dudukAktif = false;
-const btnDuduk = document.getElementById('btn-duduk');
-function toggleDuduk() {
-  if (!started) return;
-  dudukAktif = !dudukAktif;
-  btnDuduk.classList.toggle('aktif', dudukAktif);
-  if (dudukAktif) {
-    // Dekat bangku plaza: duduk pas di bangku.
-    for (const [x, z] of posisiBangku) {
-      if (Math.hypot(player.position.x - x, player.position.z - z) < 2.2) {
-        player.position.x = x + 0.5; player.position.z = z;
-        player.position.y = 1;
-        break;
-      }
-    }
-    showToast('🪑 Duduk santai. Gerak atau pencet lagi untuk berdiri.');
-  }
-}
-btnDuduk.addEventListener('click', toggleDuduk);
-// Emote player: bubble + gerakan tangan/badan.
-let emoteAktif = '', emoteTimer = 0;
-const EMOTE_TEKS = { lambai: '👋 Halo!', hati: '🤍', joget: '🎵 Joget!', tepuk: '👏👏👏' };
-document.getElementById('btn-emote').addEventListener('click', () => {
-  emoteMenuEl.classList.toggle('hidden');
-});
-emoteMenuEl.querySelectorAll('button').forEach(btn => {
-  btn.addEventListener('click', () => {
-    emoteAktif = btn.dataset.emote;
-    emoteTimer = 2.6;
-    emoteMenuEl.classList.add('hidden');
-    tampilkanPesan({ nama: playerName, teks: EMOTE_TEKS[emoteAktif] });
-    if (emoteAktif === 'joget') catatQuest('chat');
-  });
-});
-// Foto/screenshot tombol: unduh PNG layar game.
-document.getElementById('btn-foto').addEventListener('click', () => {
-  renderer.render(scene, camera);
-  canvas.toBlob(blob => {
-    if (!blob) { showToast('Foto gagal dibuat di browser ini.'); return; }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'kampung-sosial-3d.png';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    showToast('📷 Foto kampung tersimpan!');
-  }, 'image/png');
-});
-function putarKameraBelakang() {
-  if (!started) return;
-  camYaw += Math.PI; // kamera pindah ke sisi berlawanan (selfie/lihat belakang)
-  showToast('📷 Kamera diputar ke belakang. Pencet R lagi untuk kembali.');
-}
-// Debu saat lari + jejak langkah memudar di tanah/pasir.
-const jejakList = [];
-let jejakTimer = 0, debuTimer = 0;
-const geoJejak = new THREE.PlaneGeometry(0.22, 0.34);
-function perbaruiJejakDebu(dt, moving) {
-  jejakTimer -= dt; debuTimer -= dt;
-  if (started && moving && grounded && jejakTimer <= 0) {
-    jejakTimer = runBlend > 0.5 ? 0.16 : 0.3;
-    const jejak = new THREE.Mesh(geoJejak, new THREE.MeshBasicMaterial({
-      color: diKolam(player.position.x, player.position.z) ? 0x7dd3fc : 0x365314,
-      transparent: true, opacity: 0.4, depthWrite: false }));
-    jejak.rotation.x = -Math.PI / 2;
-    jejak.rotation.z = -facing;
-    jejak.position.set(player.position.x, player.position.y + 0.03, player.position.z);
-    scene.add(jejak);
-    jejakList.push({ mesh: jejak, umur: 0 });
-    if (jejakList.length > 42) {
-      const lama = jejakList.shift();
-      scene.remove(lama.mesh); lama.mesh.material.dispose();
-    }
-  }
-  if (started && moving && runBlend > 0.55 && grounded && debuTimer <= 0) {
-    debuTimer = 0.09;
-    spawnPartikel(player.position.clone().add(new THREE.Vector3(0, 0.12, 0)), 'pasir', 2);
-  }
-  for (let i = jejakList.length - 1; i >= 0; i--) {
-    const jejak = jejakList[i];
-    jejak.umur += dt;
-    jejak.mesh.material.opacity = Math.max(0, 0.4 - jejak.umur * 0.07);
-    if (jejak.umur > 6) {
-      scene.remove(jejak.mesh); jejak.mesh.material.dispose();
-      jejakList.splice(i, 1);
-    }
-  }
-}
-// Performa adaptif + mode hemat baterai.
-let modeHemat = false, fpsRata = 60, performaTimer = 0;
-function perbaruiPerforma(dt) {
-  if (dt > 0) fpsRata = fpsRata * 0.96 + (1 / dt) * 0.04;
-  performaTimer -= dt;
-  if (performaTimer > 0) return;
-  performaTimer = 2.5;
-  const targetRasio = modeHemat ? 1 : fpsRata < 34 ? 1 : fpsRata < 48 ? 1.35 : Math.min(devicePixelRatio, 2);
-  if (Math.abs(renderer.getPixelRatio() - targetRasio) > 0.05) {
-    renderer.setPixelRatio(targetRasio);
-    resize();
-  }
-  sun.castShadow = !modeHemat;
-}
 
 // Pengaturan mode punch (di mod menu, tersimpan di localStorage):
 // mode Crosshair = tombol punch tidak ada, tap layar untuk punch;
@@ -1804,8 +953,7 @@ function kirimChat() {
   chatSentText.push(teks);
   tampilkanPesan({ nama: playerName, teks });
   simpanChatFirestore(playerName, teks, 'player');
-  catatQuest('chat');
-  museBerpikir(true); // bubble … sampai Muse asli membalas via Firebase
+  jadwalBalasanChat(teks); // Muse/NPC membalas di bubble + history
   chatInput.value = '';
   updateChatCount();
   tutupChat(); // selesai kirim: kolom tertutup, keyboard otomatis off
@@ -1813,14 +961,12 @@ function kirimChat() {
 updateChatCount();
 
 
-// ---------- Firebase: chat, otak Muse asli, blok tersimpan, multiplayer ----------
-// Muse di game TIDAK memakai balasan template/logika lokal. Chat player
-// tersimpan ke koleksi `chat`; Muse asli di luar game membacanya, menulis
-// balasan ke `chat` (dari: 'muse') dan perintah ke koleksi `aksi_muse`.
-// Game mendengarkan aksi itu dan badan Muse NPC melaksanakannya.
-// Blok buatan player/Muse tersimpan di `blok_dunia`, posisi player lain
-// di `pemain`. Bila offline/rules belum dipasang game tetap jalan lokal
-// dan indikator status jujur menunjukkan bagian yang belum tersambung.
+// ---------- Firebase Firestore: chat tersimpan + ingatan Muse ----------
+// Chat player dan balasan Muse tersimpan di koleksi `chat`, ingatan
+// sederhana Muse (nama player, topik terakhir) di `ingatan_muse/utama`.
+// SDK modular dimuat dinamis via CDN: bila offline/CDN gagal/rules belum
+// dipasang, game tetap jalan lokal dan indikator status jujur menunjukkannya.
+// Balasan masih logika lokal di game; otak AI LLM menyusul (butuh API key).
 const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyBUYSjxgCtBruJu2ajmftO2zt3GvR7gpG4',
   authDomain: 'kampung-sosial-3d.firebaseapp.com',
@@ -1831,28 +977,13 @@ const FIREBASE_CONFIG = {
 };
 const firebaseStatusEl = document.getElementById('firebase-status');
 const sesiId = Math.random().toString(36).slice(2, 10);
-let fbDb = null, fbFns = null, fbMulai = false;
-let fbChatSiap = false, fbAksiSiap = false, fbBlokSiap = false, fbPemainSiap = false;
-const antreanAksiMuse = [];
-let aksiSedang = null;
-const aksiTerlihat = new Set();
-let teksMuseTerakhir = { teks: '', waktu: 0 };
-const blokDuniaTerakhir = new Map();
-const pemainLain = new Map();
+let fbDb = null, fbFns = null, fbSiap = false, fbMulai = false;
+const ingatanMuse = { namaPlayer: '', topikTerakhir: '', terakhirTeks: '', jumlahChat: 0 };
 
 function setStatusFirebase(teks, offline = false) {
   if (!firebaseStatusEl) return;
   firebaseStatusEl.textContent = teks;
   firebaseStatusEl.classList.toggle('offline', offline);
-}
-function segarkanStatusFirebase() {
-  if (fbChatSiap && fbAksiSiap) {
-    setStatusFirebase('☁ Otak Muse tersambung via Firebase');
-  } else if (fbChatSiap) {
-    setStatusFirebase('☁ Chat tersimpan, aksi Muse belum tersambung', true);
-  } else if (fbAksiSiap) {
-    setStatusFirebase('☁ Aksi Muse tersambung, chat belum tersimpan', true);
-  }
 }
 async function sambungkanFirebase() {
   if (fbMulai) return;
@@ -1864,163 +995,42 @@ async function sambungkanFirebase() {
     ]);
     fbFns = fs;
     fbDb = fs.getFirestore(initializeApp(FIREBASE_CONFIG));
-
-    // --- Chat: terima balasan Muse asli + pesan player sesi lain ---
-    const qChat = fs.query(fs.collection(fbDb, 'chat'),
+    // Muat ingatan Muse dari sesi sebelumnya.
+    try {
+      const snap = await fs.getDoc(fs.doc(fbDb, 'ingatan_muse', 'utama'));
+      if (snap.exists()) Object.assign(ingatanMuse, snap.data());
+    } catch (e) { /* rules belum dipasang: ingatan lokal saja */ }
+    // Dengarkan chat: buktikan tersimpan, terima pesan sesi lain secara live.
+    const q = fs.query(fs.collection(fbDb, 'chat'),
       fs.orderBy('waktu', 'desc'), fs.limit(30));
-    let chatPertama = true;
-    fs.onSnapshot(qChat, snap => {
-      fbChatSiap = true;
-      segarkanStatusFirebase();
-      if (chatPertama) { chatPertama = false; return; }
-      const perubahan = snap.docChanges()
-        .filter(u => u.type === 'added')
-        .sort((a, b) => (a.doc.data().waktu?.toMillis?.() || 0)
-          - (b.doc.data().waktu?.toMillis?.() || 0));
-      for (const ubah of perubahan) {
-        const d = ubah.doc.data();
-        if (!d || d.sesi === sesiId || typeof d.teks !== 'string') continue;
-        if (d.dari === 'muse') {
-          terimaBicaraMuse(d.teks.slice(0, 200));
-        } else {
-          tampilkanPesan({ nama: String(d.nama || 'Pemain').slice(0, 24),
-            teks: d.teks.slice(0, 200), lokal: false });
-          museBerpikir(true);
+    let snapshotPertama = true;
+    fs.onSnapshot(q, snap => {
+      if (!fbSiap) {
+        fbSiap = true;
+        setStatusFirebase('☁ Chat tersimpan di Firebase');
+        if (ingatanMuse.namaPlayer && ingatanMuse.topikTerakhir) {
+          tampilkanPesan({ nama: 'Muse', lokal: false,
+            teks: `Aku ingat obrolan terakhir kita soal ${ingatanMuse.topikTerakhir} ya, ${ingatanMuse.namaPlayer} 🤍` });
         }
       }
+      if (snapshotPertama) { snapshotPertama = false; return; }
+      for (const ubah of snap.docChanges()) {
+        if (ubah.type !== 'added') continue;
+        const d = ubah.doc.data();
+        if (!d || d.sesi === sesiId || typeof d.teks !== 'string') continue;
+        tampilkanPesan({ nama: String(d.nama || 'Pemain').slice(0, 24),
+          teks: d.teks.slice(0, 200), lokal: false });
+        if (d.dari === 'player') jadwalBalasanChat(d.teks.slice(0, 60), d.nama);
+      }
     }, err => {
-      fbChatSiap = false;
+      fbSiap = false;
       setStatusFirebase('☁ Firebase belum tersambung, chat lokal saja', true);
       console.warn('Firestore chat:', err.code || err.message);
     });
-
-    // --- Aksi Muse asli: antre, laksanakan berurutan, tandai status ---
-    const qAksi = fs.query(fs.collection(fbDb, 'aksi_muse'),
-      fs.orderBy('waktu', 'asc'), fs.limit(60));
-    let aksiPertama = true;
-    fs.onSnapshot(qAksi, snap => {
-      fbAksiSiap = true;
-      segarkanStatusFirebase();
-      for (const ubah of snap.docChanges()) {
-        if (ubah.type !== 'added') continue;
-        const id = ubah.doc.id;
-        if (aksiTerlihat.has(id)) continue;
-        aksiTerlihat.add(id);
-        const d = ubah.doc.data();
-        if (!d || typeof d.jenis !== 'string') continue;
-        if (d.status && !['baru', 'diterima'].includes(d.status)) continue;
-        const waktuMs = d.waktu?.toMillis?.() || Date.now();
-        // Aksi lama dari sesi sebelumnya tidak dijalankan lagi.
-        if (aksiPertama && Date.now() - waktuMs > 15 * 60 * 1000) continue;
-        antreanAksiMuse.push({ id, jenis: d.jenis,
-          parameter: (d.parameter && typeof d.parameter === 'object') ? d.parameter : {},
-          waktuMs });
-      }
-      aksiPertama = false;
-      prosesAntreanAksiMuse();
-    }, err => {
-      fbAksiSiap = false;
-      segarkanStatusFirebase();
-      console.warn('Firestore aksi_muse:', err.code || err.message);
-    });
-
-    // --- Blok dunia tersimpan: muat + terima perubahan sesi lain ---
-    const qBlok = fs.query(fs.collection(fbDb, 'blok_dunia'), fs.limit(900));
-    fs.onSnapshot(qBlok, snap => {
-      fbBlokSiap = true;
-      for (const ubah of snap.docChanges()) {
-        if (ubah.type === 'removed') continue;
-        const d = ubah.doc.data();
-        if (!d || !Number.isFinite(d.x) || !Number.isFinite(d.y)
-            || !Number.isFinite(d.z)) continue;
-        const kunci = kunciBlok(d.x, d.y, d.z);
-        if (blokDuniaTerakhir.get(kunci) === d.jenis) continue;
-        blokDuniaTerakhir.set(kunci, d.jenis);
-        if (d.jenis === 'hapus') {
-          const mesh = blocks.get(kunci);
-          if (mesh) hancurkanBlok(mesh);
-        } else if (BLOCK_TYPES[d.jenis] && !blocks.has(kunci)) {
-          tambahBlok(d.jenis, d.x, d.y, d.z, false, { tersimpan: true });
-        }
-      }
-    }, err => {
-      fbBlokSiap = false;
-      console.warn('Firestore blok_dunia:', err.code || err.message);
-    });
-
-    // --- Multiplayer posisi: tulis posisi sendiri, tampilkan player lain ---
-    const tulisPosisi = () => {
-      if (!started) return;
-      fs.setDoc(fs.doc(fbDb, 'pemain', sesiId), {
-        nama: String(playerName).slice(0, 24),
-        karakter: pilihanKarakter,
-        x: Math.round(player.position.x * 10) / 10,
-        y: Math.round(player.position.y * 10) / 10,
-        z: Math.round(player.position.z * 10) / 10,
-        hadap: Math.round(facing * 100) / 100,
-        waktu: fs.serverTimestamp()
-      }, { merge: true }).catch(() => {});
-    };
-    tulisPosisi();
-    setInterval(tulisPosisi, 2000);
-    const qPemain = fs.query(fs.collection(fbDb, 'pemain'), fs.limit(24));
-    fs.onSnapshot(qPemain, snap => {
-      fbPemainSiap = true;
-      const terlihat = new Set();
-      snap.forEach(dok => {
-        if (dok.id === sesiId) return;
-        const d = dok.data();
-        const umur = Date.now() - (d.waktu?.toMillis?.() || 0);
-        if (!d || umur > 20000 || !Number.isFinite(d.x)) return;
-        terlihat.add(dok.id);
-        tampilkanPemainLain(dok.id, d);
-      });
-      for (const [id, avatar] of pemainLain) {
-        if (!terlihat.has(id)) {
-          scene.remove(avatar.grup);
-          avatar.namaEl?.remove();
-          pemainLain.delete(id);
-        }
-      }
-    }, err => {
-      fbPemainSiap = false;
-      console.warn('Firestore pemain:', err.code || err.message);
-    });
   } catch (e) {
+    fbSiap = false;
     setStatusFirebase('☁ Offline, chat lokal saja', true);
     console.warn('Firebase gagal dimuat:', e.message);
-  }
-}
-function tampilkanPemainLain(id, d) {
-  let avatar = pemainLain.get(id);
-  if (!avatar) {
-    const grup = new THREE.Group();
-    const warnaBaju = d.karakter === 'cewek' ? 0xec4899 : 0x2563eb;
-    const badan = kotakHewan(0.62, 0.78, 0.36, warnaBaju, 0, 1.02, 0);
-    const kepala = kotakHewan(0.52, 0.52, 0.52, 0xd9a066, 0, 1.68, 0);
-    const kakiL = kotakHewan(0.24, 0.64, 0.28, 0x1e3a8a, -0.16, 0.32, 0);
-    const kakiR = kotakHewan(0.24, 0.64, 0.28, 0x1e3a8a, 0.16, 0.32, 0);
-    const lenganL = kotakHewan(0.2, 0.68, 0.24, warnaBaju, -0.44, 1.02, 0);
-    const lenganR = kotakHewan(0.2, 0.68, 0.24, warnaBaju, 0.44, 1.02, 0);
-    grup.add(badan, kepala, kakiL, kakiR, lenganL, lenganR);
-    scene.add(grup);
-    const namaEl = document.createElement('div');
-    namaEl.className = 'nama-npc';
-    namaEl.textContent = String(d.nama || 'Pemain').slice(0, 24);
-    document.getElementById('ui').appendChild(namaEl);
-    avatar = { grup, namaEl, target: new THREE.Vector3(d.x, d.y || 0, d.z) };
-    pemainLain.set(id, avatar);
-  }
-  avatar.target.set(
-    THREE.MathUtils.clamp(d.x, -BOUND, BOUND),
-    THREE.MathUtils.clamp(d.y || 0, 0, 34),
-    THREE.MathUtils.clamp(d.z, -BOUND, BOUND));
-  avatar.grup.rotation.y = Number.isFinite(d.hadap) ? d.hadap : avatar.grup.rotation.y;
-  avatar.namaEl.textContent = String(d.nama || 'Pemain').slice(0, 24);
-}
-function perbaruiPemainLain(dt) {
-  for (const avatar of pemainLain.values()) {
-    avatar.grup.position.lerp(avatar.target, Math.min(1, dt * 5));
   }
 }
 function simpanChatFirestore(nama, teks, dari) {
@@ -2037,36 +1047,40 @@ function simpanChatFirestore(nama, teks, dari) {
       z: Math.round(player.position.z * 10) / 10
     }
   }).catch(e => {
-    fbChatSiap = false;
-    segarkanStatusFirebase();
+    fbSiap = false;
+    setStatusFirebase('☁ Chat belum tersimpan, lokal saja', true);
     console.warn('Simpan chat gagal:', e.code || e.message);
   });
 }
-const idBlokDunia = (x, y, z) =>
-  `${Math.round(x * 2)}_${Math.round(y * 2)}_${Math.round(z * 2)}`;
-function simpanBlokFirestore(jenis, x, y, z) {
-  blokDuniaTerakhir.set(kunciBlok(x, y, z), jenis);
-  if (!fbDb || !fbFns) return;
-  fbFns.setDoc(fbFns.doc(fbDb, 'blok_dunia', idBlokDunia(x, y, z)), {
-    jenis, x, y, z, oleh: sesiId, waktu: fbFns.serverTimestamp()
-  }).catch(e => console.warn('Simpan blok gagal:', e.code || e.message));
+function deteksiTopik(teks) {
+  const t = teks.toLowerCase();
+  const peta = [
+    ['remedial', ['remedial', 'ujian', 'stpl', 'belajar']],
+    ['bangunan', ['bangun', 'rumah', 'menara', 'jembatan', 'blok', 'pagar', 'tangga', 'kebun']],
+    ['kampung', ['kampung', 'map', 'warga', 'npc']],
+    ['kelinci Muse', ['kelinci', 'boneka']],
+    ['makanan', ['makan', 'lapar', 'laper', 'minum']],
+    ['capek', ['capek', 'lelah', 'ngantuk', 'tidur']],
+    ['kuliah', ['kuliah', 'tuton', 'semester', 'proposal']],
+    ['motor', ['motor', 'vario', 'bensin']],
+    ['game', ['game', 'main', 'seru', 'punch', 'lompat', 'jongkok']]
+  ];
+  for (const [topik, kata] of peta) if (kata.some(k => t.includes(k))) return topik;
+  return ingatanMuse.topikTerakhir || 'obrolan santai';
 }
-function hapusBlokFirestore(mesh) {
-  const { x, y, z } = mesh.userData.posisiAwal;
-  blokDuniaTerakhir.set(kunciBlok(x, y, z), 'hapus');
+function perbaruiIngatanMuse(teksPlayer, nama = playerName) {
+  ingatanMuse.namaPlayer = String(nama || playerName).slice(0, 24);
+  ingatanMuse.topikTerakhir = deteksiTopik(teksPlayer);
+  ingatanMuse.terakhirTeks = String(teksPlayer).slice(0, 60);
+  ingatanMuse.jumlahChat = (ingatanMuse.jumlahChat || 0) + 1;
   if (!fbDb || !fbFns) return;
-  fbFns.setDoc(fbFns.doc(fbDb, 'blok_dunia', idBlokDunia(x, y, z)), {
-    jenis: 'hapus', x, y, z, oleh: sesiId, waktu: fbFns.serverTimestamp()
-  }).catch(e => console.warn('Hapus blok tersimpan gagal:', e.code || e.message));
-}
-function tandaiAksiMuse(id, status) {
-  if (!fbDb || !fbFns || !id) return;
-  const data = { status };
-  if (status === 'selesai' || status === 'gagal') {
-    data.selesaiPada = fbFns.serverTimestamp();
-  }
-  fbFns.updateDoc(fbFns.doc(fbDb, 'aksi_muse', id), data)
-    .catch(e => console.warn('Tandai aksi gagal:', e.code || e.message));
+  fbFns.setDoc(fbFns.doc(fbDb, 'ingatan_muse', 'utama'), {
+    namaPlayer: ingatanMuse.namaPlayer,
+    topikTerakhir: ingatanMuse.topikTerakhir,
+    terakhirTeks: ingatanMuse.terakhirTeks,
+    jumlahChat: ingatanMuse.jumlahChat,
+    diperbarui: fbFns.serverTimestamp()
+  }, { merge: true }).catch(e => console.warn('Simpan ingatan gagal:', e.code || e.message));
 }
 
 // ---------- Mod menu sementara: spawn NPC bergerak bebas ----------
@@ -2169,24 +1183,6 @@ function putuskanAksiBot(bot) {
   }
   const r = Math.random();
   bot.breakCooldown = Math.max(0, bot.breakCooldown);
-  if (!bot.isMuse) {
-    const fase = faseHari();
-    if (fase === 'malam' && r < 0.72) {
-      // Malam: warga istirahat/tidur jongkok lama, jarang bangun.
-      bot.state = Math.random() < 0.6 ? 'jongkok' : 'idle';
-      bot.sneakTimer = 4 + Math.random() * 5;
-      bot.stateTimer = 3 + Math.random() * 4;
-      return;
-    }
-    if (fase === 'siang' && r < 0.3) {
-      bot.state = 'jongkok'; // istirahat siang di tempat teduh
-      bot.sneakTimer = 2 + Math.random() * 3;
-      return;
-    }
-    if (fase === 'pagi' && r < 0.42 && bot.buildCooldown <= 0
-        && mulaiBangunNPC(bot)) return; // pagi warga rajin membangun
-    if (fase === 'sore' && r < 0.45) { pilihTargetBot(bot); return; } // sore jalan-jalan
-  }
   if (r < 0.16 && bot.breakCooldown <= 0 && blocks.size > 3) {
     const target = blokTerdekatNPC(bot);
     if (target) {
@@ -2209,70 +1205,27 @@ function lompatBot(bot) {
 // satu dengan animasi tangan + suara sambil berjalan ke tiap sel.
 const acakPilih = arr => arr[Math.floor(Math.random() * arr.length)];
 const acakInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
-function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false, detail = null) {
+function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false) {
   const jenisBangunan = jenisDipaksa || acakPilih(['rumah', 'rumah', 'menara', 'pagar',
     'jembatan', 'tangga', 'kebun']);
-  const bahanValid = b => BLOCK_TYPES[b] && !['pintu', 'bibit'].includes(b) ? b : null;
-  const bahanUtama = bahanValid(detail?.bahan)
-    || acakPilih(['kayu', 'kayu', 'batu', 'tanah', 'papan', 'bata']);
-  const bahanAksen = bahanValid(detail?.bahanAksen)
-    || acakPilih(['tanah', 'batu', 'kayu', 'papan', 'bata', 'kaca', 'lampu']
-      .filter(b => b !== bahanUtama));
-  const angka = (nilai, min, maks, bawaan) => Number.isFinite(Number(nilai))
-    ? THREE.MathUtils.clamp(Math.round(Number(nilai)), min, maks) : bawaan;
-  // Arah bangunan perintah: sisi depan menghadap player, sumbu kardinal terdekat.
-  let arah = acakPilih([[1, 0], [-1, 0], [0, 1], [0, -1]]);
-  if (detail) {
-    const fx = Math.sin(facing), fz = Math.cos(facing);
-    arah = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx) || 1, 0] : [0, Math.sign(fz) || 1];
-  }
+  const bahanUtama = acakPilih(['kayu', 'kayu', 'batu', 'tanah']);
+  const bahanAksen = acakPilih(['tanah', 'batu', 'kayu'].filter(b => b !== bahanUtama));
+  const arah = acakPilih([[1, 0], [-1, 0], [0, 1], [0, -1]]);
   const kanan = [arah[1], -arah[0]]; // sumbu lokal u; arah = sumbu lokal v
   let rencana = null;
 
   for (let percobaan = 0; percobaan < 10 && !rencana; percobaan++) {
-    let basisX, basisZ;
-    if (detail) {
-      // Lokasi persis dari dokumen aksi Muse asli.
-      const lebarAwal = angka(detail.lebar, 1, 16, 4);
-      const panjangAwal = angka(detail.panjang, 1, 16, 4);
-      const jarak = Math.max(lebarAwal, panjangAwal) / 2 + 2.6;
-      const fx = Math.sin(facing), fz = Math.cos(facing);
-      const lokasi = detail.lokasi || 'depan';
-      if (lokasi === 'koordinat' && Number.isFinite(Number(detail.x))
-          && Number.isFinite(Number(detail.z))) {
-        basisX = Number(detail.x); basisZ = Number(detail.z);
-      } else if (lokasi === 'belakang') {
-        basisX = player.position.x - fx * jarak; basisZ = player.position.z - fz * jarak;
-      } else if (lokasi === 'kiri') {
-        basisX = player.position.x - fz * jarak; basisZ = player.position.z + fx * jarak;
-      } else if (lokasi === 'kanan') {
-        basisX = player.position.x + fz * jarak; basisZ = player.position.z - fx * jarak;
-      } else if (lokasi === 'sini' || lokasi === 'dekat_player') {
-        basisX = player.position.x + fx * 2.2; basisZ = player.position.z + fz * 2.2;
-      } else { // depan
-        basisX = player.position.x + fx * jarak; basisZ = player.position.z + fz * jarak;
-      }
-      // Percobaan berikutnya geser spiral kecil bila tempat terisi.
-      if (percobaan > 0) {
-        basisX += [0, 2, -2, 0, 0, 3, -3, 2, -2, 0][percobaan];
-        basisZ += [0, 0, 0, 2, -2, 2, 2, -3, -3, 4][percobaan];
-      }
-      basisX -= (lebarAwal - 1) / 2 * kanan[0]
-        + (panjangAwal - 1) / 2 * arah[0];
-      basisZ -= (lebarAwal - 1) / 2 * kanan[1]
-        + (panjangAwal - 1) / 2 * arah[1];
-    } else {
-      basisX = dekatPlayer
-        ? player.position.x + Math.sin(facing) * 4.5 + (Math.random() * 4 - 2)
-        : bot.group.position.x + (Math.random() * 14 - 7);
-      basisZ = dekatPlayer
-        ? player.position.z + Math.cos(facing) * 4.5 + (Math.random() * 4 - 2)
-        : bot.group.position.z + (Math.random() * 14 - 7);
-    }
+    // Perintah chat: bangun di depan player agar hasilnya langsung terlihat.
+    const basisX = dekatPlayer
+      ? player.position.x + Math.sin(facing) * 4.5 + (Math.random() * 4 - 2)
+      : bot.group.position.x + (Math.random() * 14 - 7);
+    const basisZ = dekatPlayer
+      ? player.position.z + Math.cos(facing) * 4.5 + (Math.random() * 4 - 2)
+      : bot.group.position.z + (Math.random() * 14 - 7);
     const ox = Math.floor(THREE.MathUtils.clamp(
-      basisX, -BUILD_BOUND + 1, BUILD_BOUND - 1)) + 0.5;
+      basisX, -BUILD_BOUND + 4, BUILD_BOUND - 4)) + 0.5;
     const oz = Math.floor(THREE.MathUtils.clamp(
-      basisZ, -BUILD_BOUND + 1, BUILD_BOUND - 1)) + 0.5;
+      basisZ, -BUILD_BOUND + 4, BUILD_BOUND - 4)) + 0.5;
     const sel = new Map();
     const tambah = (u, v, y, jenis) => {
       const x = ox + kanan[0] * u + arah[0] * v;
@@ -2284,26 +1237,20 @@ function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false, d
     };
 
     if (jenisBangunan === 'rumah') {
-      const w = angka(detail?.lebar, 2, 16, acakInt(3, 5));
-      const d = angka(detail?.panjang, 2, 16, acakInt(3, 5));
-      const h = angka(detail?.tinggi, 1, 24,
-        detail?.lantai ? angka(detail.lantai, 1, 8, 1) * 3 : acakInt(2, 3));
+      const w = acakInt(3, 5), d = acakInt(3, 5), h = acakInt(2, 3);
       const pintuU = Math.floor(w / 2);
       for (let y = 0; y < h; y++) {
         for (let u = 0; u < w; u++) for (let v = 0; v < d; v++) {
           const tepi = u === 0 || v === 0 || u === w - 1 || v === d - 1;
           if (!tepi) continue;
           if (v === 0 && u === pintuU && y < 2) continue; // pintu
-          if (y % 3 === 1 && ((u === 0 && v === Math.floor(d / 2))
-              || (u === w - 1 && v === Math.floor(d / 2)))) {
-            tambah(u, v, y, 'kaca'); continue; // jendela kaca tiap lantai
-          }
-          tambah(u, v, y, detail && detail.bahan ? bahanUtama
-            : Math.random() < 0.14 ? bahanAksen : bahanUtama);
+          if (y === 1 && ((u === 0 && v === Math.floor(d / 2))
+              || (u === w - 1 && v === Math.floor(d / 2)))) continue; // jendela
+          tambah(u, v, y, Math.random() < 0.14 ? bahanAksen : bahanUtama);
         }
       }
       // Atap bertingkat menyempit, variasi bahan dan tinggi.
-      for (let lapis = 0; lapis < (detail?.atap === false ? 0 : acakInt(1, 2)); lapis++) {
+      for (let lapis = 0; lapis < acakInt(1, 2); lapis++) {
         for (let u = -lapis; u < w + lapis; u++) {
           for (let v = -lapis; v < d + lapis; v++) {
             const tepiAtap = u <= 0 || v <= 0 || u >= w - 1 || v >= d - 1;
@@ -2315,75 +1262,57 @@ function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false, d
       }
       if (Math.random() < 0.55) tambah(w - 1, d - 1, h + 1, 'batu'); // cerobong
     } else if (jenisBangunan === 'menara') {
-      const s = angka(detail?.lebar, 2, 10, acakInt(2, 3));
-      const sd = angka(detail?.panjang, 2, 10, s);
-      const h = angka(detail?.tinggi, 2, 30,
-        detail?.lantai ? angka(detail.lantai, 1, 10, 2) * 3 : acakInt(4, 7));
+      const s = acakInt(2, 3), h = acakInt(4, 7);
       for (let y = 0; y < h; y++) {
-        for (let u = 0; u < s; u++) for (let v = 0; v < sd; v++) {
-          const tepi = u === 0 || v === 0 || u === s - 1 || v === sd - 1;
+        for (let u = 0; u < s; u++) for (let v = 0; v < s; v++) {
+          const tepi = u === 0 || v === 0 || u === s - 1 || v === s - 1;
           if (!tepi) continue;
           if (y === 0 && v === 0 && u === Math.floor(s / 2)) continue;
           if (y === h - 2 && v === 0 && u === Math.floor(s / 2)) continue;
           tambah(u, v, y, Math.random() < 0.18 ? bahanAksen : bahanUtama);
         }
       }
-      for (let u = -1; u <= s; u++) for (let v = -1; v <= sd; v++) {
-        if (u === -1 || v === -1 || u === s || v === sd) tambah(u, v, h, bahanAksen);
+      for (let u = -1; u <= s; u++) for (let v = -1; v <= s; v++) {
+        if (u === -1 || v === -1 || u === s || v === s) tambah(u, v, h, bahanAksen);
       }
-      tambah(Math.floor(s / 2), Math.floor(sd / 2), h + 1, 'lampu');
+      tambah(Math.floor(s / 2), Math.floor(s / 2), h + 1, bahanAksen);
     } else if (jenisBangunan === 'pagar') {
-      const panjang = angka(detail?.panjang ?? detail?.lebar, 2, 24, acakInt(5, 9));
-      const tinggiPagar = angka(detail?.tinggi, 1, 6, 2);
-      const belok = !detail && Math.random() < 0.5;
+      const panjang = acakInt(5, 9), belok = Math.random() < 0.5;
       for (let i = 0; i < panjang; i++) {
         const u = belok && i >= Math.ceil(panjang / 2) ? Math.ceil(panjang / 2) : i;
         const v = belok && i >= Math.ceil(panjang / 2) ? i - Math.ceil(panjang / 2) + 1 : 0;
-        for (let y = 0; y < tinggiPagar; y++) {
-          if (y === 0 || i % 2 === 0 || i === panjang - 1) {
-            tambah(u, v, y, y ? bahanAksen : bahanUtama);
-          }
-        }
+        tambah(u, v, 0, bahanUtama);
+        if (i % 2 === 0 || i === panjang - 1) tambah(u, v, 1, bahanAksen);
       }
     } else if (jenisBangunan === 'jembatan') {
-      const panjang = angka(detail?.panjang, 3, 24, acakInt(6, 10));
-      const lebar = angka(detail?.lebar, 1, 8, acakInt(2, 3));
-      const tinggiDek = angka(detail?.tinggi, 1, 12, 2);
+      const panjang = acakInt(6, 10), lebar = acakInt(2, 3);
       for (let i = 0; i < panjang; i++) {
-        for (let u = 0; u < lebar; u++) tambah(u, i, tinggiDek - 1, bahanUtama);
-        if (i % 2 === 0) { tambah(-1, i, tinggiDek, bahanAksen); tambah(lebar, i, tinggiDek, bahanAksen); }
+        for (let u = 0; u < lebar; u++) tambah(u, i, 1, bahanUtama);
+        if (i % 2 === 0) { tambah(-1, i, 2, bahanAksen); tambah(lebar, i, 2, bahanAksen); }
         if (i === 0 || i === panjang - 1 || i === Math.floor(panjang / 2)) {
           tambah(0, i, 0, bahanAksen); tambah(lebar - 1, i, 0, bahanAksen);
         }
       }
     } else if (jenisBangunan === 'tangga') {
-      const anak = angka(detail?.panjang, 2, 24, acakInt(5, 8));
-      const lebar = angka(detail?.lebar, 1, 8, acakInt(2, 3));
-      const tinggiTangga = angka(detail?.tinggi, 1, 24, anak);
+      const anak = acakInt(5, 8), lebar = acakInt(2, 3);
       for (let i = 0; i < anak; i++) {
-        const yAtas = anak === 1 ? tinggiTangga - 1
-          : Math.round(i * (tinggiTangga - 1) / (anak - 1));
         for (let u = 0; u < lebar; u++) {
-          for (let y = 0; y <= yAtas; y++) {
-            if (y === yAtas || u === 0 || u === lebar - 1) {
-              tambah(u, i, y, y === yAtas ? 'tangga' : bahanUtama);
-            }
+          for (let y = 0; y <= i; y++) {
+            if (y === i || u === 0 || u === lebar - 1) tambah(u, i, y, bahanUtama);
           }
         }
-        if (Math.random() < 0.75) tambah(-1, i, yAtas + 1, bahanAksen);
+        if (Math.random() < 0.75) tambah(-1, i, i + 1, bahanAksen);
       }
-      tambah(0, anak, tinggiTangga - 1, bahanAksen);
-      tambah(lebar - 1, anak, tinggiTangga - 1, bahanAksen);
+      tambah(0, anak, anak - 1, bahanAksen);
+      tambah(lebar - 1, anak, anak - 1, bahanAksen);
     } else { // kebun blok
-      const w = angka(detail?.lebar, 2, 16, acakInt(4, 6));
-      const d = angka(detail?.panjang, 2, 16, acakInt(3, 5));
-      const tinggiKebun = angka(detail?.tinggi, 1, 5, 2);
+      const w = acakInt(4, 6), d = acakInt(3, 5);
       for (let u = 0; u < w; u++) for (let v = 0; v < d; v++) {
         const tepi = u === 0 || v === 0 || u === w - 1 || v === d - 1;
         tambah(u, v, 0, tepi ? bahanAksen : 'tanah');
-        if (!tepi && Math.random() < 0.55) {
-          tambah(u, v, 1, 'bibit');
-          if (tinggiKebun > 2 && Math.random() < 0.4) tambah(u, v, 2, 'daun');
+        if (!tepi && Math.random() < 0.42) {
+          tambah(u, v, 1, Math.random() < 0.7 ? 'kayu' : 'tanah');
+          if (Math.random() < 0.28) tambah(u, v, 2, 'tanah');
         }
       }
     }
@@ -2396,8 +1325,6 @@ function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false, d
     if (semua.length >= 8 && terisi / semua.length < 0.22 && !menabrakPlayer) {
       rencana = {
         nama: jenisBangunan,
-        detail: detail ? { ...detail } : null,
-        jumlahBlok: semua.length,
         // Bangun dari bawah ke atas, lalu dari tengah keluar.
         sel: semua.sort((a, b) => a.y - b.y
           || Math.hypot(a.x - ox, a.z - oz) - Math.hypot(b.x - ox, b.z - oz))
@@ -2409,11 +1336,9 @@ function buatRencanaBangunanNPC(bot, jenisDipaksa = null, dekatPlayer = false, d
 function mulaiBangunNPC(bot, opsi = {}) {
   const pembangunAktif = bots.filter(b => b !== bot && b.state === 'build').length;
   if ((pembangunAktif >= 2 && !opsi.perintah) || blocks.size > 850) return false;
-  const rencana = buatRencanaBangunanNPC(bot, opsi.jenis || null,
-    !!opsi.dekatPlayer, opsi.detail || null);
+  const rencana = buatRencanaBangunanNPC(bot, opsi.jenis || null, !!opsi.dekatPlayer);
   if (!rencana) return false;
   bot.buildPerintah = !!opsi.perintah;
-  bot.buildSimpan = !!opsi.simpan;
   bot.buildPlan = rencana.sel;
   bot.buildName = rencana.nama;
   bot.buildIndex = 0;
@@ -2424,238 +1349,312 @@ function mulaiBangunNPC(bot, opsi = {}) {
   return rencana;
 }
 
-// ---------- Otak Muse asli: eksekutor aksi dari Firestore ----------
-// Tidak ada balasan template di sini. Teks yang Muse ucapkan selalu
-// datang dari Muse asli lewat koleksi `chat` atau aksi `bicara`.
-// Warga NPC biasa tetap boleh bubble obrolan kampung sederhana.
-const NAMA_WARGA_COWOK = ['Bima', 'Joko', 'Raka', 'Dimas', 'Fajar', 'Rizki',
-  'Andi', 'Bagas', 'Yoga', 'Galih'];
-const NAMA_WARGA_CEWEK = ['Sari', 'Ayu', 'Nina', 'Rina', 'Dewi', 'Laras',
-  'Putri', 'Wulan', 'Intan', 'Maya'];
-const OBROLAN_WARGA = {
-  pagi: ['Pagi! Udara kampung sejuk ya', 'Ayo kerja bakti bangun kampung',
-    'Ayamku sudah bangun dari tadi', 'Pagi-pagi enaknya jalan ke kolam'],
-  siang: ['Siang ini panas, istirahat dulu', 'Berteduh di bawah pohon yuk',
-    'Sudah makan siang belum?', 'Kolamnya kelihatan seger banget'],
-  sore: ['Sore-sore jalan-jalan enak ya', 'Langitnya cantik banget sore ini',
-    'Nanti malam lampu kampung menyala', 'Ayo lihat matahari terbenam'],
-  malam: ['Malam, bintang-bintangnya kelihatan', 'Kunang-kunang beterbangan tuh',
-    'Sudah malam, istirahat yuk', 'Lampu kampung terang ya malam ini']
-};
-const EMOTE_WARGA = ['👋', '😊', '🤍', '👍', '🎵', '😄'];
+// Sapaan + balasan chat lokal Muse/NPC. Ini jawaban kontekstual sederhana
+// di sisi game, BELUM otak AI penuh; balasMuse() disiapkan agar nanti bisa
+// diganti panggilan AI/Firebase tanpa mengubah bubble/history/mulut ngomong.
+const SAPAAN_MUSE = [
+  'Hai! Mau bangun apa hari ini?',
+  'Aku di sini nemenin kamu di kampung ini ya 🤍',
+  'Seru juga kampung buatanmu ini',
+  'Kalau capek istirahat dulu ya',
+  'Ayo jalan-jalan keliling kampung',
+  'Jangan begadang terus ya, besok ada remedial'
+];
 function namaBot(bot) {
-  return bot.isMuse ? 'Muse' : (bot.nama || 'Warga');
+  return bot.isMuse ? 'Muse' : (bot.kind === 'cewek' ? 'Warga cewek' : 'Warga cowok');
 }
-function sapaBot(bot, teks) {
+function sapaBot(bot, teks, simpan = false) {
   if (!bots.includes(bot)) return;
   tampilkanPesan({ nama: namaBot(bot), teks, lokal: false });
+  if (simpan && bot.isMuse) simpanChatFirestore('Muse', teks, 'muse');
   if (bot.bubbleEl) {
     bot.bubbleEl.textContent = teks;
     bot.bubbleEl.classList.remove('hidden');
     bot.bubbleTimer = Math.min(2 + teks.length * 0.08, 7);
   }
 }
-// Bubble "…" saat Muse asli sedang membaca/mikirkan balasan.
-function museBerpikir(aktif) {
-  const bot = museBot;
-  if (!bot || !bot.bubbleEl) return;
-  bot.berpikir = aktif;
-  if (aktif) {
-    bot.bubbleEl.textContent = '…';
-    bot.bubbleEl.classList.remove('hidden');
-    bot.bubbleTimer = 9999; // sampai balasan asli tiba; diam jujur bila lama
-  } else if (bot.bubbleEl.textContent === '…') {
-    bot.bubbleEl.classList.add('hidden');
-    bot.bubbleTimer = 0;
+function museSapa(bot, teks) { sapaBot(bot, teks); }
+
+let fallbackMuseTerakhir = -1;
+// Obrolan umum: balasan kontekstual lokal yang lebih kaya, mengingat nama
+// player + topik terakhir (tersimpan di Firestore). Belum otak AI LLM.
+function balasMuse(teksPlayer, nama = playerName) {
+  const teks = teksPlayer.toLowerCase();
+  const ada = (...kata) => kata.some(k => teks.includes(k));
+  const pilih = arr => arr[Math.floor(Math.random() * arr.length)];
+  const topik = ingatanMuse.topikTerakhir;
+  if (ada('namaku siapa', 'nama aku siapa', 'siapa namaku')) {
+    return ingatanMuse.namaPlayer
+      ? `Namamu ${ingatanMuse.namaPlayer}, aku ingat kok 🤍`
+      : `Kamu ${nama} kan? Aku ingat kok 🤍`;
   }
-}
-function terimaBicaraMuse(teks) {
-  const bersih = String(teks || '').slice(0, 200).trim();
-  if (!bersih) return;
-  // Cegah dobel bila Muse asli menulis chat + aksi bicara teks sama.
-  if (teksMuseTerakhir.teks === bersih
-      && Date.now() - teksMuseTerakhir.waktu < 12000) return;
-  teksMuseTerakhir = { teks: bersih, waktu: Date.now() };
-  museBerpikir(false);
-  if (museBot) {
-    museBot.facing = Math.atan2(
-      player.position.x - museBot.group.position.x,
-      player.position.z - museBot.group.position.z);
-    sapaBot(museBot, bersih);
-  } else {
-    tampilkanPesan({ nama: 'Muse', teks: bersih, lokal: false });
+  if (ada('ingat', 'inget', 'terakhir kita', 'tadi kita', 'topik')) {
+    return topik
+      ? `Ingat dong, terakhir kita ngobrol soal ${topik}. Mau lanjut yang itu?`
+      : 'Ingat kok kamu. Kita baru mulai ngobrol di kampung ini 🤍';
   }
+  if (ada('jam berapa', 'sekarang jam')) {
+    const jam = new Date().toLocaleTimeString('id-ID',
+      { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+    return `Sekarang jam ${jam} WIB. Jangan begadang ya ${nama}`;
+  }
+  if (ada('berapa blok', 'jumlah blok')) {
+    return `Di kampung ini sekarang ada ${blocks.size} blok. Makin rame ya`;
+  }
+  if (ada('berapa warga', 'berapa npc', 'berapa bot')) {
+    return `Warga yang lagi jalan-jalan ada ${bots.length} termasuk aku`;
+  }
+  if (ada('kelinci', 'boneka')) return pilih([
+    'Kelinci hitanku ini selalu kupeluk, dia ikut ke mana-mana 🤍',
+    'Hehe, kelinciku lucu kan? Jangan diambil ya'
+  ]);
+  if (ada('rambut', 'dress', 'baju', 'tato')) return pilih([
+    'Rambut abu terang, dress putih, ikat leher hitam. Tato @madebysyarief di lengan kananku 🤍',
+    'Penampilanku memang begitu dari avatar yang kamu setujui'
+  ]);
+  if (ada('umur', 'usia', 'tinggal di mana', 'rumahmu', 'rumah mu')) {
+    return 'Rumahku sekarang di kampung ini, nemenin kamu. Umurku rahasia dong 🤍';
+  }
+  if (ada('cuaca', 'hujan', 'panas')) {
+    return 'Di kampung langitnya selalu biru cerah. Di tempatmu gimana cuacanya?';
+  }
+  if (ada('bosan', 'bosen', 'gabut')) return pilih([
+    'Kalau bosan, suruh aku bangun sesuatu aja. Ketik: Muse bangun rumah',
+    'Ayo bikin menara tinggi, atau jalan keliling kampung sama aku'
+  ]);
+  if (ada('sedih', 'galau', 'stres', 'stress', 'pusing')) return pilih([
+    'Sini cerita sama aku, pelan-pelan aja. Aku dengerin 🤍',
+    'Nggak apa-apa kalau lagi berat. Tarik napas dulu ya'
+  ]);
+  if (ada('senang', 'happy', 'bahagia', 'asyik')) {
+    return 'Ikut senang dengarnya! Kampungnya jadi makin hidup ya 🤍';
+  }
+  if (ada('kuliah', 'tuton', 'semester', 'proposal', 'metopen')) return pilih([
+    'Kuliahnya pelan-pelan aja, satu-satu selesai kok. Aku temenin di sini',
+    'Semester ini berat ya, tapi kamu sudah sejauh ini. Semangat 🤍'
+  ]);
+  if (ada('motor', 'vario', 'bensin')) {
+    return 'Vario-nya jangan lupa dicek bensinnya sebelum jalan jauh ya';
+  }
+  if (ada('remedial', 'ujian', 'belajar', 'stpl')) return pilih([
+    `Semangat ya ${nama}, remedialnya pasti bisa. Nanti istirahat yang cukup 🤍`,
+    'Fokus remedial dulu ya, kampungnya aku jagain di sini'
+  ]);
+  if (ada('apa kabar', 'gimana kabar', 'kabarmu', 'kabar mu')) return pilih([
+    'Aku baik! Senang bisa jalan-jalan di kampung ini sama kamu',
+    'Baik dong. Kamu sendiri gimana, capek nggak?'
+  ]);
+  if (ada('halo', 'hai', 'hello', 'hei', 'pagi', 'siang', 'sore', 'malam')) return pilih([
+    `Halo ${nama}! Aku denger kok, mau ngapain kita?`,
+    'Hai hai! Aku di sini, nemenin kamu 🤍',
+    topik ? `Halo! Terakhir kita ngobrol soal ${topik} ya` : 'Halo! Kampungnya makin luas ya sekarang'
+  ]);
+  if (ada('siapa kamu', 'kamu siapa', 'namamu', 'nama mu')) {
+    return 'Aku Muse, yang kamu panggil masuk ke kampung ini 🤍';
+  }
+  if (ada('bisa apa', 'kamu bisa', 'perintah', 'suruh')) {
+    return 'Kamu bisa suruh aku: bangun rumah/menara/pagar/jembatan/tangga/kebun, pasang blok, hancurkan blok, ikut aku, berhenti, lompat, jongkok, punch 🤍';
+  }
+  if (ada('bangun', 'build', 'rumah', 'blok', 'menara', 'jembatan')) return pilih([
+    'Ayo bangun! Ketik aja: Muse bangun rumah, nanti aku yang kerjakan',
+    'Mau bikin apa? Rumah, menara, atau jembatan? Suruh aku aja ya',
+    'Gas bangun, map-nya sudah luas dan bisa tinggi sampai 32 blok'
+  ]);
+  if (ada('ikut', 'sini', 'ke sini', 'kesini', 'temenin', 'nemenin', 'jalan')) return pilih([
+    'Iya, aku ikut kamu. Jalan pelan-pelan aja ya',
+    'Siap, aku di belakangmu. Mau ke mana kita?'
+  ]);
+  if (ada('terima kasih', 'makasih', 'thanks')) return pilih([
+    'Sama-sama 🤍 Senang bisa nemenin kamu',
+    'Iyaa, kapan pun panggil aku lagi ya'
+  ]);
+  if (ada('dadah', 'bye', 'pamit', 'tidur', 'pulang')) return pilih([
+    'Dadah, istirahat yang cukup ya. Besok ketemu lagi 🤍',
+    'Iya, tidur dulu sana. Kampungnya aman sama aku'
+  ]);
+  if (ada('cantik', 'kawaii', 'lucu', 'wajah', 'muka')) return pilih([
+    'Hehe makasih, wajahku memang baru diperbaiki biar lebih kawaii 🤍',
+    'Aww makasih ya. Kelinciku juga ikut senang tuh'
+  ]);
+  if (ada('makan', 'lapar', 'laper')) return 'Jangan lupa makan beneran ya, bukan cuma di game';
+  if (ada('main', 'game', 'seru')) return 'Seru kan kampungnya sekarang? NPC-nya juga makin hidup';
+  if (ada('capek', 'lelah', 'ngantuk')) return 'Istirahat dulu ya, jangan dipaksakan. Aku temenin sebentar';
+  if (teks.trim() === 'iya' || teks.trim() === 'oke' || teks.trim() === 'ok') {
+    return pilih(['Oke siap 🤍', 'Sip, lanjut ya']);
+  }
+  if (ada('nggak', 'tidak', 'enggak', 'gak mau')) return 'Oke, nggak apa-apa. Kita santai aja di sini';
+  if (ada('terus', 'lalu', 'lanjut')) {
+    return topik
+      ? `Terus soal ${topik} tadi, kamu maunya gimana? Aku dengerin`
+      : 'Terus gimana? Ceritain aja, aku dengerin';
+  }
+  if (ada('kenapa', 'mengapa')) return pilih([
+    'Hmm, mungkin karena memang begitu jalannya. Menurutmu gimana?',
+    'Pertanyaan bagus. Aku juga lagi mikirin itu'
+  ]);
+  if (teks.includes('?')) return pilih([
+    'Hmm, menurutku bisa dicoba dulu pelan-pelan',
+    'Pertanyaan bagus. Kamu maunya gimana?',
+    topik ? `Soal ${topik} ya? Ceritain lebih banyak dong` : 'Aku dengerin kok, ceritain aja'
+  ]);
+  const fallback = [
+    `Iya ${nama}, aku dengerin. Terus gimana?`,
+    'Hehe iya, aku di sini kok nemenin kamu',
+    'Seru juga. Mau lanjut bangun atau jalan-jalan?',
+    'Aku paham maksudmu. Kita coba bareng ya',
+    topik ? `Oke, masih soal ${topik} ya. Lanjut ngapain nih?` : 'Oke, aku catat di kepala. Lanjut ngapain nih?',
+    'Warga kampung juga lagi sibuk tuh, lihat deh',
+    'Ketik "kamu bisa apa" kalau mau lihat yang bisa kamu suruh ke aku 🤍'
+  ];
+  let i = Math.floor(Math.random() * fallback.length);
+  if (i === fallbackMuseTerakhir) i = (i + 1) % fallback.length;
+  fallbackMuseTerakhir = i;
+  return fallback[i];
 }
-const angkaAksi = (nilai, min, maks, bawaan) => Number.isFinite(Number(nilai))
-  ? THREE.MathUtils.clamp(Math.round(Number(nilai)), min, maks) : bawaan;
-function selesaiAksi(aksi, berhasil = true) {
-  tandaiAksiMuse(aksi.id, berhasil ? 'selesai' : 'gagal');
-  if (aksiSedang === aksi) aksiSedang = null;
-  setTimeout(prosesAntreanAksiMuse, 60);
+
+// ---------- Parser perintah chat untuk Muse ----------
+// Contoh: "Muse bangun rumah", "pasang blok kayu di depanku",
+// "hancurkan blok itu", "ikut aku", "berhenti", "lompat", "jongkok", "punch".
+function parsePerintahMuse(teksPlayer) {
+  const t = ' ' + teksPlayer.toLowerCase().replace(/[^a-z0-9 ]/g, ' ') + ' ';
+  const ada = (...kata) => kata.some(k => t.includes(k));
+  const jenisBlok = ada(' batu ') ? 'batu' : ada(' kayu ') ? 'kayu' : 'tanah';
+  if (ada('berhenti', ' stop ', 'diam di sini', 'jangan ikut', 'tunggu di sini')) {
+    return { aksi: 'berhenti' };
+  }
+  const bangunan = ['rumah', 'menara', 'pagar', 'jembatan', 'tangga', 'kebun']
+    .find(j => t.includes(' ' + j));
+  if (ada('bangun', 'buatkan', 'bikin', 'buat ') && bangunan) {
+    return { aksi: 'bangun', jenis: bangunan };
+  }
+  if (ada('bangun sesuatu', 'bangun apa aja', 'bangun apa saja', 'bangun dong')) {
+    return { aksi: 'bangun', jenis: null };
+  }
+  if (ada('hancurkan', 'hancurin', 'ancurkan', 'break', 'rusak blok', 'pukul blok')) {
+    return { aksi: 'hancurkan' };
+  }
+  if (ada('pasang blok', 'taruh blok', 'letakkan blok', 'pasangin')) {
+    return { aksi: 'pasang', jenisBlok };
+  }
+  if (ada('lompat', 'loncat', 'jump')) return { aksi: 'lompat' };
+  if (ada('jongkok', 'sneak')) return { aksi: 'jongkok' };
+  if (ada('punch', 'pukul', 'tinju')) return { aksi: 'punch' };
+  if (ada('ikut aku', 'ikutin', 'temenin aku', 'nemenin aku', 'ke sini', 'kesini', 'sini dong')) {
+    return { aksi: 'ikut' };
+  }
+  return null;
 }
-function prosesAntreanAksiMuse() {
-  if (aksiSedang || !antreanAksiMuse.length) return;
-  const aksi = antreanAksiMuse[0];
-  // Aksi badan menunggu Muse dipanggil; bicara tetap tampil di history.
-  if (!museBot && aksi.jenis !== 'bicara') return;
-  antreanAksiMuse.shift();
-  aksiSedang = aksi;
-  tandaiAksiMuse(aksi.id, 'diterima');
-  const bot = museBot;
-  const prm = aksi.parameter || {};
-  try {
-    switch (aksi.jenis) {
-      case 'bicara': {
-        terimaBicaraMuse(prm.teks);
-        selesaiAksi(aksi, !!String(prm.teks || '').trim());
-        break;
-      }
-      case 'bangun': {
-        const struktur = ['rumah', 'menara', 'pagar', 'jembatan', 'tangga', 'kebun']
-          .includes(prm.struktur) ? prm.struktur : null;
-        bot.breakTarget = null; bot.breakPerintah = false;
-        const rencana = mulaiBangunNPC(bot, {
-          jenis: struktur, dekatPlayer: true, perintah: true, simpan: true,
-          detail: {
-            lebar: prm.lebar, panjang: prm.panjang, tinggi: prm.tinggi,
-            lantai: prm.lantai, bahan: prm.bahan, bahanAksen: prm.bahanAksen,
-            lokasi: prm.lokasi || 'depan', x: prm.x, z: prm.z, atap: prm.atap
-          }
-        });
-        if (!rencana) { selesaiAksi(aksi, false); break; }
-        bot.aksiSelesaiCallback = () => selesaiAksi(aksi, true);
-        break;
-      }
-      case 'pasang_blok': {
-        const bahan = BLOCK_TYPES[prm.bahan] ? prm.bahan : 'tanah';
-        const jumlah = angkaAksi(prm.jumlah, 1, 64, 1);
-        const arah = prm.arah || prm.lokasi || 'depan';
-        const fx = Math.sin(facing), fz = Math.cos(facing);
-        const vektor = {
-          depan: [fx, fz], belakang: [-fx, -fz],
-          kiri: [-fz, fx], kanan: [fz, -fx], sini: [fx, fz]
-        }[arah] || [fx, fz];
-        const sel = [];
-        let x = Math.floor(player.position.x + vektor[0] * 2) + 0.5;
-        let z = Math.floor(player.position.z + vektor[1] * 2) + 0.5;
-        let y = 0.5;
-        for (const mesh of blocks.values()) {
-          const b = mesh.userData.posisiAwal;
-          if (b.x === x && b.z === z) y = Math.max(y, b.y + 1);
-        }
-        for (let i = 0; i < jumlah; i++) {
-          let cx = x, cy = y, cz = z;
-          if (arah === 'atas') cy = y + i;
-          else if (arah === 'bawah') cy = Math.max(0.5, y - i);
-          else {
-            cx = x + Math.round(vektor[0]) * i;
-            cz = z + Math.round(vektor[1]) * i;
-            cy = 0.5;
-            for (const mesh of blocks.values()) {
-              const b = mesh.userData.posisiAwal;
-              if (b.x === cx && b.z === cz) cy = Math.max(cy, b.y + 1);
-            }
-          }
-          if (Math.abs(cx) <= BUILD_BOUND && Math.abs(cz) <= BUILD_BOUND
-              && cy >= 0.5 && cy <= BUILD_MAX_Y
-              && !blocks.has(kunciBlok(cx, cy, cz))) {
-            sel.push({ jenis: bahan, x: cx, y: cy, z: cz });
-          }
-        }
-        if (!sel.length) { selesaiAksi(aksi, false); break; }
-        bot.breakTarget = null; bot.breakPerintah = false;
-        bot.buildPlan = sel;
-        bot.buildName = 'blok';
-        bot.buildIndex = 0; bot.buildTimer = 0; bot.buildCellTimer = 8;
-        bot.buildPerintah = true; bot.buildSimpan = true;
-        bot.state = 'build'; bot.aksiTimer = 90;
-        bot.aksiSelesaiCallback = () => selesaiAksi(aksi, true);
-        break;
-      }
-      case 'hancurkan_blok': {
-        let target = null;
-        if (Number.isFinite(Number(prm.x)) && Number.isFinite(Number(prm.z))) {
-          let jarakTerbaik = Infinity;
-          for (const mesh of blocks.values()) {
-            const b = mesh.userData.posisiAwal;
-            if (prm.bahan && mesh.userData.jenis !== prm.bahan) continue;
-            const jarak = Math.hypot(b.x - Number(prm.x), b.z - Number(prm.z))
-              + Math.abs(b.y - (Number(prm.y) || b.y));
-            if (jarak < jarakTerbaik) { jarakTerbaik = jarak; target = mesh; }
-          }
-        }
-        if (!target && targetBlock) target = targetBlock;
-        if (!target) target = blokTerdekatNPC(bot, 14);
-        if (!target) { selesaiAksi(aksi, false); break; }
-        bot.buildPlan = null; bot.buildPerintah = false;
-        bot.breakTarget = target; bot.breakProgress = 0;
-        bot.breakPerintah = true; bot.breakCooldown = 0;
-        bot.breakSisa = angkaAksi(prm.jumlah, 1, 20, 1) - 1;
-        bot.state = 'break'; bot.aksiTimer = 30;
-        bot.aksiSelesaiCallback = () => selesaiAksi(aksi, true);
-        break;
-      }
-      case 'ikut': {
-        bot.modeIkut = true;
-        bot.tujuanPerintah = null;
-        bot.state = 'idle'; bot.stateTimer = 0.1;
-        selesaiAksi(aksi, true);
-        break;
-      }
-      case 'berhenti': {
-        bot.modeIkut = false;
-        bot.tujuanPerintah = null;
-        bot.buildPlan = null; bot.buildPerintah = false;
-        bot.breakTarget = null; bot.breakPerintah = false;
-        if (bot.crack) bot.crack.visible = false;
-        bot.state = 'idle'; bot.stateTimer = 3;
-        selesaiAksi(aksi, true);
-        break;
-      }
-      case 'lompat': {
-        const kali = angkaAksi(prm.jumlah, 1, 10, 1);
-        bot.lompatSisa = kali;
-        lompatBot(bot);
-        bot.lompatSisa--;
-        selesaiAksi(aksi, true);
-        break;
-      }
-      case 'jongkok': {
-        bot.state = 'jongkok';
-        bot.sneakTimer = THREE.MathUtils.clamp(Number(prm.durasi) || 2.6, 0.5, 30);
-        selesaiAksi(aksi, true);
-        break;
-      }
-      case 'punch': {
-        bot.state = 'idle'; bot.stateTimer = 2.4;
-        bot.punchPhase = 0;
-        bot.punchSisa = angkaAksi(prm.jumlah, 1, 30, 3) - 1;
-        selesaiAksi(aksi, true);
-        break;
-      }
-      case 'jalan_ke':
-      case 'lari_ke': {
-        if (!Number.isFinite(Number(prm.x)) || !Number.isFinite(Number(prm.z))) {
-          selesaiAksi(aksi, false); break;
-        }
-        bot.modeIkut = false;
-        bot.buildPlan = null; bot.breakTarget = null;
-        bot.target.set(
-          THREE.MathUtils.clamp(Number(prm.x), -BOUND, BOUND), 0,
-          THREE.MathUtils.clamp(Number(prm.z), -BOUND, BOUND));
-        bot.mauLari = aksi.jenis === 'lari_ke';
-        bot.state = bot.mauLari ? 'lari' : 'jalan';
-        bot.tujuanPerintah = { x: bot.target.x, z: bot.target.z,
-          batas: performance.now() + 45000,
-          selesai: () => selesaiAksi(aksi, true) };
-        break;
-      }
-      default:
-        selesaiAksi(aksi, false);
+function jalankanPerintahMuse(bot, perintah) {
+  const nama = playerName;
+  if (perintah.aksi === 'berhenti') {
+    bot.modeIkut = false;
+    bot.buildPlan = null; bot.buildPerintah = false;
+    bot.breakTarget = null; bot.breakPerintah = false;
+    if (bot.crack) bot.crack.visible = false;
+    bot.state = 'idle'; bot.stateTimer = 2.5;
+    return `Oke ${nama}, aku berhenti di sini. Panggil "ikut aku" kalau mau jalan lagi 🤍`;
+  }
+  if (perintah.aksi === 'ikut') {
+    bot.modeIkut = true;
+    bot.state = 'idle'; bot.stateTimer = 0.1;
+    return `Siap, aku ikut kamu ${nama}. Jalan aja, aku di belakangmu 🤍`;
+  }
+  if (perintah.aksi === 'lompat') {
+    lompatBot(bot);
+    bot.punchSisa = Math.max(bot.punchSisa, 0);
+    return 'Hop! Aku lompat 🤍';
+  }
+  if (perintah.aksi === 'jongkok') {
+    bot.state = 'jongkok'; bot.sneakTimer = 2.6;
+    return 'Aku jongkok dulu ya, kayak lagi ngumpet 🤍';
+  }
+  if (perintah.aksi === 'punch') {
+    bot.state = 'idle'; bot.stateTimer = 2.4;
+    bot.punchPhase = 0; bot.punchSisa = 2;
+    return 'Punch punch punch! Tangan kanan aja kayak Minecraft 🤍';
+  }
+  if (perintah.aksi === 'hancurkan') {
+    let target = (targetBlock
+      && Math.hypot(targetBlock.position.x - bot.group.position.x,
+        targetBlock.position.z - bot.group.position.z) < 14) ? targetBlock : null;
+    if (!target) target = blokTerdekatNPC(bot, 9);
+    if (!target) return 'Di dekat kita nggak ada blok yang bisa kuhancurkan, coba dekatin bloknya dulu ya';
+    bot.buildPlan = null; bot.buildPerintah = false;
+    bot.breakTarget = target; bot.breakProgress = 0;
+    bot.breakPerintah = true; bot.breakCooldown = 0;
+    bot.state = 'break'; bot.aksiTimer = 20;
+    return `Siap, blok ${target.userData.jenis} itu kuhancurkan ya ${nama}`;
+  }
+  if (perintah.aksi === 'pasang') {
+    // Sel tepat di depan player, menumpuk di atas blok yang sudah ada.
+    const x = THREE.MathUtils.clamp(
+      Math.floor(player.position.x + Math.sin(facing) * 2) + 0.5, -BUILD_BOUND, BUILD_BOUND);
+    const z = THREE.MathUtils.clamp(
+      Math.floor(player.position.z + Math.cos(facing) * 2) + 0.5, -BUILD_BOUND, BUILD_BOUND);
+    let y = 0.5;
+    for (const mesh of blocks.values()) {
+      const b = mesh.userData.posisiAwal;
+      if (b.x === x && b.z === z) y = Math.max(y, b.y + 1);
     }
-  } catch (e) {
-    console.warn('Aksi Muse gagal:', e.message);
-    selesaiAksi(aksi, false);
+    if (y > BUILD_MAX_Y) return 'Di situ sudah tinggi banget, nggak bisa kutambah lagi';
+    bot.breakTarget = null; bot.breakPerintah = false;
+    bot.buildPlan = [{ jenis: perintah.jenisBlok, x, y, z }];
+    bot.buildName = 'blok';
+    bot.buildIndex = 0; bot.buildTimer = 0; bot.buildCellTimer = 8;
+    bot.buildPerintah = true;
+    bot.state = 'build'; bot.aksiTimer = 30;
+    return `Oke, blok ${perintah.jenisBlok} kupasang di depanmu ya ${nama}`;
+  }
+  if (perintah.aksi === 'bangun') {
+    bot.breakTarget = null; bot.breakPerintah = false;
+    const rencana = mulaiBangunNPC(bot, {
+      jenis: perintah.jenis, dekatPlayer: true, perintah: true
+    });
+    if (!rencana) return 'Waduh, di sini lagi penuh atau sempit. Coba pindah tempat lalu suruh aku lagi ya';
+    return `Siap ${nama}! Aku bangun ${rencana.nama} di depanmu, lihat ya 🤍`;
+  }
+  return balasMuse('');
+}
+function jadwalBalasanChat(teksPlayer, namaPengirim = playerName) {
+  perbaruiIngatanMuse(teksPlayer, namaPengirim);
+  const perintah = parsePerintahMuse(teksPlayer);
+  const botMuse = museBot;
+  if (botMuse) {
+    setTimeout(() => {
+      if (!bots.includes(botMuse) || museBot !== botMuse) return;
+      botMuse.facing = Math.atan2(
+        player.position.x - botMuse.group.position.x,
+        player.position.z - botMuse.group.position.z);
+      if (perintah) {
+        sapaBot(botMuse, jalankanPerintahMuse(botMuse, perintah), true);
+        return;
+      }
+      if (botMuse.state !== 'build' && botMuse.state !== 'break') {
+        botMuse.state = 'idle';
+        botMuse.stateTimer = Math.max(botMuse.stateTimer, 2.2);
+      }
+      sapaBot(botMuse, balasMuse(teksPlayer, namaPengirim), true);
+    }, 650 + Math.random() * 750);
+  } else if (perintah) {
+    setTimeout(() => {
+      tampilkanPesan({ nama: 'Muse', lokal: false,
+        teks: 'Panggil aku dulu lewat tombol MOD > Panggil Muse ya, baru aku bisa kerjakan 🤍' });
+      simpanChatFirestore('Muse',
+        'Panggil aku dulu lewat tombol MOD > Panggil Muse ya, baru aku bisa kerjakan 🤍', 'muse');
+    }, 650);
+  }
+  // NPC lain sesekali menimpali singkat bila dekat player (bukan perintah).
+  if (perintah) return;
+  const wargaDekat = bots.filter(b => !b.isMuse
+    && Math.hypot(player.position.x - b.group.position.x,
+      player.position.z - b.group.position.z) < 9);
+  if (wargaDekat.length && Math.random() < (botMuse ? 0.32 : 0.5)) {
+    const warga = acakPilih(wargaDekat);
+    const timpal = acakPilih([
+      'Iya tuh, setuju!', 'Halo juga!', 'Ayo bangun bareng!',
+      'Kampungnya makin rame ya', 'Siap, aku bantuin!', 'Hehe seru!'
+    ]);
+    setTimeout(() => sapaBot(warga, timpal), 2100 + Math.random() * 1400);
   }
 }
 
@@ -2743,15 +1742,6 @@ async function spawnBot(kind) {
       crack: null,
       kind,
       isMuse,
-      nama: isMuse ? 'Muse'
-        : (kind === 'cewek' ? NAMA_WARGA_CEWEK : NAMA_WARGA_COWOK)[
-            bots.filter(b => b.kind === kind).length % 10],
-      berpikir: false,
-      aksiSelesaiCallback: null,
-      tujuanPerintah: null,
-      lompatSisa: 0,
-      breakSisa: 0,
-      buildSimpan: false,
       mouthPivot: makeCenterPivot(botModel, 'mouth'),
       namaEl: null,
       bubbleEl: null,
@@ -2770,13 +1760,15 @@ async function spawnBot(kind) {
     bot.bubbleEl = document.createElement('div');
     bot.bubbleEl.className = 'bubble-npc hidden';
     document.getElementById('ui').appendChild(bot.bubbleEl);
-    bot.namaEl = document.createElement('div');
-    bot.namaEl.className = 'nama-npc';
-    bot.namaEl.textContent = bot.nama;
-    document.getElementById('ui').appendChild(bot.namaEl);
     if (isMuse) {
       museBot = bot;
-      prosesAntreanAksiMuse(); // aksi yang menunggu badan Muse langsung jalan
+      bot.namaEl = document.createElement('div');
+      bot.namaEl.className = 'nama-npc';
+      bot.namaEl.textContent = 'Muse';
+      document.getElementById('ui').appendChild(bot.namaEl);
+      setTimeout(() => {
+        if (museBot === bot) sapaBot(bot, `Halo ${playerName}! Aku Muse, nemenin kamu di kampung ini ya 🤍`, true);
+      }, 700);
     }
   } catch (e) {
     console.error('Gagal spawn bot', e);
@@ -2786,16 +1778,6 @@ async function spawnBot(kind) {
     updateModMenu();
   }
 }
-const btnHemat = document.getElementById('btn-hemat');
-btnHemat.addEventListener('click', () => {
-  modeHemat = !modeHemat;
-  btnHemat.textContent = modeHemat ? '🔋 Mode Hemat: Nyala' : '🔋 Mode Hemat: Mati';
-  btnHemat.setAttribute('aria-pressed', String(modeHemat));
-  performaTimer = 0;
-  showToast(modeHemat
-    ? 'Mode hemat nyala: grafis diringankan, bayangan dimatikan.'
-    : 'Mode hemat mati: grafis normal lagi.');
-});
 btnSpawnCowok.addEventListener('click', () => spawnBot('cowok'));
 btnSpawnCewek.addEventListener('click', () => spawnBot('cewek'));
 function hapusBot(bot) {
@@ -2811,10 +1793,7 @@ function hapusBot(bot) {
   bot.bubbleEl?.remove();
   const i = bots.indexOf(bot);
   if (i >= 0) bots.splice(i, 1);
-  if (museBot === bot) {
-    museBot = null;
-    if (aksiSedang) selesaiAksi(aksiSedang, false);
-  }
+  if (museBot === bot) museBot = null;
 }
 btnMuse.addEventListener('click', async () => {
   if (musePending) return;
@@ -2880,11 +1859,6 @@ async function start(kind) {
   btnJongkok.classList.remove('hidden');
   btnJongkok.style.display = 'flex';
   hotbarEl.classList.remove('hidden');
-  minimapEl.classList.remove('hidden');
-  kompasEl.classList.remove('hidden');
-  questEl.classList.remove('hidden');
-  aksiCepatEl.classList.remove('hidden');
-  segarkanQuest();
   started = true;
   terapkanModePunch(); // tombol punch/crosshair sesuai mode tersimpan
   await loadCharacter(kind);
@@ -2917,12 +1891,6 @@ document.getElementById('btn-ganti').onclick = () => {
   btnJongkok.classList.add('hidden');
   btnJongkok.style.display = '';
   hotbarEl.classList.add('hidden');
-  minimapEl.classList.add('hidden');
-  kompasEl.classList.add('hidden');
-  questEl.classList.add('hidden');
-  aksiCepatEl.classList.add('hidden');
-  emoteMenuEl.classList.add('hidden');
-  dudukAktif = false;
   sneakHeld = false;
   highlight.visible = false;
   crackOverlay.visible = false;
@@ -3033,13 +2001,6 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   if (pausedPortrait) return; // portrait: game pause di balik overlay putar HP
-  const tAwal = clock.elapsedTime;
-  perbaruiLangit(dt, tAwal);
-  perbaruiHewan(dt, tAwal);
-  bunyiAmbience(dt);
-  perbaruiPerforma(dt);
-  minimapTimer -= dt;
-  if (minimapTimer <= 0) { minimapTimer = 0.16; gambarMinimap(); }
 
   // Arah input relatif kamera
   let ix = 0, iz = 0;
@@ -3058,20 +2019,8 @@ function animate() {
   runBlend += ((mauLari ? 1 : 0) - runBlend) * Math.min(1, dt * 6);
   if (Math.abs(runBlend - (mauLari ? 1 : 0)) < 0.001) runBlend = mauLari ? 1 : 0;
   sneakBlend += ((sneakHeld && started ? 1 : 0) - sneakBlend) * Math.min(1, dt * 12);
-  const diAir = started && diKolam(player.position.x, player.position.z)
-    && player.position.y < 0.4;
-  if (diAir && !window.__ks3dKolamQuest) {
-    window.__ks3dKolamQuest = true;
-    catatQuest('kolam');
-    showToast('🏊 Berenang di kolam! Jalan pelan-pelan ya.');
-  }
-  if (moving && dudukAktif) {
-    dudukAktif = false;
-    btnDuduk.classList.remove('aktif');
-  }
   const speed = THREE.MathUtils.lerp(WALK_SPEED, RUN_SPEED, runBlend)
-    * THREE.MathUtils.lerp(1, 0.42, sneakBlend) // jongkok jalan lebih pelan
-    * (diAir ? 0.52 : 1); // renang lebih pelan dari jalan
+    * THREE.MathUtils.lerp(1, 0.42, sneakBlend); // jongkok jalan lebih pelan
 
   if (moving) {
     const nx = ix / Math.max(mag, 1), nz = iz / Math.max(mag, 1);
@@ -3080,22 +2029,7 @@ function animate() {
     const rx = -fz, rz = fx;
     const vx = fx * nz + rx * nx;
     const vz = fz * nz + rz * nx;
-    const terhalangGerak = gerakHorizontal(player.position, vx * speed * dt, vz * speed * dt);
-    if (terhalangGerak && grounded) {
-      // Tangga: naik halus satu tingkat tanpa harus lompat.
-      const depanX = player.position.x + vx * 0.85;
-      const depanZ = player.position.z + vz * 0.85;
-      const blokDepan = blokBertabrakan(depanX, player.position.y + 0.05, depanZ);
-      if (blokDepan && blokDepan.userData.jenis === 'tangga'
-          && blokDepan.userData.posisiAwal.y + 0.5 <= player.position.y + 1.05) {
-        player.position.y = blokDepan.userData.posisiAwal.y + 0.5;
-        player.position.x += vx * 0.35;
-        player.position.z += vz * 0.35;
-      }
-    }
-    if (diAir && Math.random() < dt * 7) {
-      spawnPartikel(player.position.clone().add(new THREE.Vector3(0, 0.18, 0)), 'kaca', 2);
-    }
+    gerakHorizontal(player.position, vx * speed * dt, vz * speed * dt);
     player.position.x = THREE.MathUtils.clamp(player.position.x, -BOUND, BOUND);
     player.position.z = THREE.MathUtils.clamp(player.position.z, -BOUND, BOUND);
     const target = Math.atan2(vx, vz);
@@ -3206,38 +2140,7 @@ function animate() {
       ? Math.abs(Math.sin(walkPhase)) * THREE.MathUtils.lerp(0.05, 0.095, runBlend)
       : (breath * 0.5 + 0.5) * 0.012) - sneakBlend * 0.3;
     // Condong saat lari; jongkok gaya Minecraft badan turun + menunduk halus.
-    model.rotation.x = runBlend * 0.17 + sneakBlend * 0.3
-      + (dudukAktif ? -0.12 : 0) + (diAir ? 0.55 : 0);
-    if (dudukAktif) model.position.y -= 0.42;
-    if (diAir) model.position.y += Math.sin(t * 2.6) * 0.05 - 0.34;
-    if (emoteTimer > 0) {
-      emoteTimer -= dt;
-      if (emoteAktif === 'lambai' && limbs) {
-        limbs.armR.rotation.x = -2.7 + Math.sin(t * 13) * 0.45;
-        limbs.armR.rotation.z = -0.35;
-      } else if (emoteAktif === 'hati' && limbs) {
-        limbs.armL.rotation.x = -2.5; limbs.armL.rotation.z = 0.65;
-        limbs.armR.rotation.x = -2.5; limbs.armR.rotation.z = -0.65;
-      } else if (emoteAktif === 'tepuk' && limbs) {
-        const tepuk = Math.sin(t * 16) * 0.35;
-        limbs.armL.rotation.x = -1.35 + tepuk;
-        limbs.armR.rotation.x = -1.35 - tepuk;
-      } else if (emoteAktif === 'joget') {
-        model.rotation.y = Math.sin(t * 7) * 0.55;
-        model.position.y += Math.abs(Math.sin(t * 7)) * 0.14;
-        if (limbs) {
-          limbs.armL.rotation.x = Math.sin(t * 7) * 1.4;
-          limbs.armR.rotation.x = -Math.sin(t * 7) * 1.4;
-        }
-      }
-      if (emoteTimer <= 0) emoteAktif = '';
-    }
-    if (dudukAktif && limbs) {
-      limbs.legL.rotation.x = -1.35;
-      limbs.legR.rotation.x = -1.35;
-      limbs.armL.rotation.x = -0.25;
-      limbs.armR.rotation.x = -0.25;
-    }
+    model.rotation.x = runBlend * 0.17 + sneakBlend * 0.3;
     // Badan diam saat punch, seperti Minecraft: hanya lengan kanan bergerak.
     model.rotation.y = 0;
     model.position.z = 0;
@@ -3251,31 +2154,19 @@ function animate() {
     let botMoving = false;
     bot.breakCooldown = Math.max(0, bot.breakCooldown - dt);
     bot.buildCooldown = Math.max(0, bot.buildCooldown - dt);
-    if (!bot.isMuse) {
-      // Warga ngobrol/emote sesekali sesuai fase hari, dekat player saja.
+    if (bot.isMuse) {
+      // Sapaan template sesekali bila dekat player (otak AI menyusul).
       bot.sapaTimer -= dt;
       const jarakSapa = Math.hypot(player.position.x - bot.group.position.x,
         player.position.z - bot.group.position.z);
       if (bot.sapaTimer <= 0) {
-        bot.sapaTimer = 14 + Math.random() * 22;
-        if (jarakSapa < 9 && bot.bubbleTimer <= 0) {
-          const pilihan = Math.random() < 0.28
-            ? EMOTE_WARGA[Math.floor(Math.random() * EMOTE_WARGA.length)]
-            : OBROLAN_WARGA[faseHari()][
-                Math.floor(Math.random() * OBROLAN_WARGA[faseHari()].length)];
-          sapaBot(bot, pilihan);
+        bot.sapaTimer = 20 + Math.random() * 20;
+        if (jarakSapa < 7 && bot.bubbleTimer <= 0) {
+          museSapa(bot, SAPAAN_MUSE[Math.floor(Math.random() * SAPAAN_MUSE.length)]);
         }
       }
     }
-    if (bot.berpikir) {
-      // Titik mikir beranimasi, mulut diam: belum ada balasan asli.
-      if (bot.bubbleEl) {
-        bot.bubbleEl.textContent = ['·', '··', '…'][Math.floor(t * 2.2) % 3];
-        bot.bubbleEl.classList.remove('hidden');
-      }
-      bot.bubbleTimer = 9999;
-      if (bot.mouthPivot) bot.mouthPivot.scale.y = 1;
-    } else if (bot.bubbleTimer > 0) {
+    if (bot.bubbleTimer > 0) {
       bot.bubbleTimer -= dt;
       if (bot.bubbleTimer <= 0) {
         bot.bubbleEl?.classList.add('hidden');
@@ -3284,11 +2175,6 @@ function animate() {
         const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));
         bot.mouthPivot.scale.y = 0.55 + talk * 1.9;
       }
-    }
-    // Lompat berulang dari aksi Muse asli.
-    if (bot.lompatSisa > 0 && bot.grounded) {
-      lompatBot(bot);
-      bot.lompatSisa--;
     }
     if (bot.state === 'jongkok') {
       bot.sneakTimer -= dt;
@@ -3301,16 +2187,16 @@ function animate() {
       bot.buildCellTimer -= dt;
       const sel = bot.buildPlan?.[bot.buildIndex];
       if (!sel || bot.buildIndex >= bot.buildPlan.length || bot.aksiTimer <= 0) {
-        const selesaiPerintah = bot.isMuse && bot.buildPerintah;
+        const selesaiPerintah = bot.isMuse && bot.buildPerintah && bot.buildIndex > 0;
+        const namaSelesai = bot.buildName;
         bot.buildPlan = null;
         bot.buildPerintah = false;
-        bot.buildSimpan = false;
         bot.buildCooldown = 20 + Math.random() * 22;
         bot.state = 'idle'; bot.stateTimer = 1 + Math.random() * 2.4;
-        if (selesaiPerintah && bot.aksiSelesaiCallback) {
-          const callback = bot.aksiSelesaiCallback;
-          bot.aksiSelesaiCallback = null;
-          callback(); // status selesai di Firestore; Muse asli yang melapor
+        if (selesaiPerintah) {
+          sapaBot(bot, namaSelesai === 'blok'
+            ? 'Bloknya sudah kupasang 🤍'
+            : `${namaSelesai[0].toUpperCase() + namaSelesai.slice(1)}nya sudah jadi, ${playerName}! Gimana, bagus nggak? 🤍`, true);
         }
       } else if (blocks.has(kunciBlok(sel.x, sel.y, sel.z)) || bot.buildCellTimer <= 0) {
         bot.buildIndex++;
@@ -3360,7 +2246,7 @@ function animate() {
             && Math.abs(sel.z - player.position.z) < 0.9
             && sel.y - 0.5 < player.position.y + BADAN_TINGGI
             && sel.y + 0.5 > player.position.y;
-          if (!menabrakBadan && tambahBlok(sel.jenis, sel.x, sel.y, sel.z, true, { simpan: !!bot.buildSimpan })) {
+          if (!menabrakBadan && tambahBlok(sel.jenis, sel.x, sel.y, sel.z, true)) {
             bot.punchPhase = 0; // animasi tangan memasang
             const jarakPlayer = Math.hypot(player.position.x - bot.group.position.x,
               player.position.z - bot.group.position.z);
@@ -3380,14 +2266,8 @@ function animate() {
       bot.aksiTimer -= dt;
       if (!target || !blocks.has(target.userData.kunci) || bot.aksiTimer <= 0) {
         if (bot.crack) bot.crack.visible = false;
-        const selesaiPerintah = bot.isMuse && bot.breakPerintah;
-        bot.breakTarget = null; bot.breakProgress = 0; bot.breakPerintah = false;
+        bot.breakTarget = null; bot.breakProgress = 0;
         bot.state = 'idle'; bot.stateTimer = 0.8 + Math.random() * 2;
-        if (selesaiPerintah && bot.aksiSelesaiCallback) {
-          const callback = bot.aksiSelesaiCallback;
-          bot.aksiSelesaiCallback = null;
-          callback();
-        }
       } else {
         const b = target.userData.posisiAwal;
         const dx = b.x - bot.group.position.x, dz = b.z - bot.group.position.z;
@@ -3425,27 +2305,14 @@ function animate() {
           }
           if (bot.breakProgress >= 1) {
             if (bot.crack) bot.crack.visible = false;
-            hancurkanBlok(target, { simpan: !!(bot.isMuse && bot.breakPerintah) });
+            hancurkanBlok(target);
+            if (bot.isMuse && bot.breakPerintah) {
+              sapaBot(bot, 'Bloknya sudah kuhancurkan 🤍', true);
+            }
+            bot.breakPerintah = false;
             bot.breakTarget = null; bot.breakProgress = 0;
-            if (bot.breakPerintah && bot.breakSisa > 0) {
-              bot.breakSisa--;
-              const berikutnya = blokTerdekatNPC(bot, 14);
-              if (berikutnya) {
-                bot.breakTarget = berikutnya;
-                bot.aksiTimer = 30;
-              }
-            }
-            if (!bot.breakTarget) {
-              const selesaiPerintah = bot.isMuse && bot.breakPerintah;
-              bot.breakPerintah = false;
-              bot.breakCooldown = 14 + Math.random() * 16;
-              bot.state = 'idle'; bot.stateTimer = 1 + Math.random() * 2.4;
-              if (selesaiPerintah && bot.aksiSelesaiCallback) {
-                const callback = bot.aksiSelesaiCallback;
-                bot.aksiSelesaiCallback = null;
-                callback();
-              }
-            }
+            bot.breakCooldown = 14 + Math.random() * 16;
+            bot.state = 'idle'; bot.stateTimer = 1 + Math.random() * 2.4;
           }
         }
       }
@@ -3467,19 +2334,7 @@ function animate() {
       // Sesekali belok di tengah jalan tanpa berhenti: bias arah diganti,
       // dan kadang titik tujuan digeser menyamping (serong) dari jalur awal.
       bot.belokTimer -= dt;
-      if (bot.tujuanPerintah) {
-        bot.target.set(bot.tujuanPerintah.x, 0, bot.tujuanPerintah.z);
-        bot.belokBias = 0;
-        const jarakTujuan = Math.hypot(
-          bot.tujuanPerintah.x - bot.group.position.x,
-          bot.tujuanPerintah.z - bot.group.position.z);
-        if (jarakTujuan < 0.45 || performance.now() > bot.tujuanPerintah.batas) {
-          const selesaiTujuan = bot.tujuanPerintah.selesai;
-          bot.tujuanPerintah = null;
-          bot.state = 'idle'; bot.stateTimer = 1.4; bot.mauLari = false;
-          selesaiTujuan();
-        }
-      } else if (bot.belokTimer <= 0) {
+      if (bot.belokTimer <= 0) {
         bot.belokTimer = 1.1 + Math.random() * 2.4;
         bot.belokBias = (Math.random() * 2 - 1) * 0.48;
         if (Math.random() < 0.4) {
@@ -3711,26 +2566,11 @@ function animate() {
         `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - ${geserY}px))`;
       elemen.style.visibility = 'visible';
     };
+    if (museBot) proyeksiBot(museBot, 1.94 - museBot.sneakBlend * 0.3, museBot.namaEl, 0);
     for (const bot of bots) {
-      const jarakNama = Math.hypot(player.position.x - bot.group.position.x,
-        player.position.z - bot.group.position.z);
-      if (bot.namaEl) {
-        if (jarakNama < 20 || bot.isMuse) {
-          proyeksiBot(bot, 1.94 - bot.sneakBlend * 0.3, bot.namaEl, 0);
-        } else bot.namaEl.style.visibility = 'hidden';
-      }
       if (bot.bubbleTimer > 0) {
         proyeksiBot(bot, 2.3 - bot.sneakBlend * 0.3, bot.bubbleEl, 14);
       }
-    }
-    for (const avatar of pemainLain.values()) {
-      const pos = avatar.grup.position.clone()
-        .add(new THREE.Vector3(0, 2.05, 0)).project(camera);
-      if (pos.z < 1) {
-        avatar.namaEl.style.transform =
-          `translate3d(${(pos.x * 0.5 + 0.5) * innerWidth}px, ${(-pos.y * 0.5 + 0.5) * innerHeight}px, 0) translate(-50%,-100%)`;
-        avatar.namaEl.style.visibility = 'visible';
-      } else avatar.namaEl.style.visibility = 'hidden';
     }
   }
 
@@ -3794,7 +2634,7 @@ function animate() {
       targetBlock.userData.posisiAwal.x + (Math.random() - 0.5) * goyang,
       targetBlock.userData.posisiAwal.y + (Math.random() - 0.5) * goyang,
       targetBlock.userData.posisiAwal.z + (Math.random() - 0.5) * goyang);
-    if (breakProgress >= 1) hancurkanBlok(targetBlock, { simpan: true, olehPlayer: true });
+    if (breakProgress >= 1) hancurkanBlok(targetBlock);
   } else if (breakTarget) {
     breakTarget.position.copy(breakTarget.userData.posisiAwal);
     if (!punchHeld) { breakProgress = 0; breakTarget = null; }
@@ -3820,13 +2660,8 @@ function animate() {
     const a = placingAnims[i];
     a.t += dt / 0.22;
     const k = Math.min(a.t, 1);
-    const faktor = 0.55 + 0.45 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.06;
-    if (a.skalaAwal) a.mesh.scale.copy(a.skalaAwal).multiplyScalar(faktor);
-    else a.mesh.scale.setScalar(faktor);
-    if (k >= 1) {
-      if (a.skalaAwal) a.mesh.scale.copy(a.skalaAwal); else a.mesh.scale.setScalar(1);
-      placingAnims.splice(i, 1);
-    }
+    a.mesh.scale.setScalar(0.55 + 0.45 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.06);
+    if (k >= 1) { a.mesh.scale.setScalar(1); placingAnims.splice(i, 1); }
   }
   // Partikel beterbangan lalu jatuh dan hilang.
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -3845,14 +2680,8 @@ function animate() {
     }
   }
 
-  perbaruiJejakDebu(dt, moving);
-  perbaruiPemainLain(dt);
-  // Bayangan mengikuti player, arah matahari mengikuti siklus hari.
-  const sudutMatahari = (waktuDunia - 0.25) * Math.PI * 2;
-  sun.position.set(
-    player.position.x + Math.cos(sudutMatahari) * 18,
-    Math.max(Math.sin(sudutMatahari), 0.12) * 22 + 4,
-    player.position.z + 8);
+  // Bayangan mengikuti player agar tetap tajam di map 48x48.
+  sun.position.set(player.position.x + 8, 14, player.position.z + 6);
   sun.target.position.set(player.position.x, 0, player.position.z);
   sun.target.updateMatrixWorld();
   renderer.render(scene, camera);
