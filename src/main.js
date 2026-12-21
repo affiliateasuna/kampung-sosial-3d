@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI } from './items.js?v=202612212119';
+import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI, tabrakUntuk } from './items.js?v=202612212155';
 
 // ---------- Renderer / Scene ----------
 const canvas = document.getElementById('game');
@@ -509,6 +509,9 @@ const ARAH_SISI = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 // sisi yang menempel blok sejenis = sambung (menyatu), sisanya luar/atas.
 function segarkanTeksturBlok(mesh) {
   if (!mesh) return;
+  // Blok non-kotak memakai material bentuknya sendiri, tanpa tekstur
+  // sambung antar blok.
+  if (mesh.userData.bentuk && mesh.userData.bentuk !== 'kubus') return;
   const { jenis } = mesh.userData;
   const { x, y, z } = mesh.userData.posisiAwal;
   const v = varianBlok(x, y, z);
@@ -520,7 +523,7 @@ function segarkanTeksturBlok(mesh) {
   const bawahSejenis = sejenis(0, -1, 0);
   const sampingSejenis = sejenis(1,0,0) || sejenis(-1,0,0) || sejenis(0,0,1) || sejenis(0,0,-1);
   const terhubung = atasSejenis || bawahSejenis || sampingSejenis;
-  mesh.material = ARAH_SISI.map(([dx, dy, dz], i) => {
+  (mesh.userData.meshKubus || mesh).material = ARAH_SISI.map(([dx, dy, dz], i) => {
     const menempel = sejenis(dx, dy, dz);
     if (i === 2) return bahanBlok(jenis, terhubung ? 'atasSambung' : 'atas', v);
     if (i === 3) return bahanBlok(jenis, 'sambung', v);
@@ -539,14 +542,132 @@ function segarkanTetanggaBlok(x, y, z) {
     segarkanTeksturBlok(blocks.get(kunciBlok(x + dx, y + dy, z + dz)));
   }
 }
-function tambahBlok(jenis, x, y, z, animasi = false) {
+// ---------- Bentuk blok non-kotak (21 Des 2026) ----------
+// Keluarga yang di Minecraft memang bukan kubus dibuat sesuai
+// bentuknya: pagar tiang+palang menyambung ke tetangga, pintu panel
+// tipis setinggi 1,9, panel kaca lembaran tipis, karpet tipis di
+// lantai, kasur rendah berbantal, spanduk bertiang, lentera kecil
+// tergantung. Geometri kotak di-cache dan dipakai bersama agar ringan
+// di HP. orientasi 0 = lembaran membentang sumbu x, 1 = sumbu z.
+const geoKotakCache = new Map();
+function geoKotak(sx, sy, sz) {
+  const kunci = `${sx},${sy},${sz}`;
+  if (!geoKotakCache.has(kunci)) {
+    geoKotakCache.set(kunci, new THREE.BoxGeometry(sx, sy, sz));
+  }
+  return geoKotakCache.get(kunci);
+}
+const bahanGelap = new THREE.MeshLambertMaterial({ color: 0x3a3a3e });
+const bahanPutih = new THREE.MeshLambertMaterial({ color: 0xf4f0e8 });
+function bagianBlok(grup, sx, sy, sz, x, y, z, bahan) {
+  const m = new THREE.Mesh(geoKotak(sx, sy, sz), bahan);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  grup.add(m);
+  return m;
+}
+function buatBentukBlok(jenis, orientasi = 0, bahanPaksa = null) {
+  const def = BLOCK_TYPES[jenis];
+  const bentuk = def.bentuk || 'kubus';
+  const bahan = bahanPaksa || bahanBlok(jenis, 'luar', 0);
+  const g = new THREE.Group();
+  if (bentuk === 'kubus') {
+    const m = new THREE.Mesh(blockGeo, bahan);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    g.userData.meshKubus = m;
+  } else if (bentuk === 'pagar') {
+    bagianBlok(g, 0.26, 1, 0.26, 0, 0, 0, bahan); // tiang tengah
+    bagianBlok(g, 0.34, 0.1, 0.34, 0, 0.5, 0, bahan); // tutup tiang
+    // Empat lengan palang, ditampilkan hanya ke arah tetangga yang
+    // bisa disambung (pagar lain atau blok kubus), seperti Minecraft.
+    g.userData.lenganPagar = {};
+    for (const [nama, putar] of [['px', 0], ['pz', -Math.PI / 2],
+        ['nx', Math.PI], ['nz', Math.PI / 2]]) {
+      const lengan = new THREE.Group();
+      lengan.rotation.y = putar;
+      bagianBlok(lengan, 0.42, 0.14, 0.1, 0.3, 0.22, 0, bahan);
+      bagianBlok(lengan, 0.42, 0.14, 0.1, 0.3, -0.18, 0, bahan);
+      lengan.visible = false;
+      g.add(lengan);
+      g.userData.lenganPagar[nama] = lengan;
+    }
+  } else if (bentuk === 'pintu') {
+    bagianBlok(g, 0.92, 1.9, 0.16, 0, 0.45, 0, bahan);
+    bagianBlok(g, 0.09, 0.09, 0.1, 0.32, 0.3, 0.12, bahanPaksa || bahanGelap);
+    g.rotation.y = orientasi * Math.PI / 2;
+  } else if (bentuk === 'panel') {
+    bagianBlok(g, 1, 1, 0.1, 0, 0, 0, bahan);
+    bagianBlok(g, 1, 0.09, 0.16, 0, 0.46, 0, bahan);
+    bagianBlok(g, 1, 0.09, 0.16, 0, -0.46, 0, bahan);
+    g.rotation.y = orientasi * Math.PI / 2;
+  } else if (bentuk === 'karpet') {
+    bagianBlok(g, 1, 0.07, 1, 0, -0.465, 0, bahan);
+  } else if (bentuk === 'kasur') {
+    bagianBlok(g, 1, 0.5, 1, 0, -0.25, 0, bahan);
+    bagianBlok(g, 0.8, 0.14, 0.34, 0, 0.05, -0.28, bahanPaksa || bahanPutih);
+    g.rotation.y = orientasi * Math.PI / 2;
+  } else if (bentuk === 'spanduk') {
+    bagianBlok(g, 0.08, 1, 0.08, 0, 0, -0.02, bahanPaksa || bahanGelap);
+    bagianBlok(g, 0.84, 0.07, 0.07, 0, 0.47, 0.02, bahanPaksa || bahanGelap);
+    bagianBlok(g, 0.72, 0.9, 0.06, 0, -0.02, 0.08, bahan);
+    g.rotation.y = orientasi * Math.PI / 2;
+  } else if (bentuk === 'lentera') {
+    bagianBlok(g, 0.42, 0.5, 0.42, 0, -0.03, 0, bahan);
+    bagianBlok(g, 0.52, 0.09, 0.52, 0, 0.27, 0, bahanPaksa || bahanGelap);
+    bagianBlok(g, 0.46, 0.07, 0.46, 0, -0.3, 0, bahanPaksa || bahanGelap);
+    bagianBlok(g, 0.06, 0.2, 0.06, 0, 0.4, 0, bahanPaksa || bahanGelap);
+  }
+  return g;
+}
+// Pagar menyambung ke pagar lain dan blok kubus di sisi yang sama.
+function segarkanBentukBlok(mesh) {
+  if (!mesh || mesh.userData.bentuk !== 'pagar') return;
+  const { x, y, z } = mesh.userData.posisiAwal;
+  const bisaSambung = (dx, dz) => {
+    const t = blocks.get(kunciBlok(x + dx, y, z + dz));
+    return !!(t && (t.userData.bentuk === 'pagar' || t.userData.bentuk === 'kubus'));
+  };
+  const lengan = mesh.userData.lenganPagar;
+  if (!lengan) return;
+  lengan.px.visible = bisaSambung(1, 0);
+  lengan.nx.visible = bisaSambung(-1, 0);
+  lengan.pz.visible = bisaSambung(0, 1);
+  lengan.nz.visible = bisaSambung(0, -1);
+}
+function segarkanBentukTetangga(x, y, z) {
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    segarkanBentukBlok(blocks.get(kunciBlok(x + dx, y, z + dz)));
+  }
+}
+// Raycaster Three.js tetap mengenai mesh tak terlihat (lengan pagar
+// yang sedang disembunyikan), jadi hasil raycast disaring manual.
+function hitTerlihat(hit) {
+  let o = hit.object;
+  while (o) { if (!o.visible) return false; o = o.parent; }
+  return true;
+}
+// Orientasi lembaran mengikuti arah hadap player saat memasang:
+// menghadap sumbu z = lembaran membentang x (0), menghadap sumbu x = 1.
+function orientasiPasang() {
+  return Math.abs(Math.sin(facing)) > Math.abs(Math.cos(facing)) ? 1 : 0;
+}
+function tambahBlok(jenis, x, y, z, animasi = false, orientasi = 0) {
   const kunci = kunciBlok(x, y, z);
   if (blocks.has(kunci)) return null;
-  const mesh = new THREE.Mesh(blockGeo, bahanBlok(jenis, 'luar', 0));
+  const def = BLOCK_TYPES[jenis];
+  const mesh = buatBentukBlok(jenis, orientasi);
   mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.userData = { isBlock: true, jenis, kunci, posisiAwal: new THREE.Vector3(x, y, z) };
+  mesh.userData = {
+    ...mesh.userData,
+    isBlock: true, jenis, kunci,
+    posisiAwal: new THREE.Vector3(x, y, z),
+    orientasi, bentuk: def.bentuk || 'kubus',
+    tabrak: tabrakUntuk(def.bentuk, orientasi)
+  };
+  mesh.traverse(o => { if (o.isMesh) o.userData.blokInduk = mesh; });
   scene.add(mesh);
   blocks.set(kunci, mesh);
   for (const portal of [...portals]) {
@@ -554,6 +675,8 @@ function tambahBlok(jenis, x, y, z, animasi = false) {
   }
   segarkanTeksturBlok(mesh);
   segarkanTetanggaBlok(x, y, z);
+  segarkanBentukBlok(mesh);
+  segarkanBentukTetangga(x, y, z);
   if (animasi) { mesh.scale.setScalar(0.55); placingAnims.push({ mesh, t: 0 }); }
   return mesh;
 }
@@ -599,30 +722,59 @@ function bahanHologram(jenis) {
   return hologramBahan[jenis];
 }
 const hologram = new THREE.Group();
-const hologramIsi = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.98, 0.98),
-  bahanHologram('tanah'));
-hologramIsi.renderOrder = 5;
+let hologramIsi = null; // grup bentuk blok yang akan dipasang
 const hologramTepi = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
   new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
 hologramTepi.renderOrder = 6;
-hologram.add(hologramIsi, hologramTepi);
+hologram.add(hologramTepi);
 hologram.visible = false;
 scene.add(hologram);
-let hologramJenis = 'tanah';
+let hologramJenis = null;
+let hologramOrientasi = -1;
+// Hologram mengikuti bentuk + orientasi blok yang akan dipasang.
+function segarkanHologram(jenis, orientasi) {
+  if (jenis === hologramJenis && orientasi === hologramOrientasi) return;
+  hologramJenis = jenis;
+  hologramOrientasi = orientasi;
+  if (hologramIsi) hologram.remove(hologramIsi);
+  hologramIsi = buatBentukBlok(jenis, orientasi, bahanHologram(jenis)[0]);
+  if (BLOCK_TYPES[jenis].bentuk === 'kubus' && hologramIsi.userData.meshKubus) {
+    hologramIsi.userData.meshKubus.material = bahanHologram(jenis);
+    hologramIsi.userData.meshKubus.scale.setScalar(0.98);
+  }
+  if (hologramIsi.userData.lenganPagar) {
+    Object.values(hologramIsi.userData.lenganPagar)
+      .forEach(lengan => { lengan.visible = true; });
+  }
+  hologramIsi.traverse(o => {
+    if (o.isMesh) { o.renderOrder = 5; o.castShadow = false; o.receiveShadow = false; }
+  });
+  hologram.add(hologramIsi);
+  const t = tabrakUntuk(BLOCK_TYPES[jenis].bentuk, orientasi);
+  hologramTepi.scale.set(t.hx * 2, t.y1 - t.y0, t.hz * 2);
+  hologramTepi.position.y = (t.y0 + t.y1) / 2;
+}
 const JARAK_PASANG = 7.5; // jangkauan pasang dari mata player (blok)
 
-// Sel tujuan pasang valid? Di dalam map, belum terisi, tidak menembus
-// badan player (sel tepat di bawah kaki saat melompat tetap boleh
-// karena atasnya tidak melewati telapak +0,03).
-function selPasangValid(x, y, z) {
+// Sel tujuan pasang valid? Di dalam map, belum terisi, kotak tabrakan
+// bentuknya tidak menembus badan player (sel tepat di bawah kaki saat
+// melompat tetap boleh, karpet tipis di kaki juga boleh). Pintu
+// setinggi 1,9 butuh sel di atasnya kosong, dan blok tidak boleh
+// dipasang menembus bagian atas pintu.
+function selPasangValid(x, y, z, jenis = itemAktifBlok()) {
   if (Math.abs(x - originDimensi()) > BUILD_BOUND || Math.abs(z) > BUILD_BOUND) return false;
   if (y < 0.5 || y > BUILD_MAX_Y) return false;
   if (blocks.has(kunciBlok(x, y, z))) return false;
-  if (Math.abs(x - player.position.x) < BADAN_R + 0.5
-      && Math.abs(z - player.position.z) < BADAN_R + 0.5
-      && y - 0.5 < player.position.y + BADAN_TINGGI
-      && y + 0.5 > player.position.y + 0.03) return false;
+  const bawah = blocks.get(kunciBlok(x, y - 1, z));
+  if (bawah && bawah.userData.bentuk === 'pintu') return false;
+  const bentuk = jenis && BLOCK_TYPES[jenis] ? BLOCK_TYPES[jenis].bentuk : 'kubus';
+  if (bentuk === 'pintu' && blocks.has(kunciBlok(x, y + 1, z))) return false;
+  const t = tabrakUntuk(bentuk, orientasiPasang());
+  if (Math.abs(x - player.position.x) < BADAN_R + t.hx
+      && Math.abs(z - player.position.z) < BADAN_R + t.hz
+      && y + t.y0 < player.position.y + BADAN_TINGGI
+      && y + t.y1 > player.position.y + 0.1) return false;
   return true;
 }
 // Tile tujuan pasang mengikuti arah pandang kamera (tengah layar):
@@ -642,7 +794,8 @@ function hitungSelPasang() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   raycaster.far = 40;
   const hits = raycaster.intersectObjects(
-    [...blocks.values(), ground, ...(groundNether ? [groundNether] : [])], false);
+    [...blocks.values(), ground, ...(groundNether ? [groundNether] : [])], true)
+    .filter(hitTerlihat);
   if (!hits.length) return null;
   const hit = hits[0];
   let x, y, z;
@@ -652,10 +805,11 @@ function hitungSelPasang() {
     y = 0.5;
   } else {
     if (!hit.face) return null;
+    const induk = hit.object.userData.blokInduk || hit.object;
     const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    x = hit.object.position.x + Math.round(n.x);
-    y = hit.object.position.y + Math.round(n.y);
-    z = hit.object.position.z + Math.round(n.z);
+    x = induk.position.x + Math.round(n.x);
+    y = induk.position.y + Math.round(n.y);
+    z = induk.position.z + Math.round(n.z);
   }
   const mata = new THREE.Vector3(player.position.x,
     player.position.y + 1.58, player.position.z);
@@ -718,6 +872,8 @@ function hancurkanBlok(mesh) {
     if (portal.frameKeys.includes(mesh.userData.kunci)) matikanPortal(portal, 'rangka');
   }
   segarkanTetanggaBlok(mesh.userData.posisiAwal.x,
+    mesh.userData.posisiAwal.y, mesh.userData.posisiAwal.z);
+  segarkanBentukTetangga(mesh.userData.posisiAwal.x,
     mesh.userData.posisiAwal.y, mesh.userData.posisiAwal.z);
   scene.remove(mesh);
   if (targetBlock === mesh) { targetBlock = null; targetHit = null; }
@@ -841,22 +997,28 @@ const BADAN_R = 0.32;
 const BADAN_TINGGI = 1.8;
 function blokBertabrakan(px, py, pz) {
   for (const mesh of blocks.values()) {
+    const t = mesh.userData.tabrak;
+    if (t.tembus) continue; // karpet tidak menghalangi jalan
     const b = mesh.userData.posisiAwal;
-    if (Math.abs(px - b.x) < BADAN_R + 0.5
-        && Math.abs(pz - b.z) < BADAN_R + 0.5
-        && py < b.y + 0.5 && py + BADAN_TINGGI > b.y - 0.5) return mesh;
+    if (Math.abs(px - b.x) < BADAN_R + t.hx
+        && Math.abs(pz - b.z) < BADAN_R + t.hz
+        && py < b.y + t.y1 && py + BADAN_TINGGI > b.y + t.y0) return mesh;
   }
   return null;
 }
 // Tinggi pijakan di bawah titik (x,z) untuk kaki setinggi py:
 // permukaan blok tertinggi yang tidak di atas kaki, atau tanah 0.
+// Karpet tipis boleh dinaiki melangkah (pijakan sampai 0,3 di atas
+// kaki) agar tidak tersangkut saat berjalan di atasnya.
 function tinggiPijakan(px, py, pz) {
   let pijakan = 0;
   for (const mesh of blocks.values()) {
+    const t = mesh.userData.tabrak;
     const b = mesh.userData.posisiAwal;
-    if (Math.abs(px - b.x) < BADAN_R + 0.5 && Math.abs(pz - b.z) < BADAN_R + 0.5) {
-      const atas = b.y + 0.5;
-      if (atas <= py + 0.02 && atas > pijakan) pijakan = atas;
+    if (Math.abs(px - b.x) < BADAN_R + t.hx && Math.abs(pz - b.z) < BADAN_R + t.hz) {
+      const atas = b.y + t.y1;
+      const batasNaik = t.tembus ? 0.3 : 0.02;
+      if (atas <= py + batasNaik && atas > pijakan) pijakan = atas;
     }
   }
   return pijakan;
@@ -1010,6 +1172,9 @@ async function loadCharacter(kind) {
     // Grup jongkok dibuat TERAKHIR agar pivot mata/mulut ikut terbawa
     // ke badan atas dan tetap di kepala, bukan jatuh ke baju.
     grupAtas = buatGrupAtas(model, limbs.legL, limbs.legR);
+    if (limbs.armR) limbs.armR.add(peganganPlayer);
+    peganganId = undefined;
+    segarkanPegangan();
     player.add(model);
   } catch (e) {
     console.error('Gagal memuat karakter', e);
@@ -1017,6 +1182,96 @@ async function loadCharacter(kind) {
     return;
   }
   loading.classList.add('hidden');
+}
+
+// ---------- Item di tangan (21 Des 2026) ----------
+// Slot hotbar terpilih dipegang tangan kanan player: blok tampil
+// sebagai miniatur bentuknya, alat tampil bentuk alatnya, slot
+// kosong tangan kosong. Ikut ayunan punch/pasang yang sudah ada,
+// terlihat di orang ketiga, bayangan POV, dan POV (lenganPov).
+const bahanGagang = new THREE.MeshLambertMaterial({ color: 0x8a6a42 });
+function buatBentukAlat(def) {
+  const g = new THREE.Group();
+  const bahan = new THREE.MeshLambertMaterial({
+    color: parseInt(def.warna.slice(1), 16) });
+  if (def.alat === 'flint') {
+    bagianBlok(g, 0.2, 0.27, 0.11, -0.05, 0.1, 0, bahan);
+    bagianBlok(g, 0.16, 0.21, 0.1, 0.13, 0.02, 0.05, bahanGelap);
+    const percik = new THREE.MeshLambertMaterial({
+      color: 0xff8c1a, emissive: 0xff6a00, emissiveIntensity: 0.8 });
+    bagianBlok(g, 0.07, 0.07, 0.07, 0.05, 0.3, 0.08, percik);
+    return g;
+  }
+  bagianBlok(g, 0.07, 0.62, 0.07, 0, 0.08, 0, bahanGagang); // gagang
+  if (def.alat === 'beliung') {
+    bagianBlok(g, 0.54, 0.09, 0.09, 0, 0.42, 0, bahan);
+    const ujungL = bagianBlok(g, 0.2, 0.08, 0.08, -0.32, 0.34, 0, bahan);
+    ujungL.rotation.z = 0.65;
+    const ujungR = bagianBlok(g, 0.2, 0.08, 0.08, 0.32, 0.34, 0, bahan);
+    ujungR.rotation.z = -0.65;
+  } else if (def.alat === 'kapak') {
+    bagianBlok(g, 0.3, 0.36, 0.06, 0.17, 0.36, 0, bahan);
+    bagianBlok(g, 0.12, 0.12, 0.1, 0, 0.42, 0, bahan);
+  } else if (def.alat === 'sekop') {
+    bagianBlok(g, 0.25, 0.32, 0.05, 0, 0.52, 0, bahan);
+  } else if (def.alat === 'pedang') {
+    bagianBlok(g, 0.1, 0.68, 0.04, 0, 0.58, 0, bahan);
+    bagianBlok(g, 0.32, 0.07, 0.1, 0, 0.22, 0, bahanGelap);
+  } else if (def.alat === 'cangkul') {
+    bagianBlok(g, 0.36, 0.08, 0.08, 0.13, 0.42, 0, bahan);
+    bagianBlok(g, 0.08, 0.24, 0.06, 0.28, 0.3, 0, bahan);
+  }
+  g.rotation.x = -0.45; // condong ke depan seperti dipegang siap pakai
+  return g;
+}
+const SKALA_PEGANGAN = {
+  kubus: 0.34, pagar: 0.42, pintu: 0.3, panel: 0.38,
+  karpet: 0.44, kasur: 0.38, spanduk: 0.36, lentera: 0.52
+};
+function buatPegangan(id) {
+  if (!id || !ITEM_BY_ID[id]) return null;
+  const def = ITEM_BY_ID[id];
+  let isi;
+  if (def.blok) {
+    isi = buatBentukBlok(id, 0);
+    if (isi.userData.lenganPagar) {
+      Object.values(isi.userData.lenganPagar)
+        .forEach(lengan => { lengan.visible = true; });
+    }
+    isi.scale.setScalar(SKALA_PEGANGAN[def.bentuk] || 0.34);
+    isi.rotation.y = 0.45;
+    isi.position.y = 0.04;
+  } else {
+    isi = buatBentukAlat(def);
+    isi.scale.setScalar(0.85);
+  }
+  isi.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.userData.lenganPov = true; // tetap terlihat saat POV
+      o.userData.matAsli = o.material;
+    }
+  });
+  return isi;
+}
+// Ujung tangan kanan relatif pivot bahu: lengan berakhir y=-0,71.
+const peganganPlayer = new THREE.Group();
+peganganPlayer.position.set(0, -0.74, 0.1);
+let peganganId = undefined;
+function segarkanPegangan() {
+  const id = itemAktifId();
+  if (id === peganganId) return;
+  peganganId = id;
+  peganganPlayer.clear();
+  const isi = buatPegangan(id);
+  if (isi) peganganPlayer.add(isi);
+}
+function segarkanPeganganBot(bot, id) {
+  if (!bot.pegangan || bot.peganganId === id) return;
+  bot.peganganId = id;
+  bot.pegangan.clear();
+  const isi = buatPegangan(id);
+  if (isi) bot.pegangan.add(isi);
 }
 
 // ---------- Kamera orbit (drag) + zoom, zoom sangat dekat = POV ----------
@@ -1245,7 +1500,7 @@ function pasangBlok() {
     if (!grounded && camPitch > 0.18 && velY > 0) pasangBawahTimer = 0.45;
     return;
   }
-  if (tambahBlok(jenis, sel.x, sel.y, sel.z, true)) {
+  if (tambahBlok(jenis, sel.x, sel.y, sel.z, true, orientasiPasang())) {
     placeCooldown = 0.24;
     mainkanSuaraBlok(jenis, 'Pasang', { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
   }
@@ -1851,7 +2106,7 @@ function pilihSlot(i) {
   // Tombol aksi berubah mengikuti item: tangan, api, alat, atau blok.
   const def = defAktif();
   btnPunch.innerHTML = !def
-    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612212119" alt="" draggable="false">'
+    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612212155" alt="" draggable="false">'
     : def.id === 'flint'
       ? '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3-2.5 4.5-2.5 7a4.5 4.5 0 0 0 9 0c0-1.5-.5-2.8-1.5-4-.3 1.2-1 2-2 2.5C15.3 6 14 4.3 12 3z"/><path d="M9.5 21a4.8 4.8 0 0 1-4-4.7c0-2 1-3.6 2.3-5 .2 1 .8 1.8 1.7 2.3"/></svg>'
       : `<img class="ikon-aksi ikon-item-aksi" src="${ikonItem(def.id)}" alt="" draggable="false">`;
@@ -1861,6 +2116,7 @@ function pilihSlot(i) {
   breakProgress = 0;
   breakTarget = null;
   crackOverlay.visible = false;
+  segarkanPegangan(); // item terpilih langsung tampil di tangan kanan
 }
 hotbarEl.addEventListener('pointerdown', e => {
   const el = e.target.closest('.hotbar-slot');
@@ -2773,6 +3029,11 @@ async function spawnBot(kind) {
       sapaTimer: 16 + Math.random() * 18
     };
     bot.grupAtas = buatGrupAtas(botModel, bot.legL, bot.legR);
+    // NPC ikut memegang blok saat membangun dan beliung saat menghancurkan.
+    bot.pegangan = new THREE.Group();
+    bot.pegangan.position.set(0, -0.74, 0.1);
+    bot.peganganId = undefined;
+    if (bot.armR) bot.armR.add(bot.pegangan);
     bot.group.position.set(spawnX, player.position.y, spawnZ);
     bot.group.rotation.y = spawnFacing;
     bot.group.add(botModel);
@@ -3141,7 +3402,7 @@ function animate() {
     if (velY > 0) { // naik: kepala mentok bawah blok
       const mentok = blokBertabrakan(player.position.x, player.position.y, player.position.z);
       if (mentok) {
-        player.position.y = mentok.userData.posisiAwal.y - 0.5 - BADAN_TINGGI;
+        player.position.y = mentok.userData.posisiAwal.y + mentok.userData.tabrak.y0 - BADAN_TINGGI;
         velY = 0;
       }
     } else if (player.position.y <= pijakan) {
@@ -3436,7 +3697,7 @@ function animate() {
         bot.group.position.z = THREE.MathUtils.clamp(bot.group.position.z, -BOUND, BOUND);
         if (terhalang) {
           const depan = blokDiDepanNPC(bot);
-          const tinggiDepan = depan ? depan.userData.posisiAwal.y + 0.5 : 0;
+          const tinggiDepan = depan ? depan.userData.posisiAwal.y + depan.userData.tabrak.y1 : 0;
           if (depan && bot.grounded && tinggiDepan - bot.group.position.y <= 1.05) {
             lompatBot(bot); // merasakan blok 1 tingkat: lompat naik ke atasnya
           } else if (depan && bot.breakCooldown <= 0 && Math.random() < 0.3 && blocks.size > 3) {
@@ -3460,7 +3721,7 @@ function animate() {
       bot.group.position.y += bot.velY * dt;
       if (bot.velY > 0) {
         const mentok = blokBertabrakan(bot.group.position.x, bot.group.position.y, bot.group.position.z);
-        if (mentok) { bot.group.position.y = mentok.userData.posisiAwal.y - 0.5 - BADAN_TINGGI; bot.velY = 0; }
+        if (mentok) { bot.group.position.y = mentok.userData.posisiAwal.y + mentok.userData.tabrak.y0 - BADAN_TINGGI; bot.velY = 0; }
       } else if (bot.group.position.y <= pijakanBot) {
         bot.group.position.y = pijakanBot; bot.velY = 0; bot.grounded = true;
       }
@@ -3498,6 +3759,9 @@ function animate() {
       bot.armR.rotation.x = THREE.MathUtils.lerp(bot.armR.rotation.x, -1.3, botPunchEnv);
       bot.armR.rotation.z = -0.1 * botPunchEnv;
     }
+    segarkanPeganganBot(bot, bot.state === 'build' && bot.buildPlan
+      ? (bot.buildPlan[bot.buildIndex]?.jenis || null)
+      : bot.state === 'break' ? 'beliung-batu' : null);
     bot.model.rotation.y = 0;
     bot.model.position.z = 0;
     bot.model.position.y = bot.moveBlend > 0.02
@@ -3666,28 +3930,29 @@ function animate() {
   if (started) {
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
     raycaster.far = 14;
-    const hits = raycaster.intersectObjects([...blocks.values()], false);
+    const hits = raycaster.intersectObjects([...blocks.values()], true).filter(hitTerlihat);
     const hit = hits.find(h => h.distance <= (povActive ? 5.5 : camDist + 5));
-    targetBlock = hit ? hit.object : null;
+    targetBlock = hit ? (hit.object.userData.blokInduk || hit.object) : null;
     targetHit = hit || null;
   } else {
     targetBlock = null;
     targetHit = null;
   }
   if (targetBlock) {
+    // Sorotan mengikuti kotak bentuk blok (pagar tinggi, karpet tipis).
+    const t = targetBlock.userData.tabrak;
     highlight.visible = true;
-    highlight.position.copy(targetBlock.position);
+    highlight.position.copy(targetBlock.userData.posisiAwal);
+    highlight.position.y += (t.y0 + t.y1) / 2;
+    highlight.scale.set(t.hx * 2, t.y1 - t.y0, t.hz * 2);
   } else {
     highlight.visible = false;
   }
-  // Hologram tile tujuan pasang (slot blok saja, posisi valid saja).
+  // Hologram tile tujuan pasang (slot blok saja, posisi valid saja),
+  // bentuk dan orientasinya sama dengan blok yang akan dipasang.
   const selHologram = started && !pausedPortrait ? hitungSelPasang() : null;
   if (selHologram) {
-    const jenisHologram = itemAktifBlok();
-    if (jenisHologram !== hologramJenis) {
-      hologramJenis = jenisHologram;
-      hologramIsi.material = bahanHologram(jenisHologram);
-    }
+    segarkanHologram(itemAktifBlok(), orientasiPasang());
     hologram.position.set(selHologram.x, selHologram.y, selHologram.z);
     hologram.visible = true;
   } else {
@@ -3718,6 +3983,9 @@ function animate() {
     crackOverlay.material.map = crackTextures[tahap];
     crackOverlay.material.needsUpdate = true;
     crackOverlay.position.copy(breakTarget.userData.posisiAwal);
+    const tc = breakTarget.userData.tabrak;
+    crackOverlay.position.y += (tc.y0 + tc.y1) / 2;
+    crackOverlay.scale.set(tc.hx * 2, tc.y1 - tc.y0, tc.hz * 2);
     crackOverlay.visible = true;
   } else {
     crackOverlay.visible = false;

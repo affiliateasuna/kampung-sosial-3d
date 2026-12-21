@@ -13,6 +13,37 @@ export const KATEGORI = [
   { id: 'alat', nama: 'Alat & Lainnya' }
 ];
 
+// Bentuk fisik blok: keluarga yang di Minecraft memang bukan kubus
+// dibuat sesuai bentuknya (pagar seperti pagar, panel kaca lembaran
+// tipis, karpet tipis di lantai, dst). Sisanya kubus penuh.
+const BENTUK_DARI_POLA = {
+  pagar: 'pagar', pintu: 'pintu', 'panel-kaca': 'panel',
+  karpet: 'karpet', kasur: 'kasur', spanduk: 'spanduk',
+  lentera: 'lentera'
+};
+// Kotak tabrakan per bentuk, relatif pusat sel blok (sel 1x1x1,
+// dasar sel di y=-0.5): hx/hz setengah lebar, y0 dasar, y1 puncak.
+// orientasi 0 = lembaran membentang sumbu x (tipis di z),
+// orientasi 1 = membentang sumbu z (tipis di x).
+export const BENTUK_BLOK = {
+  kubus:   { hx: 0.5,  hz: 0.5,  y0: -0.5,  y1: 0.5 },
+  // Pagar: tabrakan selebar blok dan 1,5 tinggi seperti Minecraft,
+  // jadi tidak bisa dilompati begitu saja.
+  pagar:   { hx: 0.5,  hz: 0.5,  y0: -0.5,  y1: 1.0 },
+  pintu:   { hx: 0.5,  hz: 0.11, y0: -0.5,  y1: 1.4, lembaran: true },
+  panel:   { hx: 0.5,  hz: 0.09, y0: -0.5,  y1: 0.5, lembaran: true },
+  // Karpet: tidak menghalangi jalan, hanya pijakan tipis 0,07.
+  karpet:  { hx: 0.5,  hz: 0.5,  y0: -0.5,  y1: -0.43, tembus: true },
+  kasur:   { hx: 0.5,  hz: 0.5,  y0: -0.5,  y1: 0.06 },
+  spanduk: { hx: 0.42, hz: 0.1,  y0: -0.5,  y1: 0.5, lembaran: true },
+  lentera: { hx: 0.24, hz: 0.24, y0: -0.28, y1: 0.34 }
+};
+export function tabrakUntuk(bentuk, orientasi = 0) {
+  const b = BENTUK_BLOK[bentuk] || BENTUK_BLOK.kubus;
+  if (b.lembaran && orientasi === 1) return { ...b, hx: b.hz, hz: b.hx };
+  return b;
+}
+
 const items = [];
 const sudahAda = new Set();
 function tambah(id, nama, kategori, opsi = {}) {
@@ -20,6 +51,7 @@ function tambah(id, nama, kategori, opsi = {}) {
   sudahAda.add(id);
   items.push({
     id, nama, kategori,
+    bentuk: opsi.alat ? null : (BENTUK_DARI_POLA[opsi.pola] || 'kubus'),
     pola: opsi.pola || 'bintik',
     warna: opsi.warna || '#9ca3af',
     warna2: opsi.warna2 || null,

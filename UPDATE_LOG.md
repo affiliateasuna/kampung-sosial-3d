@@ -3,6 +3,39 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 21.56 WIB — Bentuk blok non-kotak + item di tangan
+- Haru menyetujui usulan asisten ("yes" 21.53 WIB): blok yang di
+  Minecraft memang bukan kotak sekarang dibuat sesuai bentuknya,
+  dan item slot hotbar terpilih dipegang di tangan kanan player.
+  Tangga dan slab menyusul tahap berikutnya.
+- 91 blok non-kotak dari katalog 500 item: pagar 12 jenis kayu +
+  perancah bambu (tiang + palang, lengan menyambung otomatis ke
+  pagar/blok kubus sebelah, tabrakan 1,5 tinggi seperti Minecraft
+  jadi tidak bisa dilompati), pintu 12 jenis kayu (panel tipis
+  setinggi 1,9 bergagang, belum bisa dibuka-tutup), panel kaca
+  16 warna (lembaran tipis transparan berbingkai), karpet 16 warna
+  (tipis di lantai, bisa diinjak tanpa tersangkut), tempat tidur
+  16 warna (rendah berbantal), spanduk 16 warna (kain bertiang),
+  blok lentera + lentera jiwa (kecil tergantung, tetap menyala).
+  Blok lain tetap kubus penuh. Rel, obor, dan tanaman memang belum
+  ada di katalog, jadi belum dibuatkan bentuknya.
+- Orientasi pintu/panel/spanduk/kasur mengikuti arah hadap player
+  saat dipasang. Hologram pasang, sorotan target, dan retakan
+  mengikuti bentuk bloknya. Tabrakan player/NPC per bentuk:
+  pagar tidak tembus, karpet tembus jalan tapi jadi pijakan tipis,
+  panel/pintu tipis sesuai lembarannya. Pintu butuh sel di atasnya
+  kosong dan blok tidak bisa dipasang menembus bagian atas pintu.
+- Item di tangan: blok tampil miniatur bentuknya, alat (beliung,
+  kapak, sekop, pedang, cangkul, flint and steel) tampil bentuk
+  alatnya, slot kosong tangan kosong. Ganti slot langsung ganti
+  pegangan, ikut ayunan punch/pasang, terlihat di orang ketiga,
+  bayangan, dan POV. NPC ikut memegang blok saat membangun dan
+  beliung saat menghancurkan blok.
+- Inventory 500 item, tas/hotbar, katalog, hotkey, info
+  desktop/mobile, login, gender terkunci, portal Nether, panel
+  menu, ikon tanpa emoji, layout control, dan grafik tidak diubah.
+  Geometri bentuk di-cache dan dipakai bersama agar ringan di HP.
+
 ## 21 Desember 2026, 21.41 WIB — Pembersihan berkas lama dari riwayat repo
 - Atas persetujuan Haru, berkas lama sisa versi undone yang sempat
   ikut ter-commit dibersihkan dari seluruh riwayat GitHub repo ini
