@@ -3,6 +3,12 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 21.41 WIB — Pembersihan berkas lama dari riwayat repo
+- Atas persetujuan Haru, berkas lama sisa versi undone yang sempat
+  ikut ter-commit dibersihkan dari seluruh riwayat GitHub repo ini
+  (dua commit terakhir ditulis ulang tanpa berkas itu, lalu
+  force-push). Isi game tidak berubah sama sekali.
+
 ## 21 Desember 2026, 21.19 WIB — Perbaikan panel Tas & Katalog
 - Dari screenshot HP Haru: baris tab kategori tertutup/terpotong di
   belakang kolom pencarian. Penyebabnya baris tab adalah flex item
