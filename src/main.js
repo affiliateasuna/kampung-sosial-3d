@@ -23,7 +23,8 @@ scene.fog = new THREE.Fog(0xaee2ff, 55, 125);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
 
 // Cahaya
-scene.add(new THREE.HemisphereLight(0xffffff, 0x7ec850, 0.95));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x7ec850, 0.95);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(8, 14, 6);
 sun.castShadow = true;
@@ -56,6 +57,13 @@ grid.material.opacity = 0.18;
 grid.position.y = 0.01;
 scene.add(grid);
 // Tepi map jelas: bingkai tipis mengelilingi area 48x48.
+// Dimensi: kampung di sekitar origin, Nether 200 unit ke timur dalam
+// scene yang sama (di luar jarak pandang kampung). Blok kedua dimensi
+// berbagi Map yang sama dengan koordinat absolut, jadi tidak tercampur.
+const NETHER_X = 200;
+let dimensi = 'kampung'; // 'kampung' | 'nether'
+let groundNether = null;
+const originDimensi = () => (dimensi === 'nether' ? NETHER_X : 0);
 const borderMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
 for (const [x, z, sx, sz] of [
   [0, -MAP / 2, MAP, 0.12], [0, MAP / 2, MAP, 0.12],
@@ -72,9 +80,12 @@ const BLOCK_TYPES = {
   batu: { nama: 'Batu', keras: 2.0, warna: 0x8b939e },
   kayu: { nama: 'Kayu', keras: 1.25, warna: 0xa16207 },
   // Obsidian: gelap keunguan, paling keras (bahan rangka portal nanti).
-  obsidian: { nama: 'Obsidian', keras: 4.5, warna: 0x2a1a3e }
+  obsidian: { nama: 'Obsidian', keras: 4.5, warna: 0x2a1a3e },
+  // Tanah merah Nether: hanya dekorasi dimensi, tidak ada di hotbar.
+  netherrack: { nama: 'Netherrack', keras: 0.8, warna: 0x6e2a22 }
 };
 const blocks = new Map();       // kunci "x,y,z" -> mesh blok
+const portals = [];             // portal aktif kedua dimensi
 const particles = [];           // partikel kecil saat blok retak/hancur
 const placingAnims = [];        // blok yang baru dipasang (animasi pop)
 let targetBlock = null;         // blok yang sedang ditarget arah kamera
@@ -145,6 +156,11 @@ function teksturBlok(jenis, mode, varian = 0) {
       g.strokeStyle = 'rgba(167,124,230,.45)'; g.lineWidth = 3;
       g.strokeRect(1, 1, 62, 62);
     }
+  } else if (jenis === 'netherrack') {
+    // Batu merah gelap berbercak khas Nether, prosedural buatan sendiri.
+    g.fillStyle = '#5f231c'; g.fillRect(0, 0, 64, 64);
+    acak('#7a3327', 90, 6); acak('#471811', 80, 5); acak('#93402c', 40, 4);
+    acak('#2e0f0a', 26, 3);
   } else {
     if (mode === 'atas' || mode === 'atasSambung') {
       g.fillStyle = '#c98a3d'; g.fillRect(0, 0, 64, 64);
@@ -229,6 +245,9 @@ function tambahBlok(jenis, x, y, z, animasi = false) {
   mesh.userData = { isBlock: true, jenis, kunci, posisiAwal: new THREE.Vector3(x, y, z) };
   scene.add(mesh);
   blocks.set(kunci, mesh);
+  for (const portal of [...portals]) {
+    if (portal.interiorKeys.includes(kunci)) matikanPortal(portal, 'terhalang');
+  }
   segarkanTeksturBlok(mesh);
   segarkanTetanggaBlok(x, y, z);
   if (animasi) { mesh.scale.setScalar(0.55); placingAnims.push({ mesh, t: 0 }); }
@@ -290,7 +309,7 @@ const JARAK_PASANG = 7.5; // jangkauan pasang dari mata player (blok)
 // badan player (sel tepat di bawah kaki saat melompat tetap boleh
 // karena atasnya tidak melewati telapak +0,03).
 function selPasangValid(x, y, z) {
-  if (Math.abs(x) > BUILD_BOUND || Math.abs(z) > BUILD_BOUND) return false;
+  if (Math.abs(x - originDimensi()) > BUILD_BOUND || Math.abs(z) > BUILD_BOUND) return false;
   if (y < 0.5 || y > BUILD_MAX_Y) return false;
   if (blocks.has(kunciBlok(x, y, z))) return false;
   if (Math.abs(x - player.position.x) < BADAN_R + 0.5
@@ -315,11 +334,12 @@ function hitungSelPasang() {
   }
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   raycaster.far = 40;
-  const hits = raycaster.intersectObjects([...blocks.values(), ground], false);
+  const hits = raycaster.intersectObjects(
+    [...blocks.values(), ground, ...(groundNether ? [groundNether] : [])], false);
   if (!hits.length) return null;
   const hit = hits[0];
   let x, y, z;
-  if (hit.object === ground) {
+  if (hit.object === ground || hit.object === groundNether) {
     x = Math.floor(hit.point.x) + 0.5;
     z = Math.floor(hit.point.z) + 0.5;
     y = 0.5;
@@ -387,6 +407,9 @@ function hancurkanBlok(mesh) {
   spawnPartikel(mesh.position, mesh.userData.jenis, 42, true);
   mainkanSfx(sfxBlok(mesh.userData.jenis, 'Hancur'), { volume: 0.6, pitch: 0.92 + Math.random() * 0.16 });
   blocks.delete(mesh.userData.kunci);
+  for (const portal of [...portals]) {
+    if (portal.frameKeys.includes(mesh.userData.kunci)) matikanPortal(portal, 'rangka');
+  }
   segarkanTetanggaBlok(mesh.userData.posisiAwal.x,
     mesh.userData.posisiAwal.y, mesh.userData.posisiAwal.z);
   scene.remove(mesh);
@@ -439,7 +462,7 @@ function siapkanAudio() {
 // Suara punch/pukul dihapus atas permintaan Haru; yang tersisa hancur + pasang.
 function sfxBlok(jenis, aksi) {
   // Obsidian berbunyi seperti batu (keras), tidak ada file suara sendiri.
-  const bahan = jenis === 'obsidian' ? 'batu' : jenis;
+  const bahan = jenis === 'obsidian' ? 'batu' : jenis === 'netherrack' ? 'tanah' : jenis;
   return (BLOCK_TYPES[bahan] ? bahan : 'tanah') + aksi;
 }
 function mainkanSfx(nama, { volume = 0.5, pitch = 1, jedaMin = 0.04 } = {}) {
@@ -915,8 +938,8 @@ function pakaiFlintSteel() {
     suaraBatuApi(diObsidian);
     spawnPercikan(titik, diObsidian ? 26 : 12);
     if (diObsidian) {
-      nyalakanApiKecil(titik, normal);
-      showToast('Api menyala di obsidian. Portalnya tahap berikutnya ya.');
+      const hasilPortal = cobaNyalakanPortal(targetBlock);
+      if (hasilPortal !== 'terbuka') nyalakanApiKecil(titik, normal);
     }
   } else {
     // Tidak membidik blok: percikan kecil di depan player saja.
@@ -926,6 +949,438 @@ function pakaiFlintSteel() {
     spawnPercikan(depan, 8);
   }
 }
+
+
+// ---------- Portal obsidian ke dimensi Nether ----------
+// Rangka standar ala Minecraft: 4 blok lebar x 5 blok tinggi, lubang
+// tengah 2x3 kosong. Dinyalakan flint and steel pada obsidian rangka
+// mana pun (paling gampang obsidian bawah bagian dalam). Lubang terisi
+// bidang ungu beranimasi; jalan masuk = denyut ungu sebentar lalu tiba
+// di dimensi seberang. Rangka rusak / lubang terhalang = portal mati,
+// tapi selalu bisa dinyalakan lagi dengan flint and steel (hotbar
+// tidak terbatas), jadi player tidak pernah terkunci di Nether.
+
+// [tes-portal-mulai]
+// Logika murni deteksi rangka + zona teleport (tanpa THREE/DOM) agar
+// bisa dites headless. Koordinat blok adalah pusat sel (.5).
+function selRangkaPortal(axis, u0, by, tetap) {
+  const buat = (u, y) => (axis === 'x' ? { x: u, y, z: tetap } : { x: tetap, y, z: u });
+  const rangka = [], lubang = [];
+  for (let du = 0; du < 4; du++) {
+    for (let dv = 0; dv < 5; dv++) {
+      const sel = buat(u0 + du, by + dv);
+      if (du >= 1 && du <= 2 && dv >= 1 && dv <= 3) lubang.push(sel);
+      else rangka.push(sel);
+    }
+  }
+  return { rangka, lubang };
+}
+// ambilJenis(x,y,z) -> nama jenis blok atau null. Blok yang diklik
+// (cx,cy,cz) harus obsidian bagian rangka. Hasil valid, atau
+// {valid:false, alasan} bila rangka hampir benar, atau null.
+function cariRangkaPortal(ambilJenis, cx, cy, cz) {
+  let terbaik = null;
+  for (const axis of ['x', 'z']) {
+    const tetap = axis === 'x' ? cz : cx;
+    const klikU = axis === 'x' ? cx : cz;
+    for (let du = 0; du < 4; du++) {
+      for (let dv = 0; dv < 5; dv++) {
+        if (!(du === 0 || du === 3 || dv === 0 || dv === 4)) continue;
+        const u0 = klikU - du, by = cy - dv;
+        if (by < 0.5) continue;
+        const { rangka, lubang } = selRangkaPortal(axis, u0, by, tetap);
+        const rangkaObs = rangka.filter(c => ambilJenis(c.x, c.y, c.z) === 'obsidian').length;
+        const lubangTerhalang = lubang.filter(c => ambilJenis(c.x, c.y, c.z)).length;
+        const alasKuat = by <= 0.5 || [0, 1, 2, 3].some(i => {
+          const c = axis === 'x'
+            ? { x: u0 + i, y: by - 1, z: tetap } : { x: tetap, y: by - 1, z: u0 + i };
+          return !!ambilJenis(c.x, c.y, c.z);
+        });
+        if (rangkaObs === rangka.length && lubangTerhalang === 0 && alasKuat) {
+          return { valid: true, axis, u0, by, tetap, rangka, lubang };
+        }
+        const skor = rangkaObs - lubangTerhalang * 2;
+        if (!terbaik || skor > terbaik.skor) {
+          terbaik = {
+            skor, rangkaObs,
+            alasan: rangkaObs === rangka.length && lubangTerhalang > 0 ? 'lubang'
+              : rangkaObs === rangka.length && !alasKuat ? 'alas' : 'rangka'
+          };
+        }
+      }
+    }
+  }
+  return terbaik && terbaik.rangkaObs >= 9
+    ? { valid: false, alasan: terbaik.alasan, rangkaObs: terbaik.rangkaObs }
+    : null;
+}
+// Player di zona masuk portal? u = posisi sepanjang lebar rangka,
+// d = jarak bertanda dari bidang portal. Zona melebar 1,05 ke depan
+// bidang agar cukup jalan menempel portal (alas rangka setinggi 1 blok
+// menghalangi badan mencapai bidang persis saat di tanah).
+function dalamZonaPortal(px, py, pz, portal) {
+  const u = portal.axis === 'x' ? px : pz;
+  const d = (portal.axis === 'x' ? pz : px) - portal.tetap;
+  if (u < portal.u0 + 0.7 || u > portal.u0 + 2.3) return null;
+  if (Math.abs(d) >= 1.05) return null;
+  if (py < portal.by - 0.6 || py > portal.by + 3.2) return null;
+  return { u, d };
+}
+// Charge teleport hanya mulai bila bergerak menuju bidang portal atau
+// sudah di dalam bidangnya; jalan sejajar di depan portal tidak memicu.
+function bolehMulaiCharge(zona, kecepatanKedalaman, charge) {
+  if (!zona) return false;
+  return Math.abs(zona.d) < 0.45 || charge > 0.15
+    || kecepatanKedalaman * Math.sign(zona.d) < -0.4;
+}
+// [tes-portal-selesai]
+
+function teksturPortal() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(58,16,110,0.92)'; g.fillRect(0, 0, 128, 128);
+  let seed = 424243;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 46; i++) { // pusaran ungu terang/gelap
+    const x = rnd() * 128, y = rnd() * 128, r = 6 + rnd() * 22;
+    const grad = g.createRadialGradient(x, y, 1, x, y, r);
+    const terang = rnd() < 0.55;
+    grad.addColorStop(0, terang ? 'rgba(196,141,255,0.85)' : 'rgba(38,6,84,0.9)');
+    grad.addColorStop(1, 'rgba(58,16,110,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < 130; i++) { // bintik bintang ungu
+    g.fillStyle = rnd() < 0.5 ? 'rgba(233,213,255,0.9)' : 'rgba(147,51,234,0.9)';
+    g.fillRect(rnd() * 128, rnd() * 128, 2, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 1.5);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const portalTex = teksturPortal();
+const portalGeo = new THREE.PlaneGeometry(2, 3);
+function pusatPortal(portal) {
+  return portal.axis === 'x'
+    ? new THREE.Vector3(portal.u0 + 1.5, portal.by + 2, portal.tetap)
+    : new THREE.Vector3(portal.tetap, portal.by + 2, portal.u0 + 1.5);
+}
+function buatPortal(rangka, dimensiPortal) {
+  if (portals.some(p => p.axis === rangka.axis && p.u0 === rangka.u0
+      && p.by === rangka.by && p.tetap === rangka.tetap)) return null;
+  const bahan = new THREE.MeshBasicMaterial({
+    map: portalTex, transparent: true, opacity: 0.8,
+    side: THREE.DoubleSide, depthWrite: false
+  });
+  const mesh = new THREE.Mesh(portalGeo, bahan);
+  const portal = {
+    ...rangka, dimensi: dimensiPortal, mesh,
+    frameKeys: rangka.rangka.map(c => kunciBlok(c.x, c.y, c.z)),
+    interiorKeys: rangka.lubang.map(c => kunciBlok(c.x, c.y, c.z))
+  };
+  mesh.position.copy(pusatPortal(portal));
+  if (portal.axis === 'z') mesh.rotation.y = Math.PI / 2;
+  mesh.renderOrder = 4;
+  scene.add(mesh);
+  portals.push(portal);
+  return portal;
+}
+function matikanPortal(portal, sebab) {
+  const i = portals.indexOf(portal);
+  if (i >= 0) portals.splice(i, 1);
+  scene.remove(portal.mesh);
+  portal.mesh.material.dispose();
+  if (portal.dimensi === dimensi) {
+    showToast(sebab === 'terhalang'
+      ? 'Portal tertutup karena lubangnya terhalang blok.'
+      : 'Portal tertutup karena rangkanya rusak. Perbaiki rangkanya lalu nyalakan lagi pakai flint and steel ya.');
+  }
+}
+function spawnPartikelUngu(posisi, jumlah) {
+  const warna = [0xc084fc, 0xa855f7, 0xe9d5ff, 0x7e22ce];
+  for (let i = 0; i < jumlah; i++) {
+    const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({
+      color: warna[i % warna.length], transparent: true, opacity: 0.9 }));
+    m.position.copy(posisi).add(new THREE.Vector3(
+      (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 2.4,
+      (Math.random() - 0.5) * 0.4));
+    particles.push({
+      mesh: m, life: 0, maxLife: 0.7 + Math.random() * 0.9,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 0.5,
+        0.25 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5),
+      spin: new THREE.Vector3(0, 0, 0), naik: true
+    });
+    scene.add(m);
+  }
+}
+function suaraPortalSweep(dari, ke, durasi, volume) {
+  if (!audioCtx || suaraMati) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(dari, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(ke, 1), now + durasi);
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.08);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + durasi);
+  osc.connect(gain).connect(masterGain);
+  osc.start(now); osc.stop(now + durasi + 0.05);
+}
+// Dengung portal pelan, volume mengikuti jarak portal terdekat.
+let portalHum = null;
+function segarkanDengungPortal() {
+  if (!audioCtx || !masterGain) return;
+  if (!portalHum) {
+    const gain = audioCtx.createGain(); gain.gain.value = 0;
+    gain.connect(masterGain);
+    for (const freq of [52, 104.5]) {
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      osc.connect(gain); osc.start();
+    }
+    portalHum = { gain };
+  }
+  let terdekat = Infinity;
+  for (const portal of portals) {
+    if (portal.dimensi !== dimensi) continue;
+    terdekat = Math.min(terdekat, pusatPortal(portal).distanceTo(player.position));
+  }
+  const target = suaraMati || !started || terdekat === Infinity
+    ? 0 : THREE.MathUtils.clamp(0.13 - terdekat * 0.013, 0, 0.13);
+  portalHum.gain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.15);
+}
+let hintPortalTerakhir = 0;
+function cobaNyalakanPortal(meshObsidian) {
+  const { x, y, z } = meshObsidian.userData.posisiAwal;
+  if (portals.some(p => p.frameKeys.includes(meshObsidian.userData.kunci))) {
+    showToast('Portal ini sudah terbuka. Jalan masuk ke dalamnya ya.');
+    return 'sudah';
+  }
+  const hasil = cariRangkaPortal(
+    (a, b, c) => blocks.get(kunciBlok(a, b, c))?.userData.jenis || null, x, y, z);
+  if (hasil && hasil.valid) {
+    const portal = buatPortal(hasil, dimensi);
+    if (!portal) return 'sudah';
+    spawnPartikelUngu(pusatPortal(portal), 42);
+    suaraPortalSweep(160, 540, 0.65, 0.16);
+    showToast(dimensi === 'nether'
+      ? 'Portal pulang terbuka! Jalan masuk untuk balik ke kampung.'
+      : 'Portal terbuka! Jalan masuk ke dalamnya untuk ke Nether.');
+    return 'terbuka';
+  }
+  if (hasil && performance.now() - hintPortalTerakhir > 4000) {
+    hintPortalTerakhir = performance.now();
+    showToast(hasil.alasan === 'lubang'
+      ? 'Lubang tengah portal harus kosong 2x3 ya, singkirkan blok di tengahnya.'
+      : hasil.alasan === 'alas'
+        ? 'Alas rangka portal harus di atas tanah atau blok ya.'
+        : 'Rangkanya belum lengkap. Portal butuh rangka obsidian 4 lebar x 5 tinggi, lubang tengah 2x3 kosong.');
+    return 'hampir';
+  }
+  return null;
+}
+
+// Suasana tiap dimensi: langit, kabut, dan cahaya berganti saat teleport.
+function terapkanSuasanaDimensi() {
+  if (dimensi === 'nether') {
+    scene.background.set(0x2a0a08);
+    scene.fog.color.set(0x3d100b);
+    hemi.color.set(0xff9a66); hemi.groundColor.set(0x40150d); hemi.intensity = 0.6;
+    sun.color.set(0xffb088); sun.intensity = 0.55;
+  } else {
+    scene.background.set(0xaee2ff);
+    scene.fog.color.set(0xaee2ff);
+    hemi.color.set(0xffffff); hemi.groundColor.set(0x7ec850); hemi.intensity = 0.95;
+    sun.color.set(0xffffff); sun.intensity = 1.6;
+  }
+}
+// Titik tiba: tengah portal asal + arah keluar (normal). Kampung
+// diingat dari portal terakhir yang dimasuki; Nether tetap di depan
+// portal pulangnya.
+let tibaKampung = null;
+const tibaNether = { cx: NETHER_X, cz: -8.5, y: 0, nx: 0, nz: 1 };
+function titikTibaAman(tiba) {
+  const asalX = tiba.cx > 100 ? NETHER_X : 0;
+  const kandidat = [];
+  for (const jarak of [1.7, 2.7, 3.7]) kandidat.push([tiba.cx + tiba.nx * jarak, tiba.cz + tiba.nz * jarak]);
+  for (const geser of [-1.6, 1.6]) {
+    kandidat.push([tiba.cx + tiba.nx * 1.7 - tiba.nz * geser,
+      tiba.cz + tiba.nz * 1.7 + tiba.nx * geser]);
+  }
+  for (const [x, z] of kandidat) {
+    if (Math.abs(x - asalX) > BOUND || Math.abs(z) > BOUND) continue;
+    if (!blokBertabrakan(x, tiba.y, z)) return { x, z };
+  }
+  return { x: tiba.cx + tiba.nx * 1.7, z: tiba.cz + tiba.nz * 1.7 };
+}
+let portalCharge = 0;        // 0..1 denyut ungu sebelum teleport
+let portalCooldown = 0;      // jeda anti bolak-balik sesudah teleport
+let perluKeluarPortal = false; // harus keluar zona dulu sebelum bisa lagi
+let portalFade = 0;          // sisa denyut ungu sesudah tiba
+let prevPosisiPlayer = null;
+let portalPartikelTimer = 0;
+const portalOverlay = document.getElementById('portal-overlay');
+function teleportPortal(portal) {
+  const keNether = portal.dimensi === 'kampung';
+  if (keNether) {
+    // Ingat sisi masuknya: pulang nanti tiba di sisi yang sama,
+    // menghadap menjauhi portal kampung.
+    const pusat = pusatPortal(portal);
+    const tanda = portal.axis === 'x'
+      ? Math.sign(player.position.z - portal.tetap) || 1
+      : Math.sign(player.position.x - portal.tetap) || 1;
+    tibaKampung = {
+      cx: pusat.x, cz: pusat.z, y: Math.max(0, portal.by - 0.5),
+      nx: portal.axis === 'z' ? tanda : 0,
+      nz: portal.axis === 'x' ? tanda : 0
+    };
+  }
+  dimensi = keNether ? 'nether' : 'kampung';
+  terapkanSuasanaDimensi();
+  const tiba = keNether ? tibaNether
+    : (tibaKampung || { cx: 0, cz: 2, y: 0, nx: 0, nz: 1 });
+  const titik = titikTibaAman(tiba);
+  player.position.set(titik.x, tiba.y, titik.z);
+  velY = 0;
+  grounded = tiba.y <= 0.01;
+  facing = Math.atan2(tiba.nx, tiba.nz);
+  camYaw = Math.atan2(-tiba.nx, -tiba.nz); // kamera di belakang, portal di belakang player
+  portalCharge = 0;
+  portalCooldown = 2.2;
+  perluKeluarPortal = true;
+  portalFade = 1;
+  prevPosisiPlayer = player.position.clone();
+  suaraPortalSweep(540, 90, 0.7, 0.2);
+  spawnPartikelUngu(player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 30);
+  showToast(keNether
+    ? 'Selamat datang di Nether! Portal pulang ada di belakangmu.'
+    : 'Balik ke kampung!');
+}
+function updatePortal(dt, t) {
+  portalTex.offset.y -= dt * 0.32; // pusaran portal mengalir ke bawah
+  portalTex.offset.x = Math.sin(t * 0.6) * 0.06;
+  for (const portal of portals) {
+    portal.mesh.material.opacity = 0.72 + Math.sin(t * 3.1) * 0.1;
+  }
+  segarkanDengungPortal();
+  portalPartikelTimer -= dt;
+  if (portalPartikelTimer <= 0) {
+    portalPartikelTimer = 0.14;
+    for (const portal of portals) {
+      if (portal.dimensi !== dimensi) continue;
+      if (pusatPortal(portal).distanceTo(player.position) < 13) {
+        spawnPartikelUngu(pusatPortal(portal), 2);
+      }
+    }
+  }
+  if (!started) { portalOverlay.style.opacity = '0'; return; }
+  const vel = prevPosisiPlayer && dt > 0
+    ? player.position.clone().sub(prevPosisiPlayer).divideScalar(dt)
+    : new THREE.Vector3();
+  portalCooldown = Math.max(0, portalCooldown - dt);
+  let zonaPortal = null, zona = null;
+  for (const portal of portals) {
+    if (portal.dimensi !== dimensi) continue;
+    const z = dalamZonaPortal(player.position.x, player.position.y, player.position.z, portal);
+    if (z) { zonaPortal = portal; zona = z; break; }
+  }
+  if (perluKeluarPortal && !zonaPortal) perluKeluarPortal = false;
+  if (zonaPortal && portalCooldown <= 0 && !perluKeluarPortal) {
+    const kecepatanKedalaman = zonaPortal.axis === 'x' ? vel.z : vel.x;
+    if (bolehMulaiCharge(zona, kecepatanKedalaman, portalCharge)) {
+      portalCharge += dt / 0.7;
+    } else {
+      portalCharge = Math.max(0, portalCharge - dt * 1.5);
+    }
+  } else {
+    portalCharge = Math.max(0, portalCharge - dt * 2);
+  }
+  if (zonaPortal && portalCharge >= 1) teleportPortal(zonaPortal);
+  portalFade = Math.max(0, portalFade - dt * 1.3);
+  const denyut = Math.max(
+    portalCharge * 0.8 * (0.85 + Math.sin(t * 18) * 0.15), portalFade * 0.85);
+  portalOverlay.style.opacity = String(THREE.MathUtils.clamp(denyut, 0, 0.9));
+  prevPosisiPlayer = player.position.clone();
+}
+
+// Dimensi Nether: tanah merah 12x12 petak, kabut gelap kemerahan,
+// pilar netherrack, kolam lava menyala, dan portal pulang yang sudah
+// menyala. Blok di sini berkoordinat sekitar x=200, terpisah penuh
+// dari kampung; NPC tidak pernah ke sini.
+function bangunNether() {
+  const texTanah = teksturBlok('netherrack', 'sambung', 1);
+  texTanah.wrapS = texTanah.wrapT = THREE.RepeatWrapping;
+  texTanah.repeat.set(24, 24);
+  groundNether = new THREE.Mesh(
+    new THREE.PlaneGeometry(MAP, MAP),
+    new THREE.MeshLambertMaterial({ map: texTanah }));
+  groundNether.rotation.x = -Math.PI / 2;
+  groundNether.position.x = NETHER_X;
+  groundNether.receiveShadow = true;
+  scene.add(groundNether);
+  const gridNether = new THREE.GridHelper(MAP, MAP_TILES, 0xff8c66, 0xff8c66);
+  gridNether.material.transparent = true;
+  gridNether.material.opacity = 0.1;
+  gridNether.position.set(NETHER_X, 0.01, 0);
+  scene.add(gridNether);
+  const tepiNether = new THREE.MeshBasicMaterial({
+    color: 0xff6a3d, transparent: true, opacity: 0.5 });
+  for (const [x, z, sx, sz] of [
+    [0, -MAP / 2, MAP, 0.12], [0, MAP / 2, MAP, 0.12],
+    [-MAP / 2, 0, 0.12, MAP], [MAP / 2, 0, 0.12, MAP]
+  ]) {
+    const tepi = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.04, sz), tepiNether);
+    tepi.position.set(NETHER_X + x, 0.03, z);
+    scene.add(tepi);
+  }
+  // Dekorasi deterministik: pilar dan tumpukan netherrack/obsidian/batu,
+  // menjauhi area portal pulang dan titik tiba.
+  let seed = 987654;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const jauhDariPortal = (x, z) => Math.abs(x) > 4.5 || z < -12 || z > -3;
+  for (let i = 0; i < 26; i++) {
+    const x = Math.floor(rnd() * 41) - 20 + 0.5;
+    const z = Math.floor(rnd() * 41) - 20 + 0.5;
+    if (!jauhDariPortal(x, z)) continue;
+    const tinggi = 1 + Math.floor(rnd() * 4);
+    const jenis = rnd() < 0.62 ? 'netherrack' : rnd() < 0.6 ? 'obsidian' : 'batu';
+    for (let y = 0; y < tinggi; y++) {
+      tambahBlok(jenis, NETHER_X + x, y + 0.5, z);
+    }
+    if (rnd() < 0.4) tambahBlok('netherrack', NETHER_X + x + 1, 0.5, z);
+  }
+  // Kolam lava menyala di tanah (tanpa tabrakan, murni cahaya suasana).
+  const bahanLava = new THREE.MeshBasicMaterial({ color: 0xff5a00 });
+  const bahanLavaInti = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+  for (const [x, z, r] of [[-9.5, -14.5, 2.1], [11.5, -5.5, 1.6],
+      [-13.5, 6.5, 2.4], [8.5, 13.5, 1.9], [-4.5, 17.5, 1.4]]) {
+    const lava = new THREE.Mesh(new THREE.CircleGeometry(r, 20), bahanLava);
+    lava.rotation.x = -Math.PI / 2;
+    lava.position.set(NETHER_X + x, 0.02, z);
+    scene.add(lava);
+    const inti = new THREE.Mesh(new THREE.CircleGeometry(r * 0.55, 16), bahanLavaInti);
+    inti.rotation.x = -Math.PI / 2;
+    inti.position.set(NETHER_X + x, 0.03, z);
+    scene.add(inti);
+  }
+  // Batu pijar melayang memberi titik cahaya di langit gelap.
+  const bahanPijar = new THREE.MeshBasicMaterial({ color: 0xffca7a });
+  for (const [x, y, z] of [[-12.5, 6.5, -10.5], [9.5, 7.5, -15.5],
+      [-7.5, 8.5, 9.5], [14.5, 6.5, 7.5], [2.5, 9.5, 15.5]]) {
+    const pijar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), bahanPijar);
+    pijar.position.set(NETHER_X + x, y, z);
+    pijar.rotation.set(0.4, 0.7, 0.2);
+    scene.add(pijar);
+  }
+  // Rangka portal pulang + portalnya sudah menyala sejak awal.
+  const rangka = selRangkaPortal('x', NETHER_X - 1.5, 0.5, -8.5);
+  for (const c of rangka.rangka) tambahBlok('obsidian', c.x, c.y, c.z);
+  buatPortal({ valid: true, axis: 'x', u0: NETHER_X - 1.5, by: 0.5, tetap: -8.5, ...rangka }, 'nether');
+}
+bangunNether();
 
 // Ditahan (tombol Punch / layar mode Crosshair / F) = ayunan berulang
 // terus-menerus tanpa jeda sampai dilepas, seperti menahan klik di Minecraft.
@@ -968,7 +1423,7 @@ function pilihSlot(i) {
   hotbarSlots.forEach((el, idx) => el.classList.toggle('terpilih', idx === slotTerpilih));
   // Tombol aksi berubah nama: tangan = Punch, blok = Pasang, flint = Api.
   btnPunch.innerHTML = slotTerpilih === 0
-    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211320" alt="" draggable="false">'
+    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211330" alt="" draggable="false">'
     : slotTerpilih === SLOT_FLINT
       ? '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3-2.5 4.5-2.5 7a4.5 4.5 0 0 0 9 0c0-1.5-.5-2.8-1.5-4-.3 1.2-1 2-2 2.5C15.3 6 14 4.3 12 3z"/><path d="M9.5 21a4.8 4.8 0 0 1-4-4.7c0-2 1-3.6 2.3-5 .2 1 .8 1.8 1.7 2.3"/></svg>'
       : '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
@@ -1254,7 +1709,7 @@ function blokDiDepanNPC(bot, jarak = 0.95) {
 }
 function putuskanAksiBot(bot) {
   // Muse cenderung mengikuti/mendekati player bila tertinggal jauh.
-  if (bot.isMuse) {
+  if (bot.isMuse && dimensi === 'kampung') {
     const dxp = player.position.x - bot.group.position.x;
     const dzp = player.position.z - bot.group.position.z;
     const jarakPlayer = Math.hypot(dxp, dzp);
@@ -1523,6 +1978,7 @@ function balasMuse(teksPlayer) {
   return fallback[i];
 }
 function jadwalBalasanChat(teksPlayer) {
+  if (dimensi !== 'kampung') return; // Muse dan warga tinggal di kampung
   const botMuse = museBot;
   if (botMuse) {
     setTimeout(() => {
@@ -1554,6 +2010,10 @@ function jadwalBalasanChat(teksPlayer) {
 
 async function spawnBot(kind) {
   if (!started || pausedPortrait) return;
+  if (dimensi !== 'kampung') {
+    showToast('NPC tinggal di kampung ya. Panggil mereka setelah pulang dari Nether.');
+    return;
+  }
   if (bots.length + botPending >= BOT_MAX) {
     showToast(`Bot sudah penuh (${BOT_MAX}). Hapus dulu pakai Delete Bot (All) ya.`);
     updateModMenu();
@@ -1959,7 +2419,8 @@ function animate() {
     const vx = fx * nz + rx * nx;
     const vz = fz * nz + rz * nx;
     gerakHorizontal(player.position, vx * speed * dt, vz * speed * dt);
-    player.position.x = THREE.MathUtils.clamp(player.position.x, -BOUND, BOUND);
+    player.position.x = THREE.MathUtils.clamp(player.position.x,
+      originDimensi() - BOUND, originDimensi() + BOUND);
     player.position.z = THREE.MathUtils.clamp(player.position.z, -BOUND, BOUND);
     const target = Math.atan2(vx, vz);
     let diff = target - facing;
@@ -2020,6 +2481,7 @@ function animate() {
   // terus-menerus, tanpa perlu tekan ulang. Lepas tombol = berhenti
   // setelah lompatan terakhir mendarat. Tetap tidak bisa double jump.
   if (jumpHeld && grounded) jump();
+  updatePortal(dt, clock.elapsedTime);
 
   // Animasi jalan/berlari: ayun lengan/kaki berlawanan; saat lari ayunannya
   // lebih besar (runBlend 0 = jalan, 1 = lari penuh).
@@ -2471,7 +2933,11 @@ function animate() {
 
   // Nama Muse + bubble semua NPC fixed menempel di kepala, proyeksi
   // sinkron frame ini agar tidak tertinggal saat kamera digeser.
-  if (started) {
+  if (started && dimensi !== 'kampung') {
+    if (museBot?.namaEl) museBot.namaEl.style.visibility = 'hidden';
+    for (const bot of bots) if (bot.bubbleEl) bot.bubbleEl.style.visibility = 'hidden';
+  }
+  if (started && dimensi === 'kampung') {
     const proyeksiBot = (bot, tinggi, elemen, geserY) => {
       if (!elemen) return;
       const pos = bot.group.position.clone()

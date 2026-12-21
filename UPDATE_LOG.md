@@ -3,6 +3,44 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 13.30 WIB — Portal obsidian ke dimensi Nether
+- Pilihan Haru: portal menuju dimensi baru mirip Nether. Rangka
+  obsidian standar ala Minecraft 4 blok lebar x 5 blok tinggi,
+  lubang tengah 2x3 kosong, alas di atas tanah/blok, orientasi bebas
+  menghadap sumbu x atau z. Dinyalakan flint and steel (slot 6) pada
+  obsidian rangka mana pun, paling gampang obsidian bawah bagian
+  dalam; rangka hampir benar diberi toast petunjuk (kurang lengkap /
+  lubang terhalang / alas melayang).
+- Lubang terisi bidang portal ungu beranimasi (tekstur pusaran
+  prosedural buatan sendiri, transparan, partikel ungu, dengung pelan
+  mengikuti jarak dan menghormati tombol Suara). Jalan masuk ke
+  portal: layar berdenyut ungu ±0,7 detik lalu tiba di dimensi
+  seberang; ada cooldown + wajib keluar zona dulu agar tidak
+  bolak-balik tak sengaja, dan jalan sejajar di depan portal tidak
+  memicu teleport.
+- Dimensi Nether terpisah 200 unit dari kampung dalam scene yang
+  sama: tanah netherrack merah 12x12 petak, langit/kabut gelap
+  kemerahan, cahaya redup, pilar netherrack/obsidian/batu, kolam
+  lava menyala, batu pijar melayang, dan portal pulang yang sudah
+  menyala di titik tiba. Blok yang dipasang/dihancurkan di Nether
+  tidak mengotori kampung dan sebaliknya. NPC dan Muse tetap di
+  kampung (spawn di Nether ditolak dengan toast, balasan chat dan
+  label NPC nonaktif selama player di Nether).
+- Menghancurkan obsidian rangka atau memasang blok di lubang
+  mematikan portalnya; portal selalu bisa dinyalakan lagi dengan
+  flint and steel setelah rangka diperbaiki, jadi player tidak
+  pernah terkunci di Nether. Pulang tiba di sisi portal kampung
+  yang sama dengan sisi masuknya.
+- Login, gender terkunci, panel menu, ikon tanpa emoji, layout
+  control, grafik, dan hotbar 6 slot tidak diubah; preset grafik
+  berlaku di kedua dimensi.
+- Tes headless logika rangka/zona teleport 18/18 lulus (rangka valid
+  sumbu x/z, di atas blok, melayang, lubang terhalang, kurang satu,
+  ukuran salah, zona dan arah charge). Sintaks JS valid, server
+  lokal menyajikan halaman versi baru. Tampilan visual portal dan
+  rasa masuknya belum terverifikasi di HP.
+- Cache-busting naik ke `?v=202612211330`.
+
 ## 21 Desember 2026, 13.20 WIB — Blok obsidian + flint and steel
 - Permintaan Haru: tambahkan obsidian block dan flint and steel,
   karena nanti ia mau bikin portal seperti di Minecraft.
