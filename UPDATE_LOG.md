@@ -3,6 +3,47 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 23.21 WIB — Grafik aesthetic preset Tinggi (sesuai pratinjau yang disetujui Haru)
+- Haru menyetujui gambar pratinjau render asli grafik baru
+  ("boleh deh") dan grafik itu sekarang diterapkan ke game,
+  visual saja tanpa mengubah gameplay. Preset Tinggi seperti
+  pratinjau: kubah langit gradasi biru dengan glow dan cakram
+  matahari hangat, awan prosedural bergerak pelan, tone mapping
+  ACES sinematik, matahari hangat + hemisphere langit-tanah +
+  cahaya pengisi sejuk, bayangan lembut 2048 dengan kontak halus,
+  tanah rumput bertekstur prosedural (bukan polos bergaris petak),
+  tekstur blok 128px lebih kaya untuk katalog 500 item, material
+  standar dimensional (kaca/es berkilau kena matahari, logam
+  sedikit memantul), glowstone dan blok menyala emissive lebih
+  kuat plus cahaya titik sungguhan untuk blok menyala terdekat
+  (maks 10), partikel debu beterbangan halus, vignette tipis.
+- Nether ikut pencahayaan baru: kubah merah gelap, kabut merah
+  lebih rapat dan atmosferik, lava dan batu pijar emissive lebih
+  kuat, bara oranye beterbangan di preset Tinggi, tanpa
+  matahari/awan.
+- Preset tetap Ringan-Medium-Tinggi-Custom-FPS. Ringan/FPS tetap
+  ringan seperti sebelumnya (tanpa awan/debu/cahaya blok, garis
+  petak tampil lagi); Medium seimbang (langit, awan, tanah
+  bertekstur, 4 cahaya blok, vignette setengah); Tinggi semua
+  efek seperti pratinjau; Custom mengikuti kualitas bayangan
+  pilihannya. Efek berat hanya di Tinggi.
+- FPS tidak dikunci: sebelumnya memang tidak ada batas 90 FPS di
+  kode, render sudah mengikuti requestAnimationFrame layar dan
+  semua gerak/animasi berbasis delta time. Layar 120 Hz bisa
+  menampilkan sampai 120 FPS, monitor desktop mengikuti refresh
+  rate-nya; kecepatan gerak sama di 60/90/120 FPS.
+- Garis petak tanah dihapus dari tampilan Medium/Tinggi/Custom
+  berkualitas (tetap ada di Ringan/FPS). Tidak ada fitur gameplay
+  yang dihapus; multiplayer, inventory, bentuk blok, item di
+  tangan, portal, login, gender, hotkey, panel, dan layout tidak
+  diubah. Fitur asisten/pendamping Muse tetap mati.
+- Verifikasi: sintaks valid, katalog tetap 500 item/469 blok,
+  render scene game sungguhan difoto lokal dengan Chrome headless
+  (preset Tinggi) tanpa error halaman dan hasilnya mirip
+  pratinjau (langit gradasi, rumput bertekstur, cahaya hangat,
+  bayangan lembut). FPS dan rasa aesthetic akhir di HP Haru belum
+  terverifikasi; uji dengan muat ulang lalu pilih preset Tinggi.
+
 ## 21 Desember 2026, 22.31 WIB — Muse jadi pendamping kecil melayang + gerak natural + perintah build cepat
 - Arah baru Haru: Muse bukan player biasa, melainkan asisten
   in-game seperti pet/pendamping kecil yang melayang di samping

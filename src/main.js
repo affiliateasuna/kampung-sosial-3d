@@ -22,25 +22,175 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Grafik aesthetic (disetujui Haru 21 Des 2026 dari pratinjau render
+// asli): tone mapping sinematik ACES + paparan sedikit di atas 1 agar
+// warna hangat dan cerah seperti gambar pratinjau preset Tinggi.
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xaee2ff); // langit polos biru muda
-scene.fog = new THREE.Fog(0xaee2ff, 55, 125);
+scene.background = new THREE.Color(0xcfeaff); // cadangan di balik kubah langit
+scene.fog = new THREE.Fog(0xcfeaff, 55, 125); // kabut sewarna horizon
 
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 260);
 
-// Cahaya
-const hemi = new THREE.HemisphereLight(0xffffff, 0x7ec850, 0.95);
+// Cahaya: matahari hangat, hemisphere langit-tanah, cahaya pengisi
+// sejuk dari arah berlawanan agar sisi bayangan tidak hitam pekat.
+const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x6fae4e, 0.85);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+const sun = new THREE.DirectionalLight(0xffe3b3, 2.7);
 sun.position.set(8, 14, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
-sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
-sun.shadow.camera.far = 60;
+sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
+sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -16;
+sun.shadow.camera.near = 2;
+sun.shadow.camera.far = 70;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.025; // bayangan kontak lembut tanpa jerawat bayangan
 scene.add(sun);
 scene.add(sun.target); // target bayangan mengikuti player di map luas
+const cahayaIsi = new THREE.DirectionalLight(0xbfdcff, 0.55);
+cahayaIsi.position.set(-9, 10, -7);
+scene.add(cahayaIsi);
+
+// Tingkat efek grafik: 0 ringan, 1 medium, 2 tinggi. Diatur preset di
+// bagian Pengaturan Grafik; efek berat (partikel, cahaya titik blok)
+// hanya menyala di tingkat 2.
+let tingkatEfek = 1;
+
+// Kubah langit gradasi + glow dan cakram matahari di shader, mengikuti
+// player agar horizon tidak pernah tercapai. Warna diganti per dimensi
+// di terapkanSuasanaDimensi (kampung biru cerah, Nether merah gelap).
+const ARAH_MATAHARI = new THREE.Vector3(8, 14, 6).normalize();
+const uniformLangit = {
+  warnaAtas: { value: new THREE.Color(0x3f9be0) },
+  warnaTengah: { value: new THREE.Color(0x8ecdf5) },
+  warnaHorizon: { value: new THREE.Color(0xe6f5ff) },
+  warnaGlow: { value: new THREE.Color(0xffdf9e) },
+  arahMatahari: { value: ARAH_MATAHARI },
+  kekuatanMatahari: { value: 1 }
+};
+const kubahLangit = new THREE.Mesh(
+  new THREE.SphereGeometry(170, 24, 14),
+  new THREE.ShaderMaterial({
+    uniforms: uniformLangit,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `
+      varying vec3 vArah;
+      void main() {
+        vArah = normalize(position);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 warnaAtas;
+      uniform vec3 warnaTengah;
+      uniform vec3 warnaHorizon;
+      uniform vec3 warnaGlow;
+      uniform vec3 arahMatahari;
+      uniform float kekuatanMatahari;
+      varying vec3 vArah;
+      void main() {
+        float h = clamp(vArah.y, -1.0, 1.0);
+        vec3 warna = mix(warnaHorizon, warnaTengah, smoothstep(0.0, 0.28, h));
+        warna = mix(warna, warnaAtas, smoothstep(0.22, 0.75, h));
+        warna = mix(warnaHorizon * 0.92, warna, smoothstep(-0.12, 0.02, h));
+        float cosSudut = max(dot(normalize(vArah), arahMatahari), 0.0);
+        warna += warnaGlow * pow(cosSudut, 10.0) * 0.32 * kekuatanMatahari;
+        warna += warnaGlow * pow(cosSudut, 90.0) * 0.55 * kekuatanMatahari;
+        float cakram = smoothstep(0.9993, 0.9997, cosSudut);
+        warna += vec3(1.0, 0.96, 0.86) * cakram * 1.6 * kekuatanMatahari;
+        gl_FragColor = vec4(warna, 1.0);
+      }`
+  }));
+kubahLangit.renderOrder = -10;
+kubahLangit.frustumCulled = false;
+scene.add(kubahLangit);
+
+// Awan prosedural: gumpalan kotak pipih putih (satu InstancedMesh,
+// satu draw call) melayang pelan di atas kampung, membungkus di tepi.
+const AWAN_JUMLAH = 96;
+const awan = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshLambertMaterial({
+    color: 0xffffff, emissive: 0xdcecf8, emissiveIntensity: 0.55,
+    transparent: true, opacity: 0.94 }),
+  AWAN_JUMLAH);
+awan.frustumCulled = false;
+const dataAwan = [];
+{
+  let seedAwan = 424243;
+  const rndAwan = () => { seedAwan = (seedAwan * 16807) % 2147483647; return seedAwan / 2147483647; };
+  let i = 0;
+  while (i < AWAN_JUMLAH) {
+    const cx = rndAwan() * 220 - 110, cz = rndAwan() * 220 - 110;
+    const cy = 34 + rndAwan() * 15;
+    const gumpal = 3 + Math.floor(rndAwan() * 3);
+    for (let j = 0; j < gumpal && i < AWAN_JUMLAH; j++, i++) {
+      dataAwan.push({
+        x: cx + (rndAwan() - 0.5) * 9,
+        y: cy + (rndAwan() - 0.5) * 1.6,
+        z: cz + (rndAwan() - 0.5) * 6,
+        sx: 6 + rndAwan() * 9, sy: 1.1 + rndAwan() * 1.1, sz: 4 + rndAwan() * 5
+      });
+    }
+  }
+}
+scene.add(awan);
+const matriksAwan = new THREE.Matrix4();
+const kuaternionAwan = new THREE.Quaternion();
+function perbaruiAwan(t) {
+  for (let i = 0; i < AWAN_JUMLAH; i++) {
+    const a = dataAwan[i];
+    // Melayang pelan ke timur, membungkus di rentang -115..115.
+    const x = ((a.x + t * 0.55 + 115) % 230 + 230) % 230 - 115;
+    matriksAwan.compose(
+      new THREE.Vector3(x, a.y, a.z), kuaternionAwan,
+      new THREE.Vector3(a.sx, a.sy, a.sz));
+    awan.setMatrixAt(i, matriksAwan);
+  }
+  awan.instanceMatrix.needsUpdate = true;
+}
+perbaruiAwan(0);
+
+// Partikel debu beterbangan halus di sekitar player (preset Tinggi);
+// di Nether warnanya jadi bara oranye. Satu Points, sangat ringan.
+const DEBU_JUMLAH = 260;
+const posisiDebu = new Float32Array(DEBU_JUMLAH * 3);
+{
+  let seedDebu = 13579;
+  const rndDebu = () => { seedDebu = (seedDebu * 16807) % 2147483647; return seedDebu / 2147483647; };
+  for (let i = 0; i < DEBU_JUMLAH; i++) {
+    posisiDebu[i * 3] = rndDebu() * 56 - 28;
+    posisiDebu[i * 3 + 1] = 0.4 + rndDebu() * 11;
+    posisiDebu[i * 3 + 2] = rndDebu() * 56 - 28;
+  }
+}
+const geoDebu = new THREE.BufferGeometry();
+geoDebu.setAttribute('position', new THREE.BufferAttribute(posisiDebu, 3));
+const bahanDebu = new THREE.PointsMaterial({
+  color: 0xfff3cf, size: 0.07, transparent: true, opacity: 0.55,
+  depthWrite: false });
+const debu = new THREE.Points(geoDebu, bahanDebu);
+debu.frustumCulled = false;
+debu.visible = false;
+scene.add(debu);
+
+// Cahaya titik sungguhan untuk blok menyala terdekat (glowstone dll),
+// jumlah dibatasi agar HP tidak berat; hanya preset Tinggi (10) dan
+// Medium (4). Posisi diisi ulang berkala mengikuti blok cahaya
+// terdekat dari player di segarkanCahayaBlok.
+const cahayaBlokPool = [];
+for (let i = 0; i < 10; i++) {
+  const c = new THREE.PointLight(0xffc37a, 0, 10, 1.8);
+  c.visible = false;
+  scene.add(c);
+  cahayaBlokPool.push(c);
+}
 
 // ---------- Peta 12x12 petak, tanah polos ----------
 const TILE = 4;                 // 1 petak = 4 unit
@@ -49,18 +199,58 @@ const MAP = TILE * MAP_TILES;   // peta total 48x48 unit
 const BOUND = MAP / 2 - 0.45;   // batas gerak karakter
 const BUILD_BOUND = MAP / 2 - 0.5; // pusat sel blok paling tepi
 const BUILD_MAX_Y = 31.5;       // bisa bangun 32 blok ke atas seperti Minecraft
+// Tanah rumput bertekstur prosedural seperti pratinjau: hijau cerah
+// berbintik dan berhelai, diulang tiap 1 blok, bukan polos bergaris.
+function teksturRumputTanah() {
+  const S = 256;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  let seed = 987123;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  g.fillStyle = '#5cb83e'; g.fillRect(0, 0, S, S);
+  const bintik = (warna, n, ukuran) => {
+    g.fillStyle = warna;
+    for (let i = 0; i < n; i++) {
+      // Digambar juga di salinan tepi agar pola menyambung tanpa jahitan.
+      const x = rnd() * S, y = rnd() * S;
+      for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+        g.fillRect(x + dx, y + dy, ukuran, ukuran);
+      }
+    }
+  };
+  bintik('#4a9c31', 900, 5);
+  bintik('#74cc4e', 750, 4);
+  bintik('#8fdc63', 420, 3);
+  bintik('#3f8a2a', 380, 4);
+  g.strokeStyle = 'rgba(143,220,99,.8)'; g.lineWidth = 2;
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * S, y = rnd() * S;
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+      g.beginPath(); g.moveTo(x + dx, y + dy);
+      g.lineTo(x + dx + (rnd() - 0.5) * 5, y + dy - 5 - rnd() * 5); g.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(MAP, MAP);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(MAP, MAP),
-  new THREE.MeshLambertMaterial({ color: 0x58b368 })
+  new THREE.MeshStandardMaterial({ map: teksturRumputTanah(), roughness: 1 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Garis petak tipis biar petak 12x12 kebaca (tanah tetap polos satu warna)
+// Garis petak hanya tampil di preset Ringan; Medium/Tinggi tanah
+// rumput bertekstur bersih seperti pratinjau.
 const grid = new THREE.GridHelper(MAP, MAP_TILES, 0xffffff, 0xffffff);
 grid.material.transparent = true;
 grid.material.opacity = 0.18;
+grid.visible = false;
 grid.position.y = 0.01;
 scene.add(grid);
 // Tepi map jelas: bingkai tipis mengelilingi area 48x48.
@@ -348,6 +538,10 @@ function gambarPola(g, def, mode, varian = 0, S = 64) {
     bintik(terang, pola === 'beton' ? 18 : 50, 4);
     if (def.warna2) bintik(W2, 30, 4);
   }
+  if (S >= 128 && pola !== 'kaca' && pola !== 'panel-kaca' && pola !== 'es') {
+    bintik('rgba(255,255,255,.07)', 160, 2);
+    bintik('rgba(0,0,0,.07)', 160, 2);
+  }
   if (mode === 'atas') {
     g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 4*u;
     g.strokeRect(0, 0, S, S);
@@ -395,7 +589,9 @@ function gambarAlat(g, def, S = 64) {
 }
 
 function teksturBlok(jenis, mode, varian = 0) {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
+  // 128px agar pola blok kaya dan tajam di preset Tinggi seperti
+  // pratinjau; pelukis pola memang dirancang berskala.
+  const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
   let seed = jenis.length * 7919 + mode.length * 104729 + varian * 31337;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -406,12 +602,14 @@ function teksturBlok(jenis, mode, varian = 0) {
   const defItem = ITEM_BY_ID[jenis];
   const polaLegacy = ['tanah-lama','batu','kayu-lama','obsidian','netherrack'];
   if (defItem && !polaLegacy.includes(defItem.pola)) {
-    gambarPola(g, defItem, mode, varian, 64);
+    gambarPola(g, defItem, mode, varian, 128);
     const texBaru = new THREE.CanvasTexture(c);
     texBaru.magFilter = THREE.NearestFilter;
+    texBaru.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     texBaru.colorSpace = THREE.SRGBColorSpace;
     return texBaru;
   }
+  g.scale(2, 2); // pelukis legacy di bawah memakai ruang koordinat 64
   const tepi = () => {
     if (mode !== 'atas') return;
     g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 4;
@@ -486,6 +684,7 @@ function teksturBlok(jenis, mode, varian = 0) {
   tepi();
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.NearestFilter;
+  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -498,15 +697,25 @@ function bahanBlok(jenis, mode, v = 0) {
     const def = BLOCK_TYPES[jenis];
     // 4 varian pola agar blok bersebelahan tidak terlihat mengulang pola sama
     blockMaterials[jenis][mode] = [0, 1, 2, 3].map(varian => {
-      const m = new THREE.MeshLambertMaterial({ map: teksturBlok(jenis, mode, varian) });
+      // Material standar: sisi blok terbaca dimensional di cahaya
+      // hangat, kaca/es berkilau kena matahari, logam sedikit memantul.
+      const kaca = def.pola === 'kaca' || def.pola === 'panel-kaca' || def.pola === 'es';
+      const logam = def.pola === 'mineral' || def.pola === 'bijih';
+      const m = new THREE.MeshStandardMaterial({
+        map: teksturBlok(jenis, mode, varian),
+        roughness: kaca ? 0.08 : logam ? 0.38 : 0.92,
+        metalness: logam ? 0.45 : 0
+      });
       if (def.transparan) {
         m.transparent = true;
-        m.opacity = def.pola === 'kaca' || def.pola === 'panel-kaca' ? 0.5 : 0.78;
+        m.opacity = def.pola === 'kaca' || def.pola === 'panel-kaca' ? 0.45 : 0.78;
         m.depthWrite = false;
       }
       if (def.cahaya > 0) {
+        // Blok menyala bercahaya lebih kuat seperti pratinjau; cahaya
+        // titik sungguhannya diurus cahayaBlokPool.
         m.emissive = new THREE.Color(def.warna);
-        m.emissiveIntensity = def.cahaya * 0.55;
+        m.emissiveIntensity = def.cahaya * 1.15;
       }
       return m;
     });
@@ -569,8 +778,8 @@ function geoKotak(sx, sy, sz) {
   }
   return geoKotakCache.get(kunci);
 }
-const bahanGelap = new THREE.MeshLambertMaterial({ color: 0x3a3a3e });
-const bahanPutih = new THREE.MeshLambertMaterial({ color: 0xf4f0e8 });
+const bahanGelap = new THREE.MeshStandardMaterial({ color: 0x3a3a3e, roughness: 0.7 });
+const bahanPutih = new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.95 });
 function bagianBlok(grup, sx, sy, sz, x, y, z, bahan) {
   const m = new THREE.Mesh(geoKotak(sx, sy, sz), bahan);
   m.position.set(x, y, z);
@@ -1209,16 +1418,16 @@ async function loadCharacter(kind) {
 // sebagai miniatur bentuknya, alat tampil bentuk alatnya, slot
 // kosong tangan kosong. Ikut ayunan punch/pasang yang sudah ada,
 // terlihat di orang ketiga, bayangan POV, dan POV (lenganPov).
-const bahanGagang = new THREE.MeshLambertMaterial({ color: 0x8a6a42 });
+const bahanGagang = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.9 });
 function buatBentukAlat(def) {
   const g = new THREE.Group();
-  const bahan = new THREE.MeshLambertMaterial({
-    color: parseInt(def.warna.slice(1), 16) });
+  const bahan = new THREE.MeshStandardMaterial({
+    color: parseInt(def.warna.slice(1), 16), roughness: 0.45, metalness: 0.35 });
   if (def.alat === 'flint') {
     bagianBlok(g, 0.2, 0.27, 0.11, -0.05, 0.1, 0, bahan);
     bagianBlok(g, 0.16, 0.21, 0.1, 0.13, 0.02, 0.05, bahanGelap);
-    const percik = new THREE.MeshLambertMaterial({
-      color: 0xff8c1a, emissive: 0xff6a00, emissiveIntensity: 0.8 });
+    const percik = new THREE.MeshStandardMaterial({
+      color: 0xff8c1a, emissive: 0xff6a00, emissiveIntensity: 1.4 });
     bagianBlok(g, 0.07, 0.07, 0.07, 0.05, 0.3, 0.08, percik);
     return g;
   }
@@ -1854,15 +2063,41 @@ function cobaNyalakanPortal(meshObsidian) {
 // Suasana tiap dimensi: langit, kabut, dan cahaya berganti saat teleport.
 function terapkanSuasanaDimensi() {
   if (dimensi === 'nether') {
+    // Nether: kubah merah gelap, kabut merah atmosferik, glow lava
+    // dari bahan menyala + bara beterbangan, tanpa matahari/awan.
     scene.background.set(0x2a0a08);
-    scene.fog.color.set(0x3d100b);
-    hemi.color.set(0xff9a66); hemi.groundColor.set(0x40150d); hemi.intensity = 0.6;
-    sun.color.set(0xffb088); sun.intensity = 0.55;
+    scene.fog.color.set(0x47150d);
+    hemi.color.set(0xff9a66); hemi.groundColor.set(0x40150d); hemi.intensity = 0.75;
+    sun.color.set(0xffb088); sun.intensity = 0.8;
+    cahayaIsi.color.set(0xff7a3d); cahayaIsi.intensity = 0.35;
+    uniformLangit.warnaAtas.value.set(0x160404);
+    uniformLangit.warnaTengah.value.set(0x38100a);
+    uniformLangit.warnaHorizon.value.set(0x6e2412);
+    uniformLangit.warnaGlow.value.set(0xff6a1a);
+    uniformLangit.kekuatanMatahari.value = 0.35;
+    awan.visible = false;
+    bahanDebu.color.set(0xffa03d);
+    bahanDebu.opacity = 0.85;
   } else {
-    scene.background.set(0xaee2ff);
-    scene.fog.color.set(0xaee2ff);
-    hemi.color.set(0xffffff); hemi.groundColor.set(0x7ec850); hemi.intensity = 0.95;
-    sun.color.set(0xffffff); sun.intensity = 1.6;
+    scene.background.set(0xcfeaff);
+    scene.fog.color.set(0xcfeaff);
+    hemi.color.set(0xbfe3ff); hemi.groundColor.set(0x6fae4e); hemi.intensity = 0.85;
+    sun.color.set(0xffe3b3); sun.intensity = 2.7;
+    cahayaIsi.color.set(0xbfdcff); cahayaIsi.intensity = 0.55;
+    uniformLangit.warnaAtas.value.set(0x3f9be0);
+    uniformLangit.warnaTengah.value.set(0x8ecdf5);
+    uniformLangit.warnaHorizon.value.set(0xe6f5ff);
+    uniformLangit.warnaGlow.value.set(0xffdf9e);
+    uniformLangit.kekuatanMatahari.value = 1;
+    awan.visible = tingkatEfek >= 1;
+    bahanDebu.color.set(0xfff3cf);
+    bahanDebu.opacity = 0.55;
+  }
+  // Jarak kabut mengikuti dimensi (Nether lebih rapat) tanpa
+  // mengubah jarak pandang pilihan preset.
+  if (typeof grafik !== 'undefined') {
+    scene.fog.far = dimensi === 'nether' ? Math.min(grafik.jarak, 78) : grafik.jarak;
+    scene.fog.near = Math.round(scene.fog.far * 0.45);
   }
 }
 // Titik tiba: tengah portal asal + arah keluar (normal). Kampung
@@ -1984,7 +2219,7 @@ function bangunNether() {
   texTanah.repeat.set(24, 24);
   groundNether = new THREE.Mesh(
     new THREE.PlaneGeometry(MAP, MAP),
-    new THREE.MeshLambertMaterial({ map: texTanah }));
+    new THREE.MeshStandardMaterial({ map: texTanah, roughness: 1 }));
   groundNether.rotation.x = -Math.PI / 2;
   groundNether.position.x = NETHER_X;
   groundNether.receiveShadow = true;
@@ -1992,6 +2227,8 @@ function bangunNether() {
   const gridNether = new THREE.GridHelper(MAP, MAP_TILES, 0xff8c66, 0xff8c66);
   gridNether.material.transparent = true;
   gridNether.material.opacity = 0.1;
+  gridNether.visible = false;
+  gridNether.name = 'grid-nether';
   gridNether.position.set(NETHER_X, 0.01, 0);
   scene.add(gridNether);
   const tepiNether = new THREE.MeshBasicMaterial({
@@ -2021,8 +2258,10 @@ function bangunNether() {
     if (rnd() < 0.4) tambahBlok('netherrack', NETHER_X + x + 1, 0.5, z);
   }
   // Kolam lava menyala di tanah (tanpa tabrakan, murni cahaya suasana).
-  const bahanLava = new THREE.MeshBasicMaterial({ color: 0xff5a00 });
-  const bahanLavaInti = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+  const bahanLava = new THREE.MeshStandardMaterial({
+    color: 0xcc4400, emissive: 0xff5a00, emissiveIntensity: 1.6, roughness: 0.4 });
+  const bahanLavaInti = new THREE.MeshStandardMaterial({
+    color: 0xff8c1a, emissive: 0xffb347, emissiveIntensity: 2.2, roughness: 0.4 });
   for (const [x, z, r] of [[-9.5, -14.5, 2.1], [11.5, -5.5, 1.6],
       [-13.5, 6.5, 2.4], [8.5, 13.5, 1.9], [-4.5, 17.5, 1.4]]) {
     const lava = new THREE.Mesh(new THREE.CircleGeometry(r, 20), bahanLava);
@@ -2035,7 +2274,8 @@ function bangunNether() {
     scene.add(inti);
   }
   // Batu pijar melayang memberi titik cahaya di langit gelap.
-  const bahanPijar = new THREE.MeshBasicMaterial({ color: 0xffca7a });
+  const bahanPijar = new THREE.MeshStandardMaterial({
+    color: 0xffb347, emissive: 0xffca7a, emissiveIntensity: 1.8, roughness: 0.5 });
   for (const [x, y, z] of [[-12.5, 6.5, -10.5], [9.5, 7.5, -15.5],
       [-7.5, 8.5, 9.5], [14.5, 6.5, 7.5], [2.5, 9.5, 15.5]]) {
     const pijar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), bahanPijar);
@@ -4003,6 +4243,7 @@ updateFullscreenButton();
 
 // ---------- Loop ----------
 const clock = new THREE.Clock();
+let cahayaBlokTerakhir = -1;
 const WALK_SPEED = 3.2;   // kecepatan jalan normal
 const RUN_SPEED = 5.8;    // kecepatan berlari (joystick penuh / Shift)
 
@@ -4729,6 +4970,19 @@ function animate() {
   sun.position.set(player.position.x + 8, 14, player.position.z + 6);
   sun.target.position.set(player.position.x, 0, player.position.z);
   sun.target.updateMatrixWorld();
+  // Langit mengikuti player; awan melayang pelan; debu/bara berputar
+  // halus mengelilingi player. Semua berbasis waktu (delta/clock),
+  // bukan per-frame, jadi sama di 60/90/120 FPS.
+  kubahLangit.position.set(player.position.x, 0, player.position.z);
+  if (awan.visible) perbaruiAwan(t);
+  if (debu.visible) {
+    debu.position.set(player.position.x, Math.sin(t * 0.35) * 0.35, player.position.z);
+    debu.rotation.y = t * 0.016;
+  }
+  if (t - cahayaBlokTerakhir > 0.4) {
+    cahayaBlokTerakhir = t;
+    segarkanCahayaBlok();
+  }
   renderer.render(scene, camera);
 }
 
@@ -4769,6 +5023,56 @@ try {
 } catch (e) { /* pakai bawaan medium */ }
 
 const fpsCounter = document.getElementById('fps-counter');
+const vignetteEl = document.getElementById('vignette');
+// Cahaya titik untuk blok menyala terdekat dari player di dimensi
+// yang sama. Jumlah aktif mengikuti tingkat efek (Tinggi 10,
+// Medium 4, Ringan/FPS 0) agar tidak membebani HP.
+function segarkanCahayaBlok() {
+  const maksAktif = tingkatEfek >= 2 ? 10 : tingkatEfek === 1 ? 4 : 0;
+  if (!maksAktif) {
+    for (const c of cahayaBlokPool) { c.visible = false; c.intensity = 0; }
+    return;
+  }
+  const kandidat = [];
+  for (const mesh of blocks.values()) {
+    const def = BLOCK_TYPES[mesh.userData.jenis];
+    if (!def || !(def.cahaya > 0)) continue;
+    const p = mesh.userData.posisiAwal;
+    if ((p.x > 100) !== (dimensi === 'nether')) continue;
+    const d2 = (p.x - player.position.x) ** 2 + (p.z - player.position.z) ** 2;
+    if (d2 < 30 * 30) kandidat.push([d2, p, def]);
+  }
+  kandidat.sort((a, b) => a[0] - b[0]);
+  cahayaBlokPool.forEach((c, i) => {
+    const k = kandidat[i];
+    if (i < maksAktif && k) {
+      c.position.copy(k[1]);
+      c.color.set(k[2].warna);
+      c.intensity = 7 * k[2].cahaya;
+      c.visible = true;
+    } else {
+      c.visible = false;
+      c.intensity = 0;
+    }
+  });
+}
+// Nyalakan/matikan efek visual mengikuti preset. Ringan/FPS tetap
+// ringan seperti sebelumnya; Medium seimbang (langit, awan, tanah
+// bertekstur, 4 cahaya blok); Tinggi seperti pratinjau (semua efek).
+function terapkanEfekGrafik() {
+  tingkatEfek = grafik.preset === 'tinggi' ? 2
+    : grafik.preset === 'medium' ? 1
+    : grafik.preset === 'custom'
+      ? (grafik.kualitas >= 2048 ? 2 : grafik.kualitas >= 1024 ? 1 : 0)
+      : 0;
+  awan.visible = tingkatEfek >= 1 && dimensi === 'kampung';
+  debu.visible = tingkatEfek >= 2;
+  grid.visible = tingkatEfek === 0;
+  const gridNether = scene.getObjectByName('grid-nether');
+  if (gridNether) gridNether.visible = tingkatEfek === 0;
+  if (vignetteEl) vignetteEl.style.opacity = tingkatEfek >= 2 ? '1' : tingkatEfek === 1 ? '0.55' : '0';
+  segarkanCahayaBlok();
+}
 function terapkanGrafik() {
   renderer.setPixelRatio(Math.max(0.5, Math.min(grafik.pr, 2)));
   resize(true); // pixelRatio baru harus diterapkan walau ukuran sama
@@ -4778,9 +5082,13 @@ function terapkanGrafik() {
     sun.shadow.mapSize.set(ukuran, ukuran);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
-  scene.fog.far = grafik.jarak;
-  scene.fog.near = Math.round(grafik.jarak * 0.45);
-  camera.far = Math.max(200, grafik.jarak + 40);
+  // Kabut Nether lebih rapat agar atmosferik; jarak pandang preset
+  // tetap batas atasnya. Tidak ada kunci FPS di preset mana pun:
+  // render mengikuti requestAnimationFrame layar (120 Hz = 120 FPS).
+  scene.fog.far = dimensi === 'nether' ? Math.min(grafik.jarak, 78) : grafik.jarak;
+  scene.fog.near = Math.round(scene.fog.far * 0.45);
+  camera.far = Math.max(260, grafik.jarak + 40);
+  terapkanEfekGrafik();
   camera.updateProjectionMatrix();
   fpsCounter.classList.toggle('hidden', !grafik.fps);
   document.querySelectorAll('.grafik-preset button').forEach(b => {
