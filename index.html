@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612211330">
+<link rel="stylesheet" href="src/style.css?v=202612212115">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -59,6 +59,8 @@
     <div class="menu-judul">Kampung Sosial 3D</div>
     <div id="nama-pemain"></div>
     <button id="btn-grafik" type="button" aria-label="Pengaturan grafik"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg><span>Pengaturan Grafik</span></button>
+    <button id="btn-info" type="button" aria-label="Info cara main"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Info Cara Main</span></button>
+    <button id="btn-hotkey" type="button" aria-label="Pengaturan hotkey"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg><span>Pengaturan Hotkey</span></button>
     <button id="btn-mod" class="hidden" type="button" aria-label="Buka mod menu" aria-expanded="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg><span>MOD Menu</span></button>
     <button id="btn-suara" type="button" aria-label="Matikan suara" aria-pressed="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3.5L12 18V6L7.5 10H4z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg><span class="label-tombol">Suara</span></button>
     <button id="btn-fullscreen" type="button" aria-label="Layar penuh"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="label-tombol">Layar Penuh</span></button>
@@ -87,7 +89,7 @@
     <button id="btn-delete-bot" type="button"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg><span>Delete Bot (All)</span></button>
     <div class="mod-judul mod-subjudul"><span>Mode Punch</span></div>
     <div class="mode-punch-row">
-      <button id="btn-mode-tombol" type="button" aria-pressed="true"><img class="ikon-ui ikon-ui-img" src="assets/ui/ikon-punch.png?v=202612211330" alt="" draggable="false"><span>Tombol</span></button>
+      <button id="btn-mode-tombol" type="button" aria-pressed="true"><img class="ikon-ui ikon-ui-img" src="assets/ui/ikon-punch.png?v=202612212115" alt="" draggable="false"><span>Tombol</span></button>
       <button id="btn-mode-crosshair" type="button" aria-pressed="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><span>Crosshair</span></button>
     </div>
   </section>
@@ -95,23 +97,82 @@
   <div id="nama-kepala" class="hidden" aria-hidden="true"></div>
   <div id="chat-bubble" class="hidden" aria-live="polite"></div>
   <div id="pov-indikator" class="hidden" aria-live="polite"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>POV</span></div>
-  <div id="petunjuk">Gerak: joystick / WASD &nbsp;•&nbsp; Lari: joystick penuh / Shift &nbsp;•&nbsp; Jongkok: tahan tombol / C &nbsp;•&nbsp; Slot 1 tangan: tahan Punch untuk hancurkan blok &nbsp;•&nbsp; Slot blok: tap Pasang, lompat + Pasang = blok di bawah kaki &nbsp;•&nbsp; Slot 5 obsidian, slot 6 flint and steel: bidik obsidian lalu tap tombol api &nbsp;•&nbsp; Kamera: seret &nbsp;•&nbsp; Zoom dekat = POV</div>
-  <nav id="hotbar" class="hidden" aria-label="Inventory">
-    <button class="hotbar-slot terpilih" type="button" data-slot="0" aria-label="Slot 1 tangan kosong"><span class="slot-ikon"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11.5V6a1.6 1.6 0 0 1 3.2 0V5a1.6 1.6 0 0 1 3.2 0v1a1.6 1.6 0 0 1 3.2 0v6.5c0 4.4-2.8 7.5-6.6 7.5-3 0-4.7-1.3-6.3-4.2L3 12.6c-.5-1 .8-2 1.7-1.3L6 12.4V7.6A1.6 1.6 0 0 1 8 11.5z"/></svg></span><span class="slot-nama">Tangan</span><span class="slot-nomor">1</span></button>
-    <button class="hotbar-slot" type="button" data-slot="1" aria-label="Slot 2 blok tanah"><span class="slot-ikon blok-tanah"></span><span class="slot-nama">Tanah</span><span class="slot-nomor">2</span></button>
-    <button class="hotbar-slot" type="button" data-slot="2" aria-label="Slot 3 blok batu"><span class="slot-ikon blok-batu"></span><span class="slot-nama">Batu</span><span class="slot-nomor">3</span></button>
-    <button class="hotbar-slot" type="button" data-slot="3" aria-label="Slot 4 blok kayu"><span class="slot-ikon blok-kayu"></span><span class="slot-nama">Kayu</span><span class="slot-nomor">4</span></button>
-    <button class="hotbar-slot" type="button" data-slot="4" aria-label="Slot 5 blok obsidian"><span class="slot-ikon blok-obsidian"></span><span class="slot-nama">Obsidian</span><span class="slot-nomor">5</span></button>
-    <button class="hotbar-slot" type="button" data-slot="5" aria-label="Slot 6 flint and steel"><span class="slot-ikon"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6.5-6.5 3 3L7 20H4z"/><path d="M14.5 4.5c2.8.6 4.7 2.5 5.3 5.3l-3.4 1.4c-.5-1.9-1.4-3.3-3.3-3.8z"/><path d="M17 15.5l.8 2M20 13l2 .8M15.5 18.5l-1 1.8"/></svg></span><span class="slot-nama">Flint</span><span class="slot-nomor">6</span></button>
-  </nav>
+  <div id="petunjuk">Tombol tas / E: buka katalog 500 item &nbsp;•&nbsp; Slot kosong = tangan &nbsp;•&nbsp; Info lengkap ada di menu</div>
+  <nav id="hotbar" class="hidden" aria-label="Hotbar"></nav>
+  <button id="btn-tas" class="hidden" type="button" aria-label="Buka tas" aria-expanded="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8a7 7 0 0 1 14 0v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9 13h6v4H9z"/></svg></button>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
-  <button id="btn-punch" class="hidden" type="button" aria-label="Punch"><img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211330" alt="" draggable="false"></button>
-  <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat"><img class="ikon-aksi" src="assets/ui/ikon-lompat.png?v=202612211330" alt="" draggable="false"></button>
-  <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok"><img class="ikon-aksi" src="assets/ui/ikon-jongkok.png?v=202612211330" alt="" draggable="false"></button>
+  <button id="btn-punch" class="hidden" type="button" aria-label="Punch"><img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612212115" alt="" draggable="false"></button>
+  <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat"><img class="ikon-aksi" src="assets/ui/ikon-lompat.png?v=202612212115" alt="" draggable="false"></button>
+  <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok"><img class="ikon-aksi" src="assets/ui/ikon-jongkok.png?v=202612212115" alt="" draggable="false"></button>
   <div id="loading" class="hidden">Memuat karakter…</div>
   <div id="portal-overlay" aria-hidden="true"></div>
   <div id="toast" class="hidden" role="status"></div>
   <div id="fps-counter" class="hidden" aria-hidden="true">-- FPS</div>
+  <section id="panel-inventory" class="hidden" aria-label="Tas dan katalog item">
+    <div class="inv-judul">
+      <span class="judul-ikon"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8a7 7 0 0 1 14 0v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9 13h6v4H9z"/></svg><span>Tas &amp; Katalog</span></span>
+      <span id="inv-status" role="status"></span>
+      <button id="btn-inv-tutup" type="button" aria-label="Tutup tas"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="inv-tab" role="tablist" aria-label="Kategori item">
+      <button type="button" data-tab="tas">Tas</button>
+      <button type="button" data-tab="bangunan">Bangunan</button>
+      <button type="button" data-tab="alam">Alam</button>
+      <button type="button" data-tab="warna">Warna</button>
+      <button type="button" data-tab="kaca-lampu">Kaca &amp; Lampu</button>
+      <button type="button" data-tab="alat">Alat &amp; Lainnya</button>
+      <button type="button" data-tab="info-desktop">Info Desktop</button>
+      <button type="button" data-tab="info-mobile">Info Mobile</button>
+    </div>
+    <input id="inv-cari" type="text" placeholder="Cari item… contoh: wol merah, bata, kaca" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-label="Cari item">
+    <div id="inv-isi">
+      <div id="inv-katalog" aria-label="Katalog item"></div>
+      <div id="inv-info-desktop" class="inv-info hidden">
+        <h3>Cara main di Desktop (Windows)</h3>
+        <ul>
+          <li><b>W A S D</b> — jalan &nbsp;•&nbsp; <b>Space</b> — lompat (tahan = lompat terus)</li>
+          <li><b>Shift</b> — lari &nbsp;•&nbsp; <b>C / Ctrl</b> — jongkok (tahan)</li>
+          <li><b>E</b> — buka/tutup tas &amp; katalog &nbsp;•&nbsp; <b>Esc</b> — tutup panel</li>
+          <li><b>1–9</b> — pilih slot hotbar</li>
+          <li><b>F</b> — pakai item terpilih: slot kosong/alat = pukul &amp; hancurkan blok (tahan), slot blok = pasang blok, flint and steel = nyalakan api</li>
+          <li><b>Seret mouse</b> — putar kamera &nbsp;•&nbsp; <b>Roda mouse</b> — zoom, zoom sangat dekat jadi POV</li>
+          <li>Di katalog: klik item untuk mengangkatnya, lalu klik slot tas/hotbar untuk menaruhnya. Klik item yang sama untuk membatalkan.</li>
+          <li>Semua tombol di atas bisa diubah di menu ☰ → <b>Pengaturan Hotkey</b>.</li>
+          <li>Portal: buat rangka obsidian 4 lebar x 5 tinggi, lubang tengah 2x3 kosong, nyalakan pakai flint and steel.</li>
+        </ul>
+      </div>
+      <div id="inv-info-mobile" class="inv-info hidden">
+        <h3>Cara main di HP (sentuh)</h3>
+        <ul>
+          <li><b>Joystick kiri</b> — jalan, dorong sampai tepi untuk lari</li>
+          <li><b>Tombol lompat</b> kanan bawah — lompat, tahan untuk lompat terus</li>
+          <li><b>Tombol jongkok</b> — tahan untuk jongkok</li>
+          <li><b>Tombol aksi</b> — berubah sesuai slot: tangan/alat = pukul &amp; hancurkan blok (tahan), blok = pasang blok, flint and steel = nyalakan api</li>
+          <li><b>Seret layar</b> — putar kamera &nbsp;•&nbsp; <b>Cubit dua jari</b> — zoom, zoom sangat dekat jadi POV</li>
+          <li><b>Hotbar bawah</b> — tap slot untuk memilih item</li>
+          <li><b>Tombol tas</b> kiri atas — buka tas &amp; katalog 500 item. Tap item untuk mengangkatnya, lalu tap slot tas/hotbar untuk menaruhnya. Tap item yang sama untuk membatalkan.</li>
+          <li><b>Menu ☰</b> kiri atas — grafik, MOD Menu, suara, layar penuh, info, hotkey, keluar</li>
+          <li>Pasang blok di bawah kaki: lompat, arahkan kamera ke bawah, tap tombol pasang.</li>
+          <li>Portal: rangka obsidian 4 lebar x 5 tinggi, lubang tengah 2x3 kosong, nyalakan pakai flint and steel.</li>
+        </ul>
+      </div>
+    </div>
+    <div id="inv-bawah">
+      <div class="inv-grup"><div class="inv-label">Tas</div>
+      <div id="inv-tas" aria-label="Isi tas"></div></div>
+      <div class="inv-grup"><div class="inv-label">Hotbar</div>
+      <div id="inv-hotbar" aria-label="Hotbar"></div></div>
+    </div>
+  </section>
+  <section id="panel-hotkey" class="hidden" aria-label="Pengaturan hotkey">
+    <div class="inv-judul">
+      <span class="judul-ikon"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg><span>Pengaturan Hotkey</span></span>
+      <button id="btn-hotkey-tutup" type="button" aria-label="Tutup pengaturan hotkey"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="hotkey-status" role="status">Klik tombol aksi, lalu tekan tombol keyboard baru. Esc untuk membatalkan. Bila tombol sudah dipakai aksi lain, keduanya ditukar.</div>
+    <div id="hotkey-daftar"></div>
+    <button id="btn-hotkey-reset" type="button">Reset ke Minecraft</button>
+  </section>
   <section id="panel-grafik" class="hidden" aria-label="Pengaturan grafik">
     <div class="grafik-judul"><span class="judul-ikon"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg><span>Pengaturan Grafik</span></span><button id="btn-grafik-tutup" type="button" aria-label="Tutup pengaturan grafik"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="grafik-preset">
@@ -146,7 +207,7 @@
   </div>
 </div>
 <canvas id="game"></canvas>
-<script type="module" src="src/auth.js?v=202612211330"></script>
-<script type="module" src="src/main.js?v=202612211330"></script>
+<script type="module" src="src/auth.js?v=202612212115"></script>
+<script type="module" src="src/main.js?v=202612212115"></script>
 </body>
 </html>

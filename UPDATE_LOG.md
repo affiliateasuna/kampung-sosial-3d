@@ -3,6 +3,72 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 21.11 WIB — Inventory, katalog 500 item, hotkey, info
+- Permintaan Haru: sistem inventory mirip Minecraft, katalog kreatif
+  berkategori, 500 item basic untuk desain, shortcut desktop ala
+  Minecraft, tab Info Desktop dan Info Mobile terpisah, dan panel
+  Pengaturan Hotkey.
+- Hotbar sekarang 9 slot. Slot 1 awal kosong (tangan), lalu tanah,
+  batu, kayu, obsidian, flint and steel, dan 3 slot kosong, jadi
+  pemain lama tidak kehilangan apa pun. Slot kosong mana pun berarti
+  tangan kosong. Isi hotbar dan tas tersimpan di localStorage.
+- Tombol tas (ikon garis) di kiri atas membuka panel: tab Tas, Blok
+  Bangunan, Blok Alam, Blok Warna, Kaca & Lampu, Alat & Lainnya,
+  Info Desktop, Info Mobile. Di bawah ada tas 27 slot + hotbar 9
+  slot. Cara pakai tap-tap: tap item untuk mengangkat, tap slot
+  tas/hotbar untuk menaruh/menukar, tap item/slot yang sama untuk
+  membatalkan. Dari katalog jumlah tidak terbatas dan item tetap
+  terangkat agar bisa mengisi beberapa slot. Ada pencarian nama item
+  bahasa Indonesia. Panel ditutup dengan X, tap di luar, E, atau Esc;
+  game pause selama panel terbuka.
+- Tepat 500 item di `src/items.js`: 469 blok yang bisa dipasang dan
+  31 alat yang dipakai (flint and steel + beliung/kapak/sekop/
+  pedang/cangkul dari kayu, batu, besi, emas, berlian, netherite;
+  alat mempercepat hancurkan blok sesuai bahannya). Per kategori:
+  Blok Bangunan 136, Blok Alam 90, Blok Warna 144, Kaca & Lampu 63,
+  Alat & Lainnya 67. Isinya antara lain keluarga 16 warna (wol,
+  beton, bubuk beton, terakota, terakota glasir, karpet, kotak
+  shulker, blok lilin, tempat tidur, spanduk, kaca, panel kaca),
+  12 jenis kayu (log, log kupas, papan, batang, daun, pagar, pintu),
+  varian batu/deepslate/tuff/basalt/blackstone/kuarsa/prismarine,
+  bijih batu + deepslate dan blok mineral, blok alam, nether/end,
+  kaca transparan, dan blok menyala (glowstone, lentera laut, lampu
+  redstone, froglight, dll).
+- Tekstur dan ikon prosedural buatan sendiri per keluarga blok dari
+  pola + palet warna, di-cache dan dibuat malas (lazy) hanya untuk
+  blok yang benar-benar dipasang/ditampilkan, jadi 500 item tidak
+  membuat ribuan tekstur di awal dan panel tetap ringan di HP.
+  Semua blok ikut hologram pasang, retakan/partikel, tabrakan,
+  tekstur menyatu, suara bahan tanah/batu/kayu/kaca (kaca sintetis),
+  bisa dipasang di kampung dan Nether, portal obsidian tetap jalan.
+  Bentuk slab/tangga belum dibuat; semua blok kubus penuh.
+- Shortcut desktop bawaan: WASD gerak, Space lompat, Shift lari,
+  C/Ctrl jongkok, E buka/tutup tas, 1-9 slot hotbar, F pakai
+  item/punch, Esc tutup panel, seret mouse kamera, roda mouse zoom.
+  Catatan jujur: di Minecraft Shift itu jongkok, di game ini Shift
+  tetap lari dan C/Ctrl jongkok seperti yang sudah disetujui Haru
+  sebelumnya, tidak ditukar diam-diam. Tidak ada sistem buang item,
+  jadi Q tidak diterapkan.
+- Menu ☰ dapat tombol Info Cara Main (membuka tab Info Desktop atau
+  Info Mobile sesuai perangkat) dan Pengaturan Hotkey. Di panel
+  hotkey: klik tombol aksi, tekan tombol keyboard baru, Esc
+  membatalkan; bila tombol sudah dipakai aksi lain, keduanya
+  ditukar dan diberi tahu. Tersimpan di localStorage, berlaku
+  langsung, ada tombol Reset ke Minecraft. Saat mengetik di
+  chat/nama/pencarian, hotkey game tidak jalan. Panel bisa di-scroll.
+- Login, gender terkunci, panel menu, ikon tanpa emoji, layout
+  control, grafik, dan portal Nether tidak dirusak. NPC tetap
+  memakai blok lama.
+- Tes headless 44/44 lulus: total tepat 500, ID unik, jumlah per
+  kategori, 469 blok + 31 alat, item lama tetap ada, obsidian keras
+  4,5, keluarga 16 warna, kaca transparan, blok menyala, bahan
+  suara semua blok, simulasi ambil katalog ke hotbar dan tukar
+  tas/hotbar, contoh blok tiap kategori, dan keberadaan fitur
+  kunci di kode. Sintaks JS valid, server lokal menyajikan
+  index/main/items/style 200. Batas jujur: tidak ada browser
+  headless di VM, tampilan visual panel dan rasa tap di HP belum
+  dilihat langsung.
+
 ## 21 Desember 2026, 13.30 WIB — Portal obsidian ke dimensi Nether
 - Pilihan Haru: portal menuju dimensi baru mirip Nether. Rangka
   obsidian standar ala Minecraft 4 blok lebar x 5 blok tinggi,

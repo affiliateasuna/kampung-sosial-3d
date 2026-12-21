@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI } from './items.js?v=202612212115';
 
 // ---------- Renderer / Scene ----------
 const canvas = document.getElementById('game');
@@ -75,14 +76,50 @@ for (const [x, z, sx, sz] of [
 }
 
 // ---------- Blok tes: bisa dipasang dan dihancurkan ----------
-const BLOCK_TYPES = {
-  tanah: { nama: 'Tanah', keras: 0.65, warna: 0x8a5a33 },
-  batu: { nama: 'Batu', keras: 2.0, warna: 0x8b939e },
-  kayu: { nama: 'Kayu', keras: 1.25, warna: 0xa16207 },
-  // Obsidian: gelap keunguan, paling keras (bahan rangka portal nanti).
-  obsidian: { nama: 'Obsidian', keras: 4.5, warna: 0x2a1a3e },
-  // Tanah merah Nether: hanya dekorasi dimensi, tidak ada di hotbar.
-  netherrack: { nama: 'Netherrack', keras: 0.8, warna: 0x6e2a22 }
+// 500 item basic (src/items.js): 469 blok yang bisa dipasang +
+// 31 alat yang dipakai (flint and steel + beliung/kapak/sekop/
+// pedang/cangkul 6 bahan). BLOCK_TYPES hanya berisi blok.
+const BLOCK_TYPES = {};
+for (const def of ITEM_CATALOG) {
+  if (!def.blok) continue;
+  BLOCK_TYPES[def.id] = { ...def, warna: parseInt(def.warna.slice(1), 16) };
+}
+// ---------- Inventory: hotbar 9 slot + tas 27 slot ----------
+// Slot kosong = tangan kosong (punch/hancurkan blok). Isi awal sama
+// seperti sebelum inventory ada agar pemain lama tidak kehilangan apa
+// pun: tanah, batu, kayu, obsidian, flint and steel.
+let slotTerpilih = 0;
+let hotbarItems = [null, 'tanah', 'batu', 'kayu', 'obsidian', 'flint', null, null, null];
+let tasItems = Array(27).fill(null);
+let panelInventoryTerbuka = false;
+try {
+  const simpan = JSON.parse(localStorage.getItem('ks3d-inventory-v1') || 'null');
+  const valid = a => Array.isArray(a) && a.every(id => id === null || ITEM_BY_ID[id]);
+  if (simpan && valid(simpan.hotbar) && simpan.hotbar.length === 9) hotbarItems = simpan.hotbar;
+  if (simpan && valid(simpan.tas) && simpan.tas.length === 27) tasItems = simpan.tas;
+} catch (e) { /* localStorage tidak tersedia: pakai isi awal */ }
+function simpanInventory() {
+  try {
+    localStorage.setItem('ks3d-inventory-v1',
+      JSON.stringify({ hotbar: hotbarItems, tas: tasItems }));
+  } catch (e) { /* abaikan */ }
+}
+const itemAktifId = () => hotbarItems[slotTerpilih];
+const defAktif = () => ITEM_BY_ID[itemAktifId()] || null;
+const itemAktifBlok = () => {
+  const def = defAktif();
+  return def && def.blok ? def.id : null;
+};
+const itemAktifFlint = () => itemAktifId() === 'flint';
+// Tangan kosong dan alat pukul (beliung dll) menghancurkan blok;
+// alat mempercepat sesuai bahannya. Flint khusus menyalakan api.
+const bisaPukul = () => {
+  const def = defAktif();
+  return !def || (def.alat && def.id !== 'flint');
+};
+const kecepatanPukul = () => {
+  const def = defAktif();
+  return def && def.alat && def.id !== 'flint' ? def.kecepatan : 1;
 };
 const blocks = new Map();       // kunci "x,y,z" -> mesh blok
 const portals = [];             // portal aktif kedua dimensi
@@ -102,6 +139,249 @@ const raycaster = new THREE.Raycaster();
 // blok-blok sejenis tampil menyatu. Hanya sisi paling luar/ujung yang
 // memakai tekstur "luar" bertepi. Tekstur dibuat deterministik (seed)
 // agar pola antar blok konsisten.
+
+// ---------- Pelukis pola prosedural untuk 500 item ----------
+// Satu pelukis untuk tekstur blok di dunia dan ikon di panel/hotbar,
+// berdasarkan pola + palet warna definisi item. Deterministik per id.
+function gelapTerang(hex, faktor) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16 & 255, n >> 8 & 255, n & 255]
+    .map(v => Math.max(0, Math.min(255, Math.round(v * faktor))));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+function gambarPola(g, def, mode, varian = 0, S = 64) {
+  const u = S / 64;
+  let seed = 7;
+  for (const ch of def.id) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
+  seed += varian * 31337 + mode.length * 104729;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const isi = (warna, x, y, w, h) => { g.fillStyle = warna; g.fillRect(x*u, y*u, w*u, h*u); };
+  const bintik = (warna, n, ukuran) => {
+    g.fillStyle = warna;
+    for (let i = 0; i < n; i++) g.fillRect(rnd()*S, rnd()*S, ukuran*u, ukuran*u);
+  };
+  const W = def.id === 'tanah' ? '#65a30d' : def.warna;
+  const W2 = def.id === 'tanah' ? '#8a5a33' : (def.warna2 || gelapTerang(W, 0.72));
+  const gelap = gelapTerang(W, 0.72), terang = gelapTerang(W, 1.22);
+  const pola = def.pola;
+  isi(W, 0, 0, 64, 64);
+  if (pola === 'rumput' || pola === 'tanah-lama') {
+    if (mode === 'atas' || mode === 'atasSambung' || mode === 'ikon') {
+      isi(W, 0, 0, 64, 64); bintik(gelap, 70, 5); bintik(terang, 45, 4);
+      if (mode === 'ikon') { isi(W2, 0, 44, 64, 20); bintik(gelapTerang(W2,0.8), 30, 4); }
+    } else {
+      isi(W2, 0, 0, 64, 64); bintik(gelapTerang(W2,0.8), 80, 5);
+      if (mode === 'rumput') {
+        isi(W, 0, 0, 64, 13);
+        for (let x = 0; x < 64; x += 4) isi(W, x, 13, 4, 2 + Math.floor(rnd()*5));
+      }
+    }
+  } else if (pola === 'log' || pola === 'batang') {
+    if ((mode === 'atas' || mode === 'atasSambung') && pola === 'log') {
+      isi(W2, 0, 0, 64, 64);
+      g.strokeStyle = gelap; g.lineWidth = 3*u;
+      for (let r = 8; r <= 28; r += 8) { g.beginPath(); g.arc(32*u, 32*u, r*u, 0, Math.PI*2); g.stroke(); }
+    } else {
+      for (let x = 0; x < 64; x += 8) isi((x/8)%2 ? gelap : terang, x, 0, 4, 64);
+      bintik(gelap, 35, 3);
+    }
+  } else if (pola === 'log-kupas' || pola === 'papan' || pola === 'kayu-lama') {
+    if ((mode === 'atas' || mode === 'atasSambung') && pola === 'log-kupas') {
+      g.strokeStyle = gelap; g.lineWidth = 3*u;
+      for (let r = 8; r <= 28; r += 8) { g.beginPath(); g.arc(32*u, 32*u, r*u, 0, Math.PI*2); g.stroke(); }
+    } else {
+      for (let y = 0; y < 64; y += 16) {
+        isi(y % 32 ? gelap : terang, 0, y, 64, 3);
+        isi(gelap, (y*13) % 48, y, 3, 16);
+      }
+      bintik(gelap, 28, 3);
+    }
+  } else if (pola === 'daun' || pola === 'koral') {
+    bintik(gelap, 130, 6); bintik(terang, 80, 5);
+    if (def.warna2) bintik(W2, 26, 4);
+  } else if (pola === 'kaca' || pola === 'panel-kaca' || pola === 'es') {
+    isi(gelapTerang(W, 1.08), 0, 0, 64, 64);
+    g.strokeStyle = pola === 'panel-kaca' ? gelap : terang; g.lineWidth = (pola === 'panel-kaca' ? 7 : 4)*u;
+    g.strokeRect(2*u, 2*u, 60*u, 60*u);
+    if (pola === 'panel-kaca') { isi(gelap, 29, 0, 6, 64); isi(gelap, 0, 29, 64, 6); }
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 4*u;
+    g.beginPath(); g.moveTo(14*u, 50*u); g.lineTo(38*u, 14*u); g.stroke();
+    if (pola === 'es') bintik('rgba(255,255,255,.5)', 40, 4);
+  } else if (pola === 'bata' || pola === 'bata-retak') {
+    isi(def.warna2 || gelap, 0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 16) {
+      const geser = (y/16) % 2 ? -16 : 0;
+      for (let x = geser; x < 64; x += 32) isi(W, x+2, y+2, 28, 12);
+    }
+    bintik(gelap, 40, 3);
+    if (pola === 'bata-retak') {
+      g.strokeStyle = 'rgba(20,12,6,.8)'; g.lineWidth = 2*u;
+      for (let i = 0; i < 5; i++) {
+        g.beginPath(); let x = rnd()*64, y = rnd()*64; g.moveTo(x*u, y*u);
+        for (let j = 0; j < 3; j++) { x += (rnd()-0.5)*26; y += (rnd()-0.5)*26; g.lineTo(x*u, y*u); }
+        g.stroke();
+      }
+    }
+  } else if (pola === 'cobble' || pola === 'kerikil') {
+    isi(gelap, 0, 0, 64, 64);
+    for (let i = 0; i < 14; i++) {
+      g.fillStyle = i % 3 ? W : terang;
+      g.beginPath();
+      g.ellipse(rnd()*S, rnd()*S, (7+rnd()*8)*u, (6+rnd()*7)*u, rnd()*3, 0, Math.PI*2);
+      g.fill();
+    }
+    if (def.warna2) bintik(W2, 45, 5);
+  } else if (pola === 'bijih') {
+    bintik(gelap, 70, 6); bintik(terang, 45, 5);
+    for (let i = 0; i < 9; i++) {
+      const x = 6+rnd()*48, y = 6+rnd()*48;
+      isi(W2, x, y, 9, 7); isi(gelapTerang(W2,1.3), x+2, y+1, 4, 3);
+    }
+  } else if (pola === 'mineral') {
+    bintik(gelap, 25, 5); bintik(terang, 25, 4);
+    g.strokeStyle = gelap; g.lineWidth = 5*u; g.strokeRect(4*u, 4*u, 56*u, 56*u);
+    g.strokeStyle = terang; g.lineWidth = 3*u; g.strokeRect(10*u, 10*u, 44*u, 44*u);
+  } else if (pola === 'lampu' || pola === 'lentera') {
+    isi(gelap, 0, 0, 64, 64);
+    for (let y = 6; y < 64; y += 14) for (let x = 6; x < 64; x += 14) isi(W, x, y, 9, 9);
+    bintik('#fff3b0', 30, 3);
+    if (pola === 'lentera') { isi('#3a2c1e', 0, 0, 64, 7); isi('#3a2c1e', 0, 57, 64, 7); }
+  } else if (pola === 'wol' || pola === 'karpet' || pola === 'spanduk' || pola === 'kasur') {
+    bintik(gelap, 90, 5); bintik(terang, 70, 4);
+    if (pola === 'karpet' || pola === 'spanduk') {
+      isi(gelap, 0, 8, 64, 5); isi(terang, 0, 28, 64, 8); isi(gelap, 0, 51, 64, 5);
+    }
+    if (pola === 'kasur') { isi('#f4f0e8', 0, 0, 64, 18); isi(gelap, 0, 18, 64, 4); }
+  } else if (pola === 'glasir') {
+    for (let i = 0; i < 4; i++) {
+      g.strokeStyle = i % 2 ? terang : gelap; g.lineWidth = 6*u;
+      g.beginPath(); g.arc(32*u, 32*u, (8+i*8)*u, i, i+4.2); g.stroke();
+    }
+    isi(terang, 27, 27, 10, 10);
+  } else if (pola === 'shulker' || pola === 'peti' || pola === 'laras') {
+    bintik(gelap, 30, 4);
+    isi(gelap, 0, 20, 64, 5);
+    g.strokeStyle = gelap; g.lineWidth = 4*u; g.strokeRect(3*u, 3*u, 58*u, 58*u);
+    isi(terang, 27, 16, 10, 14);
+    if (pola === 'laras') { isi(gelap, 0, 44, 64, 5); }
+  } else if (pola === 'lilin') {
+    isi(gelap, 0, 0, 64, 64);
+    isi(W, 22, 18, 20, 42); isi(terang, 22, 18, 20, 6);
+    g.fillStyle = '#ffd23f';
+    g.beginPath(); g.ellipse(32*u, 11*u, 5*u, 8*u, 0, 0, Math.PI*2); g.fill();
+  } else if (pola === 'pagar') {
+    isi(gelapTerang(W,0.55), 0, 0, 64, 64);
+    isi(W, 6, 4, 10, 56); isi(W, 48, 4, 10, 56);
+    isi(W, 0, 16, 64, 8); isi(W, 0, 40, 64, 8);
+    bintik(gelap, 20, 3);
+  } else if (pola === 'pintu') {
+    isi(W, 8, 0, 48, 64);
+    g.strokeStyle = W2; g.lineWidth = 4*u;
+    g.strokeRect(15*u, 7*u, 34*u, 22*u); g.strokeRect(15*u, 37*u, 34*u, 20*u);
+    isi('#2a2a2e', 46, 31, 5, 5);
+  } else if (pola === 'buku') {
+    isi(W, 0, 0, 64, 64);
+    const warnaBuku = ['#a83226','#3355b8','#3f7a2e','#e3c51f','#7a3fa0','#e07b24'];
+    for (const y of [8, 38]) {
+      isi(gelap, 0, y+20, 64, 5);
+      for (let x = 4; x < 58; x += 8) isi(warnaBuku[Math.floor(rnd()*6)], x, y, 6, 20);
+    }
+  } else if (pola === 'tungku' || pola === 'mesin' || pola === 'meja' || pola === 'piston') {
+    bintik(gelap, 45, 5); bintik(terang, 30, 4);
+    isi(gelap, 0, 0, 64, 12);
+    if (pola === 'tungku') { isi('#1c1410', 16, 26, 32, 24); isi('#ff8c1a', 22, 42, 20, 5); }
+    if (pola === 'mesin') { g.strokeStyle = gelap; g.lineWidth = 4*u; g.strokeRect(12*u, 20*u, 40*u, 32*u); isi(terang, 27, 31, 10, 10); }
+    if (pola === 'piston') { isi('#c8a86a', 0, 0, 64, 16); isi(gelap, 0, 16, 64, 4); }
+  } else if (pola === 'tnt') {
+    isi('#e8e0d0', 0, 20, 64, 24);
+    isi('#2a2a2e', 12, 28, 8, 8); isi('#2a2a2e', 28, 28, 8, 8); isi('#2a2a2e', 44, 28, 8, 8);
+    bintik(gelap, 30, 4);
+  } else if (pola === 'target') {
+    isi('#f0e8da', 0, 0, 64, 64);
+    for (const [r, c] of [[28,'#c83a26'],[20,'#f0e8da'],[12,'#c83a26']]) {
+      g.fillStyle = c; g.beginPath(); g.arc(32*u, 32*u, r*u, 0, Math.PI*2); g.fill();
+    }
+  } else if (pola === 'labu' || pola === 'labu-ukir' || pola === 'melon') {
+    for (let x = 0; x < 64; x += 10) isi(gelap, x, 0, 3, 64);
+    isi('#3f7a2e', 28, 0, 8, 7);
+    if (pola === 'labu-ukir') {
+      isi('#3a2408', 14, 24, 10, 10); isi('#3a2408', 40, 24, 10, 10);
+      isi('#3a2408', 16, 44, 32, 7);
+    }
+  } else if (pola === 'magma' || pola === 'sculk' || pola === 'ametis') {
+    bintik(gelap, 80, 7); bintik(W2, 55, 5); bintik(terang, 30, 4);
+  } else if (pola === 'jamur' || pola === 'sarang' || pola === 'madu' || pola === 'slime') {
+    bintik(gelap, 60, 6); bintik(terang, 45, 5);
+    if (def.warna2) bintik(W2, 24, 7);
+    if (pola === 'sarang') { g.strokeStyle = gelap; g.lineWidth = 3*u;
+      for (let y = 10; y < 64; y += 16) { g.beginPath(); g.moveTo(0, y*u); g.lineTo(S, y*u); g.stroke(); } }
+  } else if (pola === 'pilar' || pola === 'garis') {
+    for (let x = 0; x < 64; x += 12) isi(gelap, x, 0, 4, 64);
+    bintik(terang, 35, 4);
+    if (pola === 'pilar') { isi(gelap, 0, 0, 64, 8); isi(gelap, 0, 56, 64, 8); }
+  } else if (pola === 'ubin' || pola === 'pahat') {
+    isi(gelap, 0, 0, 64, 64);
+    isi(W, 3, 3, 27, 27); isi(W, 34, 3, 27, 27); isi(W, 3, 34, 27, 27); isi(W, 34, 34, 27, 27);
+    bintik(terang, 30, 4);
+  } else if (pola === 'pasir' || pola === 'pasir-batu' || pola === 'pasir-jiwa') {
+    bintik(gelap, 90, 4); bintik(terang, 70, 3);
+    if (pola === 'pasir-batu') { isi(gelap, 0, 0, 64, 8); isi(gelap, 0, 56, 64, 8); }
+    if (pola === 'pasir-jiwa') { isi(gelap, 14, 20, 10, 12); isi(gelap, 40, 20, 10, 12); isi(gelap, 24, 42, 16, 6); }
+  } else if (pola === 'jerami' || pola === 'tulang') {
+    for (let y = 0; y < 64; y += 8) isi(y % 16 ? gelap : terang, 0, y, 64, 3);
+    if (pola === 'tulang') { isi(gelap, 28, 0, 8, 64); }
+  } else {
+    // polos, bintik, beton, bubuk, terakota, tanah, batu, obsidian, dll
+    bintik(gelap, pola === 'beton' ? 22 : 75, 5);
+    bintik(terang, pola === 'beton' ? 18 : 50, 4);
+    if (def.warna2) bintik(W2, 30, 4);
+  }
+  if (mode === 'atas') {
+    g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 4*u;
+    g.strokeRect(0, 0, S, S);
+    g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2*u;
+    g.strokeRect(3*u, 3*u, 58*u, 58*u);
+  }
+  if (mode === 'luar' && pola !== 'kaca' && pola !== 'panel-kaca') {
+    g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3*u;
+    g.strokeRect(1*u, 1*u, 62*u, 62*u);
+  }
+}
+// Ikon alat: gagang diagonal + kepala sesuai jenis, warna bahan.
+function gambarAlat(g, def, S = 64) {
+  const u = S / 64;
+  g.clearRect(0, 0, S, S);
+  g.lineCap = 'round';
+  if (def.id === 'flint') {
+    g.fillStyle = '#6b7280';
+    g.beginPath(); g.moveTo(10*u,46*u); g.lineTo(30*u,26*u); g.lineTo(40*u,36*u); g.lineTo(22*u,54*u); g.closePath(); g.fill();
+    g.strokeStyle = '#d8dde3'; g.lineWidth = 7*u;
+    g.beginPath(); g.moveTo(36*u,14*u); g.quadraticCurveTo(52*u,20*u,54*u,38*u); g.stroke();
+    g.strokeStyle = '#ff8c1a'; g.lineWidth = 4*u;
+    for (const [x1,y1,x2,y2] of [[46,42,52,50],[52,36,60,40],[40,48,42,58]]) {
+      g.beginPath(); g.moveTo(x1*u,y1*u); g.lineTo(x2*u,y2*u); g.stroke();
+    }
+    return;
+  }
+  g.strokeStyle = '#8a6a42'; g.lineWidth = 7*u;
+  g.beginPath(); g.moveTo(18*u, 54*u); g.lineTo(42*u, 30*u); g.stroke();
+  g.strokeStyle = def.warna; g.fillStyle = def.warna; g.lineWidth = 8*u;
+  if (def.alat === 'beliung') {
+    g.beginPath(); g.moveTo(14*u,26*u); g.quadraticCurveTo(36*u,6*u,56*u,18*u); g.stroke();
+  } else if (def.alat === 'kapak') {
+    g.beginPath(); g.moveTo(38*u,12*u); g.lineTo(56*u,18*u); g.lineTo(50*u,36*u); g.lineTo(36*u,30*u); g.closePath(); g.fill();
+  } else if (def.alat === 'sekop') {
+    g.beginPath(); g.ellipse(48*u,18*u,10*u,13*u,0.7,0,Math.PI*2); g.fill();
+  } else if (def.alat === 'pedang') {
+    g.lineWidth = 9*u;
+    g.beginPath(); g.moveTo(34*u,34*u); g.lineTo(56*u,8*u); g.stroke();
+    g.strokeStyle = '#5d4630'; g.lineWidth = 6*u;
+    g.beginPath(); g.moveTo(28*u,28*u); g.lineTo(38*u,40*u); g.stroke();
+  } else { // cangkul
+    g.beginPath(); g.moveTo(34*u,22*u); g.lineTo(56*u,16*u); g.lineTo(54*u,28*u); g.lineTo(38*u,30*u); g.closePath(); g.fill();
+  }
+}
+
 function teksturBlok(jenis, mode, varian = 0) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -111,6 +391,15 @@ function teksturBlok(jenis, mode, varian = 0) {
     g.fillStyle = warna;
     for (let i = 0; i < n; i++) g.fillRect(rnd() * 64, rnd() * 64, ukuran, ukuran);
   };
+  const defItem = ITEM_BY_ID[jenis];
+  const polaLegacy = ['tanah-lama','batu','kayu-lama','obsidian','netherrack'];
+  if (defItem && !polaLegacy.includes(defItem.pola)) {
+    gambarPola(g, defItem, mode, varian, 64);
+    const texBaru = new THREE.CanvasTexture(c);
+    texBaru.magFilter = THREE.NearestFilter;
+    texBaru.colorSpace = THREE.SRGBColorSpace;
+    return texBaru;
+  }
   const tepi = () => {
     if (mode !== 'atas') return;
     g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 4;
@@ -188,14 +477,29 @@ function teksturBlok(jenis, mode, varian = 0) {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+// Material dibuat malas (lazy) per jenis blok yang benar-benar
+// dipasang dan di-cache: 500 item tidak membuat ribuan tekstur di awal.
 const blockMaterials = {};
-for (const jenis of Object.keys(BLOCK_TYPES)) {
-  blockMaterials[jenis] = {};
-  for (const mode of ['luar', 'sambung', 'rumput', 'atas', 'atasSambung']) {
+function bahanBlok(jenis, mode, v = 0) {
+  blockMaterials[jenis] ??= {};
+  if (!blockMaterials[jenis][mode]) {
+    const def = BLOCK_TYPES[jenis];
     // 4 varian pola agar blok bersebelahan tidak terlihat mengulang pola sama
-    blockMaterials[jenis][mode] = [0, 1, 2, 3].map(v =>
-      new THREE.MeshLambertMaterial({ map: teksturBlok(jenis, mode, v) }));
+    blockMaterials[jenis][mode] = [0, 1, 2, 3].map(varian => {
+      const m = new THREE.MeshLambertMaterial({ map: teksturBlok(jenis, mode, varian) });
+      if (def.transparan) {
+        m.transparent = true;
+        m.opacity = def.pola === 'kaca' || def.pola === 'panel-kaca' ? 0.5 : 0.78;
+        m.depthWrite = false;
+      }
+      if (def.cahaya > 0) {
+        m.emissive = new THREE.Color(def.warna);
+        m.emissiveIntensity = def.cahaya * 0.55;
+      }
+      return m;
+    });
   }
+  return blockMaterials[jenis][mode][v];
 }
 const varianBlok = (x, y, z) => Math.abs(Math.round(x * 7 + y * 13 + z * 29)) % 4;
 const blockGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -218,16 +522,16 @@ function segarkanTeksturBlok(mesh) {
   const terhubung = atasSejenis || bawahSejenis || sampingSejenis;
   mesh.material = ARAH_SISI.map(([dx, dy, dz], i) => {
     const menempel = sejenis(dx, dy, dz);
-    if (i === 2) return blockMaterials[jenis][terhubung ? 'atasSambung' : 'atas'][v];
-    if (i === 3) return blockMaterials[jenis]['sambung'][v];
+    if (i === 2) return bahanBlok(jenis, terhubung ? 'atasSambung' : 'atas', v);
+    if (i === 3) return bahanBlok(jenis, 'sambung', v);
     // Sisi samping: strip rumput hanya bila di atasnya TIDAK ada blok
     // sejenis (blok paling atas). Blok tanah di bawahnya polos tanah
     // menyatu, tanpa strip dan tanpa garis pemisah antar blok.
     if (jenis === 'tanah') {
-      return blockMaterials[jenis][atasSejenis ? 'sambung' : 'rumput'][v];
+      return bahanBlok(jenis, atasSejenis ? 'sambung' : 'rumput', v);
     }
     // Batu/kayu: terhubung ke blok sejenis arah mana pun = tanpa sekat/garis.
-    return blockMaterials[jenis][terhubung || menempel ? 'sambung' : 'luar'][v];
+    return bahanBlok(jenis, terhubung || menempel ? 'sambung' : 'luar', v);
   });
 }
 function segarkanTetanggaBlok(x, y, z) {
@@ -238,7 +542,7 @@ function segarkanTetanggaBlok(x, y, z) {
 function tambahBlok(jenis, x, y, z, animasi = false) {
   const kunci = kunciBlok(x, y, z);
   if (blocks.has(kunci)) return null;
-  const mesh = new THREE.Mesh(blockGeo, blockMaterials[jenis].luar[0]);
+  const mesh = new THREE.Mesh(blockGeo, bahanBlok(jenis, 'luar', 0));
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -284,16 +588,19 @@ scene.add(highlight);
 // arah kamera secara real-time. Muncul hanya saat slot blok dipilih dan
 // posisi pasang valid; tap Pasang memasang persis di hologram ini.
 const hologramBahan = {};
-for (const jenis of Object.keys(BLOCK_TYPES)) {
-  hologramBahan[jenis] = ['luar', 'luar', 'atas', 'sambung', 'luar', 'luar'].map(mode => {
-    const m = blockMaterials[jenis][mode][0].clone();
-    m.transparent = true; m.opacity = 0.45; m.depthWrite = false;
-    return m;
-  });
+function bahanHologram(jenis) {
+  if (!hologramBahan[jenis]) {
+    hologramBahan[jenis] = ['luar', 'luar', 'atas', 'sambung', 'luar', 'luar'].map(mode => {
+      const m = bahanBlok(jenis, mode, 0).clone();
+      m.transparent = true; m.opacity = 0.45; m.depthWrite = false;
+      return m;
+    });
+  }
+  return hologramBahan[jenis];
 }
 const hologram = new THREE.Group();
 const hologramIsi = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.98, 0.98),
-  hologramBahan.tanah);
+  bahanHologram('tanah'));
 hologramIsi.renderOrder = 5;
 const hologramTepi = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
@@ -324,7 +631,7 @@ function selPasangValid(x, y, z) {
 // lagi memaksa di depan karakter. Di udara + kamera ke bawah = sel
 // tepat di bawah kaki. Null bila tidak valid / di luar jangkauan.
 function hitungSelPasang() {
-  const jenis = SLOT_JENIS[slotTerpilih];
+  const jenis = itemAktifBlok();
   if (!jenis || !BLOCK_TYPES[jenis] || !started) return null;
   if (!grounded && camPitch > 0.18) {
     const x = Math.floor(player.position.x) + 0.5;
@@ -405,7 +712,7 @@ function spawnPartikel(posisi, jenis, jumlah, ledakan = false) {
 }
 function hancurkanBlok(mesh) {
   spawnPartikel(mesh.position, mesh.userData.jenis, 42, true);
-  mainkanSfx(sfxBlok(mesh.userData.jenis, 'Hancur'), { volume: 0.6, pitch: 0.92 + Math.random() * 0.16 });
+  mainkanSuaraBlok(mesh.userData.jenis, 'Hancur', { volume: 0.6, pitch: 0.92 + Math.random() * 0.16 });
   blocks.delete(mesh.userData.kunci);
   for (const portal of [...portals]) {
     if (portal.frameKeys.includes(mesh.userData.kunci)) matikanPortal(portal, 'rangka');
@@ -461,9 +768,38 @@ function siapkanAudio() {
 // Nama SFX blok sesuai bahan: sfxBlok('batu','Hancur') -> 'batuHancur'.
 // Suara punch/pukul dihapus atas permintaan Haru; yang tersisa hancur + pasang.
 function sfxBlok(jenis, aksi) {
-  // Obsidian berbunyi seperti batu (keras), tidak ada file suara sendiri.
-  const bahan = jenis === 'obsidian' ? 'batu' : jenis === 'netherrack' ? 'tanah' : jenis;
-  return (BLOCK_TYPES[bahan] ? bahan : 'tanah') + aksi;
+  // Suara mengikuti bahan item: tanah, batu, kayu, atau kaca.
+  const bahan = (BLOCK_TYPES[jenis] && BLOCK_TYPES[jenis].bahan) || 'tanah';
+  return bahan + aksi;
+}
+function suaraKaca(aksi) {
+  if (!audioCtx || suaraMati) return;
+  const now = audioCtx.currentTime;
+  const dur = aksi === 'Hancur' ? 0.28 : 0.14;
+  const buf = audioCtx.createBuffer(1, Math.ceil(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2.2);
+  }
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'highpass'; filter.frequency.value = 4200;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.34, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  src.connect(filter).connect(gain).connect(masterGain);
+  src.start();
+  const ping = audioCtx.createOscillator();
+  ping.type = 'sine'; ping.frequency.value = 2600 + Math.random() * 900;
+  const g2 = audioCtx.createGain();
+  g2.gain.setValueAtTime(0.08, now);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  ping.connect(g2).connect(masterGain);
+  ping.start(); ping.stop(now + dur);
+}
+function mainkanSuaraBlok(jenis, aksi, opsi) {
+  if (BLOCK_TYPES[jenis] && BLOCK_TYPES[jenis].bahan === 'kaca') suaraKaca(aksi);
+  else mainkanSfx(sfxBlok(jenis, aksi), opsi);
 }
 function mainkanSfx(nama, { volume = 0.5, pitch = 1, jedaMin = 0.04 } = {}) {
   if (!audioCtx || suaraMati || !sfxBuffers[nama]) return;
@@ -567,9 +903,6 @@ let punchHoldTimer = null; // tahan layar mode Crosshair sebentar sebelum punch 
 const PUNCH_DURASI = 0.26; // ayunan singkat khas Minecraft
 let sneakHeld = false;    // tombol Jongkok / C / Ctrl ditahan
 let sneakBlend = 0;       // 0 berdiri, 1 jongkok penuh (transisi halus)
-let slotTerpilih = 0;     // 0 tangan, 1 tanah, 2 batu, 3 kayu, 4 obsidian, 5 flint and steel
-const SLOT_JENIS = [null, 'tanah', 'batu', 'kayu', 'obsidian', 'flint'];
-const SLOT_FLINT = 5;     // alat, bukan blok: tidak bisa dipasang
 
 const loader = new GLTFLoader();
 // Material tak terlihat kamera tapi tetap melempar bayangan penuh (POV).
@@ -772,29 +1105,87 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 
 // ---------- Input gerak: keyboard + joystick ----------
+// Hotkey desktop ala Minecraft, bisa diubah di menu Pengaturan Hotkey
+// dan tersimpan di localStorage. Shift = lari dan C/Ctrl = jongkok
+// dipertahankan seperti yang sudah disetujui Haru sebelumnya (di
+// Minecraft Shift jongkok; di game ini tidak ditukar diam-diam).
+const HOTKEY_BAWAAN = {
+  maju: 'KeyW', mundur: 'KeyS', kiri: 'KeyA', kanan: 'KeyD',
+  lompat: 'Space', lari: 'ShiftLeft', jongkok: 'KeyC',
+  tas: 'KeyE', pakai: 'KeyF', tutup: 'Escape',
+  slot1: 'Digit1', slot2: 'Digit2', slot3: 'Digit3', slot4: 'Digit4',
+  slot5: 'Digit5', slot6: 'Digit6', slot7: 'Digit7', slot8: 'Digit8',
+  slot9: 'Digit9'
+};
+let hotkeys = { ...HOTKEY_BAWAAN };
+try {
+  const simpan = JSON.parse(localStorage.getItem('ks3d-hotkey-v1') || 'null');
+  if (simpan && typeof simpan === 'object') {
+    for (const aksi of Object.keys(HOTKEY_BAWAAN)) {
+      if (typeof simpan[aksi] === 'string' && simpan[aksi]) hotkeys[aksi] = simpan[aksi];
+    }
+    // Cegah dua aksi satu tombol dari data lama/rusak.
+    const terlihat = new Set();
+    for (const aksi of Object.keys(hotkeys)) {
+      if (terlihat.has(hotkeys[aksi])) hotkeys[aksi] = HOTKEY_BAWAAN[aksi];
+      terlihat.add(hotkeys[aksi]);
+    }
+  }
+} catch (e) { /* pakai bawaan Minecraft */ }
+function simpanHotkey() {
+  try { localStorage.setItem('ks3d-hotkey-v1', JSON.stringify(hotkeys)); } catch (e) {}
+}
+let sedangAturHotkey = null; // id aksi yang menunggu tombol baru
 const keys = {};
 addEventListener('keydown', e => {
-  // Saat mengetik chat/nama, tombol keyboard tidak menggerakkan karakter
+  // Saat mengetik chat/nama/pencarian, hotkey game tidak jalan.
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-  keys[e.key.toLowerCase()] = true;
-  if (e.code === 'Space') {
+  if (sedangAturHotkey) return; // ditangani penangkap hotkey di panel
+  keys[e.code] = true;
+  if (e.code === hotkeys.tutup && !e.repeat) {
+    if (panelInventoryTerbuka) { tutupPanelInventory(); return; }
+    const panelHotkey = document.getElementById('panel-hotkey');
+    if (panelHotkey && !panelHotkey.classList.contains('hidden')) {
+      panelHotkey.classList.add('hidden'); return;
+    }
+    document.getElementById('hud')?.classList.add('hidden');
+    return;
+  }
+  if (e.code === hotkeys.tas && !e.repeat && started) {
+    panelInventoryTerbuka ? tutupPanelInventory() : bukaPanelInventory();
+    return;
+  }
+  if (panelInventoryTerbuka) {
+    // Di dalam panel hanya slot hotbar yang boleh diganti lewat keyboard.
+    for (let i = 1; i <= 9; i++) {
+      if (e.code === hotkeys['slot' + i]) pilihSlot(i - 1);
+    }
+    return;
+  }
+  if (e.code === hotkeys.lompat) {
     e.preventDefault();
     jumpHeld = true; // ditahan = mendarat langsung lompat lagi
     if (!e.repeat) jump();
   }
-  if (e.code === 'KeyF' && !e.repeat) mulaiPunchHold(); // F ditahan = punch terus
-  if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+  if (e.code === hotkeys.pakai && !e.repeat) mulaiPunchHold(); // ditahan = punch terus
+  if (e.code === hotkeys.jongkok
+      || (hotkeys.jongkok === 'KeyC'
+        && (e.code === 'ControlLeft' || e.code === 'ControlRight'))) {
     sneakHeld = true;
   }
-  if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code)) {
-    pilihSlot(Number(e.code.slice(-1)) - 1);
+  for (let i = 1; i <= 9; i++) {
+    if (e.code === hotkeys['slot' + i]) pilihSlot(i - 1);
   }
 });
 addEventListener('keyup', e => {
-  keys[e.key.toLowerCase()] = false;
-  if (e.code === 'Space') jumpHeld = false;
-  if (e.code === 'KeyF') berhentiPunchHold();
-  if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') sneakHeld = false;
+  keys[e.code] = false;
+  if (e.code === hotkeys.lompat) jumpHeld = false;
+  if (e.code === hotkeys.pakai) berhentiPunchHold();
+  if (e.code === hotkeys.jongkok
+      || (hotkeys.jongkok === 'KeyC'
+        && (e.code === 'ControlLeft' || e.code === 'ControlRight'))) {
+    sneakHeld = false;
+  }
 });
 addEventListener('blur', () => { jumpHeld = false; sneakHeld = false; berhentiPunchHold(); clearTimeout(punchHoldTimer); for (const k in keys) keys[k] = false; });
 
@@ -802,7 +1193,7 @@ addEventListener('blur', () => { jumpHeld = false; sneakHeld = false; berhentiPu
 const GRAVITY = -18;
 const JUMP_VEL = 6.9; // tinggi lompat +-1,32 blok: cukup pasang blok di bawah kaki
 function jump() {
-  if (!started || pausedPortrait || !grounded) return;
+  if (!started || pausedPortrait || panelInventoryTerbuka || !grounded) return;
   velY = JUMP_VEL;
   grounded = false;
 }
@@ -829,14 +1220,14 @@ function ayunTangan() {
   punchPhase = 0;
 }
 function punch() {
-  if (!started || pausedPortrait) return;
+  if (!started || pausedPortrait || panelInventoryTerbuka) return;
   ayunTangan();
-  if (slotTerpilih === SLOT_FLINT) { pakaiFlintSteel(); return; }
-  if (slotTerpilih > 0) { pasangBlok(); return; }
+  if (itemAktifFlint()) { pakaiFlintSteel(); return; }
+  if (itemAktifBlok()) { pasangBlok(); return; }
   // Tap sekali ke blok target memberi kemajuan retak; tahan untuk menghancurkan.
   if (targetBlock) {
     if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
-    breakProgress += 0.3 / BLOCK_TYPES[targetBlock.userData.jenis].keras;
+    breakProgress += 0.3 * kecepatanPukul() / BLOCK_TYPES[targetBlock.userData.jenis].keras;
     spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 5);
     if (breakProgress >= 1) hancurkanBlok(targetBlock);
   }
@@ -845,7 +1236,7 @@ function punch() {
 // kamera ke tanah kosong / sisi blok mana pun dalam jangkauan, atau
 // tepat di bawah kaki saat melompat + kamera ke bawah (Minecraft).
 function pasangBlok() {
-  const jenis = SLOT_JENIS[slotTerpilih];
+  const jenis = itemAktifBlok();
   if (!jenis || placeCooldown > 0) return;
   const sel = hitungSelPasang();
   if (!sel) {
@@ -856,7 +1247,7 @@ function pasangBlok() {
   }
   if (tambahBlok(jenis, sel.x, sel.y, sel.z, true)) {
     placeCooldown = 0.24;
-    mainkanSfx(sfxBlok(jenis, 'Pasang'), { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
+    mainkanSuaraBlok(jenis, 'Pasang', { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
   }
 }
 
@@ -1385,11 +1776,11 @@ bangunNether();
 // Ditahan (tombol Punch / layar mode Crosshair / F) = ayunan berulang
 // terus-menerus tanpa jeda sampai dilepas, seperti menahan klik di Minecraft.
 function mulaiPunchHold() {
-  if (!started || pausedPortrait) return;
+  if (!started || pausedPortrait || panelInventoryTerbuka) return;
   punchHeld = true;
   if (punchPhase < 0) punchPhase = 0;
-  if (slotTerpilih === SLOT_FLINT) pakaiFlintSteel();
-  else if (slotTerpilih > 0) pasangBlok();
+  if (itemAktifFlint()) pakaiFlintSteel();
+  else if (itemAktifBlok()) pasangBlok();
 }
 function berhentiPunchHold() { punchHeld = false; }
 const btnPunch = document.getElementById('btn-punch');
@@ -1413,31 +1804,298 @@ const lepasJongkok = () => { sneakHeld = false; btnJongkok.classList.remove('akt
 btnJongkok.addEventListener('pointerup', lepasJongkok);
 btnJongkok.addEventListener('pointercancel', lepasJongkok);
 
-// Inventory hotbar: slot 1 tangan, 2 tanah, 3 batu, 4 kayu (tak terbatas).
+// ---------- Hotbar 9 slot + panel tas/katalog/info ----------
+// Ikon item dibuat dari pelukis pola yang sama dengan tekstur blok,
+// di-cache sebagai dataURL 64px hanya untuk item yang pernah tampil.
+const ikonCache = new Map();
+function ikonItem(id) {
+  if (!ikonCache.has(id)) {
+    const def = ITEM_BY_ID[id];
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    if (def.alat) gambarAlat(g, def, 64);
+    else gambarPola(g, def, 'ikon', 0, 64);
+    ikonCache.set(id, c.toDataURL());
+  }
+  return ikonCache.get(id);
+}
 const hotbarEl = document.getElementById('hotbar');
-const hotbarSlots = [...document.querySelectorAll('.hotbar-slot')];
+const btnTas = document.getElementById('btn-tas');
+const panelInventory = document.getElementById('panel-inventory');
+const invKatalog = document.getElementById('inv-katalog');
+const invTasEl = document.getElementById('inv-tas');
+const invHotbarEl = document.getElementById('inv-hotbar');
+const invStatus = document.getElementById('inv-status');
+const invCari = document.getElementById('inv-cari');
+let tabInventory = 'tas';
+let itemTerangkat = null; // { sumber: 'katalog'|'tas'|'hotbar', index, id }
+
+function isiSlotHTML(id, nomor) {
+  const ikon = id
+    ? `<img class="slot-img" src="${ikonItem(id)}" alt="" draggable="false">` : '';
+  return `${ikon}${nomor ? `<span class="slot-nomor">${nomor}</span>` : ''}`;
+}
+function renderHotbar() {
+  hotbarEl.innerHTML = hotbarItems.map((id, i) => {
+    const nama = id ? ITEM_BY_ID[id].nama : 'Tangan kosong';
+    return `<button class="hotbar-slot${i === slotTerpilih ? ' terpilih' : ''}" type="button" data-slot="${i}" aria-label="Slot ${i + 1}: ${nama}" title="${nama}">${isiSlotHTML(id, i + 1)}</button>`;
+  }).join('');
+}
 function pilihSlot(i) {
-  const berubah = THREE.MathUtils.clamp(i, 0, SLOT_JENIS.length - 1) !== slotTerpilih;
-  slotTerpilih = THREE.MathUtils.clamp(i, 0, SLOT_JENIS.length - 1);
-  if (berubah && started) mainkanSfx('slot', { volume: 0.4 });
-  hotbarSlots.forEach((el, idx) => el.classList.toggle('terpilih', idx === slotTerpilih));
-  // Tombol aksi berubah nama: tangan = Punch, blok = Pasang, flint = Api.
-  btnPunch.innerHTML = slotTerpilih === 0
-    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211330" alt="" draggable="false">'
-    : slotTerpilih === SLOT_FLINT
+  const baru = THREE.MathUtils.clamp(i, 0, 8);
+  const berubah = baru !== slotTerpilih;
+  slotTerpilih = baru;
+  if (berubah && started && !panelInventoryTerbuka) mainkanSfx('slot', { volume: 0.4 });
+  renderHotbar();
+  if (panelInventoryTerbuka) renderPanelInventory();
+  // Tombol aksi berubah mengikuti item: tangan, api, alat, atau blok.
+  const def = defAktif();
+  btnPunch.innerHTML = !def
+    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612212115" alt="" draggable="false">'
+    : def.id === 'flint'
       ? '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3-2.5 4.5-2.5 7a4.5 4.5 0 0 0 9 0c0-1.5-.5-2.8-1.5-4-.3 1.2-1 2-2 2.5C15.3 6 14 4.3 12 3z"/><path d="M9.5 21a4.8 4.8 0 0 1-4-4.7c0-2 1-3.6 2.3-5 .2 1 .8 1.8 1.7 2.3"/></svg>'
-      : '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
-  btnPunch.setAttribute('aria-label', slotTerpilih === 0 ? 'Punch'
-    : slotTerpilih === SLOT_FLINT ? 'Nyalakan api' : 'Pasang blok');
+      : `<img class="ikon-aksi ikon-item-aksi" src="${ikonItem(def.id)}" alt="" draggable="false">`;
+  btnPunch.setAttribute('aria-label', !def ? 'Punch'
+    : def.id === 'flint' ? 'Nyalakan api'
+    : def.blok ? `Pasang ${def.nama}` : `Pakai ${def.nama}`);
   breakProgress = 0;
   breakTarget = null;
   crackOverlay.visible = false;
 }
-hotbarSlots.forEach(el => {
-  el.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    pilihSlot(Number(el.dataset.slot));
+hotbarEl.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.hotbar-slot');
+  if (!el) return;
+  e.preventDefault();
+  pilihSlot(Number(el.dataset.slot));
+});
+
+function slotPanelHTML(sumber, index, id) {
+  const terangkat = itemTerangkat && itemTerangkat.sumber === sumber
+    && itemTerangkat.index === index;
+  const nama = id ? ITEM_BY_ID[id].nama : 'Kosong';
+  const nomor = sumber === 'hotbar' ? index + 1 : null;
+  return `<button class="inv-slot${terangkat ? ' terangkat' : ''}${sumber === 'hotbar' && index === slotTerpilih ? ' terpilih' : ''}" type="button" data-sumber="${sumber}" data-index="${index}" aria-label="${sumber === 'tas' ? 'Slot tas' : 'Slot hotbar'} ${index + 1}: ${nama}" title="${nama}">${isiSlotHTML(id, nomor)}</button>`;
+}
+function renderPanelInventory() {
+  document.querySelectorAll('.inv-tab button').forEach(b => {
+    b.classList.toggle('terpilih', b.dataset.tab === tabInventory);
   });
+  const infoDesktop = tabInventory === 'info-desktop';
+  const infoMobile = tabInventory === 'info-mobile';
+  const info = infoDesktop || infoMobile;
+  document.getElementById('inv-info-desktop').classList.toggle('hidden', !infoDesktop);
+  document.getElementById('inv-info-mobile').classList.toggle('hidden', !infoMobile);
+  invKatalog.classList.toggle('hidden', info);
+  document.getElementById('inv-bawah').classList.toggle('hidden', info);
+  invCari.classList.toggle('hidden', info || tabInventory === 'tas');
+  invStatus.textContent = itemTerangkat
+    ? `Terangkat: ${ITEM_BY_ID[itemTerangkat.id].nama} — tap slot tujuan`
+    : '';
+  if (!info) {
+    if (tabInventory === 'tas') {
+      const def = defAktif();
+      invKatalog.innerHTML = `<div class="inv-petunjuk">
+        <b>${def ? def.nama : 'Tangan kosong'}</b> di slot hotbar ${slotTerpilih + 1}.<br>
+        Tap item di tas/hotbar bawah untuk mengangkatnya, lalu tap slot tujuan untuk memindah/menukar.
+        Tap item yang sama untuk membatalkan. Slot kosong artinya tangan kosong.
+        Ambil blok baru dari tab kategori di atas, jumlahnya tidak terbatas.</div>`;
+    } else {
+      const q = invCari.value.trim().toLowerCase();
+      let daftar = q
+        ? ITEM_CATALOG.filter(i => i.nama.toLowerCase().includes(q))
+        : ITEM_CATALOG.filter(i => i.kategori === tabInventory);
+      const total = daftar.length;
+      daftar = daftar.slice(0, 160);
+      invKatalog.innerHTML = daftar.map(def => `
+        <button class="inv-item${itemTerangkat && itemTerangkat.sumber === 'katalog' && itemTerangkat.id === def.id ? ' terangkat' : ''}" type="button" data-item="${def.id}" title="${def.nama}" aria-label="Ambil ${def.nama}">
+          <img src="${ikonItem(def.id)}" alt="" draggable="false"><span>${def.nama}</span>
+        </button>`).join('')
+        + (total > daftar.length
+          ? `<div class="inv-petunjuk">Menampilkan ${daftar.length} dari ${total} item. Persempit pencarian ya.</div>` : '')
+        + (!total ? '<div class="inv-petunjuk">Tidak ada item yang cocok.</div>' : '');
+    }
+    invTasEl.innerHTML = tasItems.map((id, i) => slotPanelHTML('tas', i, id)).join('');
+    invHotbarEl.innerHTML = hotbarItems.map((id, i) => slotPanelHTML('hotbar', i, id)).join('');
+  }
+}
+function setelahInventoryBerubah() {
+  simpanInventory();
+  renderHotbar();
+  pilihSlot(slotTerpilih);
+  renderPanelInventory();
+}
+function tapKatalog(id) {
+  if (itemTerangkat && itemTerangkat.sumber === 'katalog' && itemTerangkat.id === id) {
+    itemTerangkat = null; // tap item yang sama = batal
+  } else {
+    itemTerangkat = { sumber: 'katalog', index: -1, id };
+  }
+  renderPanelInventory();
+}
+function tapSlotPanel(sumber, index) {
+  const daftar = sumber === 'tas' ? tasItems : hotbarItems;
+  if (!itemTerangkat) {
+    if (daftar[index]) itemTerangkat = { sumber, index, id: daftar[index] };
+    renderPanelInventory();
+    return;
+  }
+  if (itemTerangkat.sumber === sumber && itemTerangkat.index === index) {
+    itemTerangkat = null; // tap slot asal = batal
+    renderPanelInventory();
+    return;
+  }
+  if (itemTerangkat.sumber === 'katalog') {
+    // Dari katalog jumlah tidak terbatas: isi slot tujuan, item tetap
+    // terangkat agar bisa mengisi slot lain; tap itemnya lagi untuk batal.
+    daftar[index] = itemTerangkat.id;
+  } else {
+    const asal = itemTerangkat.sumber === 'tas' ? tasItems : hotbarItems;
+    const tukar = daftar[index];
+    daftar[index] = asal[itemTerangkat.index];
+    asal[itemTerangkat.index] = tukar;
+    itemTerangkat = null;
+  }
+  setelahInventoryBerubah();
+}
+invKatalog.addEventListener('click', e => {
+  const el = e.target.closest('[data-item]');
+  if (el) tapKatalog(el.dataset.item);
+});
+for (const wadah of [invTasEl, invHotbarEl]) {
+  wadah.addEventListener('click', e => {
+    const el = e.target.closest('[data-sumber]');
+    if (el) tapSlotPanel(el.dataset.sumber, Number(el.dataset.index));
+  });
+}
+document.querySelectorAll('.inv-tab button').forEach(b => {
+  b.addEventListener('click', () => {
+    tabInventory = b.dataset.tab;
+    renderPanelInventory();
+  });
+});
+invCari.addEventListener('input', renderPanelInventory);
+invCari.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { invCari.blur(); tutupPanelInventory(); }
+  e.stopPropagation();
+});
+function bukaPanelInventory(tab) {
+  if (!started) return;
+  if (tab) tabInventory = tab;
+  panelInventoryTerbuka = true;
+  itemTerangkat = null;
+  berhentiPunchHold();
+  jumpHeld = false;
+  sneakHeld = false;
+  for (const k in keys) keys[k] = false;
+  panelInventory.classList.remove('hidden');
+  btnTas.setAttribute('aria-expanded', 'true');
+  renderPanelInventory();
+}
+function tutupPanelInventory() {
+  panelInventoryTerbuka = false;
+  itemTerangkat = null;
+  panelInventory.classList.add('hidden');
+  btnTas.setAttribute('aria-expanded', 'false');
+  renderHotbar();
+  pilihSlot(slotTerpilih);
+}
+btnTas.addEventListener('click', () => {
+  panelInventoryTerbuka ? tutupPanelInventory() : bukaPanelInventory();
+});
+document.getElementById('btn-inv-tutup').addEventListener('click', tutupPanelInventory);
+// Tap di luar panel menutupnya, dan tap itu tidak tembus ke game.
+document.addEventListener('pointerdown', e => {
+  if (!panelInventoryTerbuka) return;
+  if (panelInventory.contains(e.target) || btnTas.contains(e.target)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  tutupPanelInventory();
+}, true);
+document.getElementById('btn-info').addEventListener('click', () => {
+  document.getElementById('hud').classList.add('hidden');
+  bukaPanelInventory('ontouchstart' in window ? 'info-mobile' : 'info-desktop');
+});
+
+// ---------- Panel Pengaturan Hotkey ----------
+const AKSI_HOTKEY = [
+  ['maju', 'Maju'], ['mundur', 'Mundur'], ['kiri', 'Kiri'], ['kanan', 'Kanan'],
+  ['lompat', 'Lompat'], ['lari', 'Lari'], ['jongkok', 'Jongkok'],
+  ['tas', 'Buka tas / inventory'], ['pakai', 'Pakai item / punch'],
+  ['slot1', 'Slot hotbar 1'], ['slot2', 'Slot hotbar 2'], ['slot3', 'Slot hotbar 3'],
+  ['slot4', 'Slot hotbar 4'], ['slot5', 'Slot hotbar 5'], ['slot6', 'Slot hotbar 6'],
+  ['slot7', 'Slot hotbar 7'], ['slot8', 'Slot hotbar 8'], ['slot9', 'Slot hotbar 9'],
+  ['tutup', 'Tutup panel']
+];
+const panelHotkey = document.getElementById('panel-hotkey');
+const hotkeyDaftar = document.getElementById('hotkey-daftar');
+const hotkeyStatus = document.getElementById('hotkey-status');
+function labelTombol(code) {
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return {
+    Space: 'Spasi', ShiftLeft: 'Shift Kiri', ShiftRight: 'Shift Kanan',
+    ControlLeft: 'Ctrl Kiri', ControlRight: 'Ctrl Kanan',
+    AltLeft: 'Alt Kiri', AltRight: 'Alt Kanan', Escape: 'Esc',
+    ArrowUp: 'Panah Atas', ArrowDown: 'Panah Bawah',
+    ArrowLeft: 'Panah Kiri', ArrowRight: 'Panah Kanan',
+    Enter: 'Enter', Tab: 'Tab', Backspace: 'Backspace'
+  }[code] || code;
+}
+function renderHotkey() {
+  hotkeyDaftar.innerHTML = AKSI_HOTKEY.map(([aksi, label]) => `
+    <div class="hotkey-baris">
+      <span>${label}${aksi === 'jongkok' && hotkeys.jongkok === 'KeyC' ? ' (Ctrl juga bisa)' : ''}</span>
+      <button type="button" data-aksi="${aksi}" class="${sedangAturHotkey === aksi ? 'menunggu' : ''}">${sedangAturHotkey === aksi ? 'Tekan tombol baru…' : labelTombol(hotkeys[aksi])}</button>
+    </div>`).join('');
+}
+hotkeyDaftar.addEventListener('click', e => {
+  const el = e.target.closest('[data-aksi]');
+  if (!el) return;
+  sedangAturHotkey = el.dataset.aksi;
+  const label = AKSI_HOTKEY.find(([a]) => a === sedangAturHotkey)[1];
+  hotkeyStatus.textContent = `Tekan tombol baru untuk "${label}". Esc untuk membatalkan.`;
+  renderHotkey();
+});
+addEventListener('keydown', e => {
+  if (!sedangAturHotkey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const aksi = sedangAturHotkey;
+  sedangAturHotkey = null;
+  if (e.code === 'Escape') {
+    hotkeyStatus.textContent = 'Dibatalkan, tombol tidak berubah.';
+    renderHotkey();
+    return;
+  }
+  const label = AKSI_HOTKEY.find(([a]) => a === aksi)[1];
+  const bentrok = Object.keys(hotkeys).find(a => a !== aksi && hotkeys[a] === e.code);
+  if (bentrok) {
+    const labelBentrok = AKSI_HOTKEY.find(([a]) => a === bentrok)[1];
+    hotkeys[bentrok] = hotkeys[aksi]; // tukar, tidak ada dua aksi satu tombol
+    hotkeys[aksi] = e.code;
+    hotkeyStatus.textContent = `"${label}" sekarang ${labelTombol(e.code)}. Tombol itu sebelumnya untuk "${labelBentrok}", jadi keduanya ditukar.`;
+  } else {
+    hotkeys[aksi] = e.code;
+    hotkeyStatus.textContent = `"${label}" sekarang memakai tombol ${labelTombol(e.code)}.`;
+  }
+  simpanHotkey();
+  renderHotkey();
+}, true);
+document.getElementById('btn-hotkey').addEventListener('click', () => {
+  document.getElementById('hud').classList.add('hidden');
+  panelHotkey.classList.remove('hidden');
+  renderHotkey();
+});
+document.getElementById('btn-hotkey-tutup').addEventListener('click', () => {
+  sedangAturHotkey = null;
+  panelHotkey.classList.add('hidden');
+});
+document.getElementById('btn-hotkey-reset').addEventListener('click', () => {
+  hotkeys = { ...HOTKEY_BAWAAN };
+  sedangAturHotkey = null;
+  simpanHotkey();
+  hotkeyStatus.textContent = 'Sudah kembali ke bawaan Minecraft: WASD, Spasi lompat, Shift lari, C/Ctrl jongkok, E tas, F pakai, 1–9 slot, Esc tutup.';
+  renderHotkey();
 });
 pilihSlot(0);
 
@@ -2237,6 +2895,8 @@ async function start(kind) {
   btnJongkok.classList.remove('hidden');
   btnJongkok.style.display = 'flex';
   hotbarEl.classList.remove('hidden');
+  btnTas.classList.remove('hidden');
+  btnTas.style.display = 'flex';
   started = true;
   terapkanModePunch(); // tombol punch/crosshair sesuai mode tersimpan
   await loadCharacter(kind);
@@ -2390,13 +3050,14 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   if (pausedPortrait) return; // portrait: game pause di balik overlay putar HP
+  if (panelInventoryTerbuka) { renderer.render(scene, camera); return; }
 
   // Arah input relatif kamera
   let ix = 0, iz = 0;
-  if (keys['w'] || keys['arrowup']) iz += 1;
-  if (keys['s'] || keys['arrowdown']) iz -= 1;
-  if (keys['a'] || keys['arrowleft']) ix -= 1;
-  if (keys['d'] || keys['arrowright']) ix += 1;
+  if (keys[hotkeys.maju] || keys['ArrowUp']) iz += 1;
+  if (keys[hotkeys.mundur] || keys['ArrowDown']) iz -= 1;
+  if (keys[hotkeys.kiri] || keys['ArrowLeft']) ix -= 1;
+  if (keys[hotkeys.kanan] || keys['ArrowRight']) ix += 1;
   if (joy.active) { ix += joy.x; iz -= joy.y; }
   const mag = Math.hypot(ix, iz);
   const moving = started && mag > 0.12;
@@ -2404,7 +3065,8 @@ function animate() {
   // Berlari: joystick didorong penuh sampai tepi, atau Shift di keyboard.
   // runBlend mengejar targetnya pelan-pelan supaya transisi jalan<->lari halus.
   const joyMag = joy.active ? Math.hypot(joy.x, joy.y) : 0;
-  const mauLari = moving && !sneakHeld && (joyMag > 0.92 || keys['shift']);
+  const mauLari = moving && !sneakHeld && (joyMag > 0.92 || keys[hotkeys.lari]
+    || (hotkeys.lari === 'ShiftLeft' && keys['ShiftRight']));
   runBlend += ((mauLari ? 1 : 0) - runBlend) * Math.min(1, dt * 6);
   if (Math.abs(runBlend - (mauLari ? 1 : 0)) < 0.001) runBlend = mauLari ? 1 : 0;
   sneakBlend += ((sneakHeld && started ? 1 : 0) - sneakBlend) * Math.min(1, dt * 12);
@@ -2633,7 +3295,7 @@ function animate() {
             bot.punchPhase = 0; // animasi tangan memasang
             const jarakPlayer = Math.hypot(player.position.x - bot.group.position.x,
               player.position.z - bot.group.position.z);
-            mainkanSfx(sfxBlok(sel.jenis, 'Pasang'), {
+            mainkanSuaraBlok(sel.jenis, 'Pasang', {
               volume: THREE.MathUtils.clamp(0.42 - jarakPlayer * 0.018, 0.08, 0.42),
               pitch: 0.9 + Math.random() * 0.2, jedaMin: 0.1
             });
@@ -3005,10 +3667,10 @@ function animate() {
   // Hologram tile tujuan pasang (slot blok saja, posisi valid saja).
   const selHologram = started && !pausedPortrait ? hitungSelPasang() : null;
   if (selHologram) {
-    const jenisHologram = SLOT_JENIS[slotTerpilih];
+    const jenisHologram = itemAktifBlok();
     if (jenisHologram !== hologramJenis) {
       hologramJenis = jenisHologram;
-      hologramIsi.material = hologramBahan[jenisHologram];
+      hologramIsi.material = bahanHologram(jenisHologram);
     }
     hologram.position.set(selHologram.x, selHologram.y, selHologram.z);
     hologram.visible = true;
@@ -3017,9 +3679,9 @@ function animate() {
   }
   // Tahan punch dengan slot tangan ke blok: retak bertahap + partikel +
   // getaran halus, lalu hancur dengan ledakan partikel warna blok.
-  if (punchHeld && slotTerpilih === 0 && targetBlock) {
+  if (punchHeld && bisaPukul() && targetBlock) {
     if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
-    breakProgress += dt / BLOCK_TYPES[targetBlock.userData.jenis].keras;
+    breakProgress += dt * kecepatanPukul() / BLOCK_TYPES[targetBlock.userData.jenis].keras;
     particleTimer -= dt;
     if (particleTimer <= 0) {
       particleTimer = 0.09;
@@ -3047,12 +3709,12 @@ function animate() {
   // Tap Pasang sesaat setelah lompat: pasang di bawah kaki begitu cukup tinggi.
   if (pasangBawahTimer > 0) {
     pasangBawahTimer -= dt;
-    if (slotTerpilih > 0 && slotTerpilih !== SLOT_FLINT && !grounded) pasangBlok();
+    if (itemAktifBlok() && !grounded) pasangBlok();
   }
   // Tahan Pasang di slot blok: pasang berulang dengan jeda kecil.
   // Tahan di slot flint: percikan berulang dengan jeda cooldown-nya.
-  if (punchHeld && slotTerpilih === SLOT_FLINT) pakaiFlintSteel();
-  else if (punchHeld && slotTerpilih > 0) pasangBlok();
+  if (punchHeld && itemAktifFlint()) pakaiFlintSteel();
+  else if (punchHeld && itemAktifBlok()) pasangBlok();
   // Animasi blok baru dipasang: pop membesar halus.
   for (let i = placingAnims.length - 1; i >= 0; i--) {
     const a = placingAnims[i];
