@@ -3,6 +3,34 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 22.31 WIB — Muse jadi pendamping kecil melayang + gerak natural + perintah build cepat
+- Arah baru Haru: Muse bukan player biasa, melainkan asisten
+  in-game seperti pet/pendamping kecil yang melayang di samping
+  player. Client sekarang merender player bernama Muse berskala
+  0,55 dengan animasi melayang lembut (ayun lengan/kaki diperkecil,
+  bobbing, label nama/bubble setinggi pendamping); player lain
+  tetap seukuran penuh dan normal.
+- Engine pendamping (di luar repo ini) diperbaiki dari video Haru
+  (Muse berlari menyamping/mundur, berputar mengelilingi, menempel
+  sampai menutup kamera): arah gerak dan hadap berputar bertahap
+  terbatas, kecepatan menyesuaikan jarak dan melambat saat tiba
+  tanpa overshoot, bit gerak/lari dari kecepatan sebenarnya.
+  Muse melayang di samping-belakang Haru ~1,7 blok setinggi
+  bahu-kepala, terbang mengikuti termasuk ke tempat tinggi,
+  teleport ke samping Haru bila tertinggal jauh/beda dimensi,
+  naik melewati rintangan daripada menembus dinding.
+- Respon perintah chat game dipercepat: perintah dikenali engine
+  dan mulai dikerjakan dalam hitungan detik dengan pengakuan
+  seketika di chat game — sini/ikut aku, diam, lompat, pukul,
+  jalan-jalan, build rumah (rumah kecil 5x5: lantai, dinding,
+  jendela kaca, pintu, atap, karpet, lampu; dicari tanah kosong
+  dekat Haru, dibangun blok demi blok dari posisi melayang),
+  pasang blok tertentu, hancurkan blok, ganti item, pergi ke
+  portal/titik. Balasan percakapan Muse asli tetap lewat hook dan
+  tidak menghalangi eksekusi perintah.
+- Batas jujur: penilaian visual akhir (ukuran pendamping, rasa
+  melayang, kecepatan respon) tetap dari HP/video Haru.
+
 ## 21 Desember 2026, 22.21 WIB — Sistem bermain Muse (di luar repo game)
 - Haru meminta Muse bisa ikut bermain sungguhan dan sadar
   sekelilingnya: gerak, build, break, punch, baca chat. Dibangun

@@ -3553,6 +3553,7 @@ async function mpBuatKarakterRemote(remote) {
     if (remote.dihapus) return;
     const botModel = gltf.scene;
     botModel.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    if (remote.pendamping) botModel.scale.setScalar(0.55);
     remote.model = botModel;
     remote.torso = botModel.getObjectByName('torso_shirt') || null;
     remote.armL = makePivot(botModel, ['sleeve_left', 'arm_left', ...BUNNY_PARTS]);
@@ -3600,6 +3601,9 @@ function mpTerimaPemain(uid, data, awal = false) {
     if (mpRemote.size >= MP_MAKS_REMOTE) return;
     remote = {
       uid, nama, karakter: data.karakter === 'cewek' ? 'cewek' : 'cowok',
+      // Muse adalah asisten in-game: pendamping kecil melayang di
+      // samping player (ala pet), bukan player biasa seukuran penuh.
+      pendamping: /^muse$/i.test(nama),
       group: new THREE.Group(), model: null, siap: false, memuat: true,
       sampel: [], walkPhase: Math.random() * Math.PI * 2,
       moveBlend: 0, runBlend: 0, sneakBlend: 0, punchPhase: -1,
@@ -3709,24 +3713,28 @@ function updatePlayerRemote(dt, t) {
       const amp = THREE.MathUtils.lerp(0.018, 0.006, remote.moveBlend);
       remote.torso.scale.set(1 + napas * amp, 1, 1 + napas * amp * 1.4);
     }
-    const ampAyun = THREE.MathUtils.lerp(0.65, 1.05, remote.runBlend) * remote.moveBlend;
+    const ampAyun = THREE.MathUtils.lerp(0.65, 1.05, remote.runBlend) * remote.moveBlend
+      * (remote.pendamping ? 0.35 : 1);
     const ayun = Math.sin(remote.walkPhase) * ampAyun;
     const napasLengan = napas * 0.035 * (1 - remote.moveBlend);
     if (remote.armL) { remote.armL.rotation.x = ayun; remote.armL.rotation.z = napasLengan; }
     if (remote.armR) { remote.armR.rotation.x = -ayun; remote.armR.rotation.z = -napasLengan; }
-    const ayunKaki = ayun * (1 - remote.sneakBlend * 0.55);
+    const ayunKaki = ayun * (1 - remote.sneakBlend * 0.55)
+      * (remote.pendamping ? 0.3 : 1);
     if (remote.legL) remote.legL.rotation.x = -ayunKaki * 0.85;
     if (remote.legR) remote.legR.rotation.x = ayunKaki * 0.85;
     if (punchEnv > 0 && remote.armR) {
       remote.armR.rotation.x = THREE.MathUtils.lerp(remote.armR.rotation.x, -1.3, punchEnv);
       remote.armR.rotation.z = -0.1 * punchEnv;
     }
-    remote.model.position.y = remote.moveBlend > 0.02
-      ? Math.abs(Math.sin(remote.walkPhase))
-        * THREE.MathUtils.lerp(0.05, 0.095, remote.runBlend) * remote.moveBlend
-      : (napas * 0.5 + 0.5) * 0.012;
+    remote.model.position.y = remote.pendamping
+      ? Math.sin(t * 2.2 + remote.phase) * 0.07
+      : remote.moveBlend > 0.02
+        ? Math.abs(Math.sin(remote.walkPhase))
+          * THREE.MathUtils.lerp(0.05, 0.095, remote.runBlend) * remote.moveBlend
+        : (napas * 0.5 + 0.5) * 0.012;
     remote.model.rotation.x = remote.runBlend * remote.moveBlend * 0.17
-      * (1 - remote.sneakBlend);
+      * (1 - remote.sneakBlend) * (remote.pendamping ? 0.4 : 1);
     terapkanJongkok(remote.grupAtas, remote.sneakBlend);
     if (remote.eyePivots.length) {
       if (remote.blinkPhase < 0) {
@@ -3761,9 +3769,10 @@ function proyeksiPlayerRemote() {
         `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - ${geserY}px))`;
       elemen.style.visibility = 'visible';
     };
-    proyeksi(1.94 - remote.sneakBlend * 0.24, remote.namaEl, 0);
+    const tinggiNama = remote.pendamping ? 1.12 : 1.94 - remote.sneakBlend * 0.24;
+    proyeksi(tinggiNama, remote.namaEl, 0);
     if (remote.bubbleTimer > 0) {
-      proyeksi(2.3 - remote.sneakBlend * 0.24, remote.bubbleEl, 14);
+      proyeksi(remote.pendamping ? 1.42 : 2.3 - remote.sneakBlend * 0.24, remote.bubbleEl, 14);
     } else if (remote.bubbleEl) {
       remote.bubbleEl.style.visibility = 'hidden';
     }
