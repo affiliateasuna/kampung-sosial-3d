@@ -3,6 +3,44 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 22.09 WIB — Multiplayer ramping yang bagus
+- Haru menyetujui multiplayer sungguhan (22.05 WIB) dengan kritik
+  multiplayer paket 70 update dulu: karakter orang lain polos,
+  grafik jelek sendiri, gerakan kaku. Tahap ini hanya multiplayer,
+  fitur paket 70 update lain (otak Muse asli, ingatan, dunia hidup,
+  aksi_muse) tidak dihidupkan lagi.
+- Karakter player lain memakai model GLB penuh yang sama dengan
+  karakter sendiri: baju berlapis 3D, wajah/mata berkedip, rambut,
+  napas, nama di atas kepala, bubble chat, item di tangan sesuai
+  slot terpilihnya, gender sesuai akun terkuncinya. Bukan karakter
+  polos/kotak sederhana.
+- Gerakan halus: posisi dikirim maks ±8x/detik saat bergerak dan
+  heartbeat 4 detik saat diam; sisi penerima merender tertinggal
+  140 ms dan menginterpolasi antar sampel (ekstrapolasi maks
+  150 ms), animasi jalan/lari/jongkok/lompat/punch mengikuti
+  keadaan gerak pengirim.
+- Sinkron: blok dipasang/dihancurkan real-time termasuk bentuk
+  non-kotak dan orientasinya, di kampung dan Nether; blok yang
+  sudah ada termuat saat bergabung; portal yang dinyalakan pemain
+  lain ikut terbuka; chat bersama dengan nama + bubble pengirim.
+  Player di dimensi lain tidak tampil di dimensi ini. NPC tetap
+  lokal per perangkat, tapi blok yang NPC bangun/hancurkan ikut
+  disinkronkan agar dunia bersama konsisten. Balasan NPC Muse
+  lokal tetap lokal, tidak terkirim sebagai chat player.
+- Backend Firestore proyek yang sama, koleksi pemain/blok_dunia/
+  chat yang memang sudah dibuka rules terpasang; data ekstra
+  (item, keadaan gerak, jenis blok 500 item, orientasi, dimensi)
+  di-encode ke field yang diizinkan rules lama. firestore.rules
+  baru di repo membatasi hanya pemain login dan dokumen pemain
+  hanya bisa ditulis pemiliknya; client jalan sebelum dan sesudah
+  rules baru dideploy pemilik. Presence kadaluarsa 20 detik tanpa
+  heartbeat, jadi tab ditutup tidak jadi hantu selamanya.
+- Jujur batasnya: pada rules lama siapa pun yang tahu project ID
+  bisa baca/tulis terbatas sesuai skema, jangan ketik data pribadi
+  di chat game. Kuota gratis Firestore terbatas, main berjam-jam
+  tiap hari bisa menghabiskan kuota harian; error kuota/izin
+  membuat game lanjut lokal dan mencoba lagi otomatis.
+
 ## 21 Desember 2026, 21.56 WIB — Bentuk blok non-kotak + item di tangan
 - Haru menyetujui usulan asisten ("yes" 21.53 WIB): blok yang di
   Minecraft memang bukan kotak sekarang dibuat sesuai bentuknya,

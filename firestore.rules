@@ -1,0 +1,80 @@
+rules_version = '2';
+
+// Kampung Sosial 3D — multiplayer ramping (21 Des 2026).
+// Hanya pemain yang sudah login (Firebase Auth username/password)
+// yang bisa baca/tulis. Koleksi yang dibuka hanya tiga:
+//   pemain     — presence + posisi player lain
+//   blok_dunia — blok bersama kampung & Nether
+//   chat       — chat bersama antar player
+// Koleksi paket 70 update lama (aksi_muse, ingatan_muse) ditutup.
+// Skema field sama dengan yang dipakai client sekarang, jadi client
+// jalan sebelum dan sesudah rules ini dideploy; bedanya rules ini
+// menutup akses tanpa login dan dokumen pemain hanya bisa ditulis
+// pemilik akunnya sendiri. Tetap jangan ketik data pribadi di chat
+// game: sesama pemain login bisa membaca chat dan posisi.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function masuk() {
+      return request.auth != null;
+    }
+    function teksValid(s, maks) {
+      return s is string && s.size() > 0 && s.size() <= maks;
+    }
+    function angkaDalam(n, min, maks) {
+      return n is number && n >= min && n <= maks;
+    }
+
+    match /pemain/{uid} {
+      allow read: if masuk();
+      allow create, update: if masuk()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+             ['nama', 'karakter', 'x', 'y', 'z', 'hadap', 'waktu'])
+        && teksValid(request.resource.data.nama, 24)
+        && request.resource.data.karakter in ['cowok', 'cewek']
+        && angkaDalam(request.resource.data.x, -32, 32)
+        && angkaDalam(request.resource.data.y, -2, 40)
+        && angkaDalam(request.resource.data.z, -32, 32)
+        && angkaDalam(request.resource.data.hadap, -7, 7)
+        && request.resource.data.waktu == request.time;
+      allow delete: if masuk() && uid == request.auth.uid;
+    }
+
+    match /blok_dunia/{blokId} {
+      allow read: if masuk();
+      allow create, update: if masuk()
+        && request.resource.data.keys().hasOnly(
+             ['jenis', 'x', 'y', 'z', 'oleh', 'waktu'])
+        && request.resource.data.jenis in ['tanah', 'batu', 'kayu',
+             'pasir', 'kaca', 'daun', 'papan', 'bata', 'lampu',
+             'tangga', 'pintu', 'bibit', 'hapus']
+        && angkaDalam(request.resource.data.x, -24, 24)
+        && angkaDalam(request.resource.data.y, 0, 32)
+        && angkaDalam(request.resource.data.z, -24, 24)
+        && teksValid(request.resource.data.oleh, 32)
+        && request.resource.data.waktu == request.time;
+      allow delete: if false;
+    }
+
+    match /chat/{pesanId} {
+      allow read: if masuk();
+      allow create: if masuk()
+        && request.resource.data.keys().hasOnly(
+             ['nama', 'teks', 'dari', 'sesi', 'waktu', 'posisi'])
+        && teksValid(request.resource.data.nama, 24)
+        && teksValid(request.resource.data.teks, 60)
+        && request.resource.data.dari == 'player'
+        && request.resource.data.sesi == request.auth.uid
+        && request.resource.data.waktu == request.time
+        && request.resource.data.posisi.keys().hasOnly(['x', 'y', 'z'])
+        && angkaDalam(request.resource.data.posisi.x, -100, 100)
+        && angkaDalam(request.resource.data.posisi.y, -10, 64)
+        && angkaDalam(request.resource.data.posisi.z, -100, 100);
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

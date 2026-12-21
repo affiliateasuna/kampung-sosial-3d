@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI, tabrakUntuk } from './items.js?v=202612212155';
+import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI, tabrakUntuk } from './items.js?v=202612212215';
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import {
+  getFirestore, doc, setDoc, deleteDoc, collection, addDoc,
+  onSnapshot, query, where, orderBy, serverTimestamp, Timestamp
+} from 'firebase/firestore';
 
 // ---------- Renderer / Scene ----------
 const canvas = document.getElementById('game');
@@ -122,6 +128,12 @@ const kecepatanPukul = () => {
   return def && def.alat && def.id !== 'flint' ? def.kecepatan : 1;
 };
 const blocks = new Map();       // kunci "x,y,z" -> mesh blok
+// Multiplayer ramping (21 Des 2026): keadaan awal di sini agar hook
+// tambah/hancur blok aman dipanggil sebelum modul multiplayer di
+// bawah selesai dimuat. Detailnya di bagian multiplayer dekat start().
+let mpAktif = false;
+let mpMenerapkanRemote = false;
+const mpSelLokal = new Map(); // kunci sel -> waktu perubahan lokal terakhir
 const portals = [];             // portal aktif kedua dimensi
 const particles = [];           // partikel kecil saat blok retak/hancur
 const placingAnims = [];        // blok yang baru dipasang (animasi pop)
@@ -678,6 +690,10 @@ function tambahBlok(jenis, x, y, z, animasi = false, orientasi = 0) {
   segarkanBentukBlok(mesh);
   segarkanBentukTetangga(x, y, z);
   if (animasi) { mesh.scale.setScalar(0.55); placingAnims.push({ mesh, t: 0 }); }
+  // Blok player dan NPC sama-sama disinkronkan agar dunia bersama
+  // konsisten; blok yang sedang diterapkan dari player lain tidak
+  // ditulis ulang.
+  if (!mpMenerapkanRemote) mpSinkronBlok(jenis, x, y, z, orientasi);
   return mesh;
 }
 // Blok tes awal tersebar di map 12x12: dekat spawn dan beberapa titik jauh
@@ -865,6 +881,7 @@ function spawnPartikel(posisi, jenis, jumlah, ledakan = false) {
   }
 }
 function hancurkanBlok(mesh) {
+  const posisiHancur = mesh.userData.posisiAwal.clone();
   spawnPartikel(mesh.position, mesh.userData.jenis, 42, true);
   mainkanSuaraBlok(mesh.userData.jenis, 'Hancur', { volume: 0.6, pitch: 0.92 + Math.random() * 0.16 });
   blocks.delete(mesh.userData.kunci);
@@ -881,6 +898,9 @@ function hancurkanBlok(mesh) {
   breakProgress = 0;
   crackOverlay.visible = false;
   highlight.visible = false;
+  if (!mpMenerapkanRemote) {
+    mpSinkronHapusBlok(posisiHancur.x, posisiHancur.y, posisiHancur.z);
+  }
 }
 
 
@@ -1734,6 +1754,7 @@ function buatPortal(rangka, dimensiPortal) {
   return portal;
 }
 function matikanPortal(portal, sebab) {
+  if (sebab === 'rangka' && !mpMenerapkanRemote) mpHapusPenandaPortal(portal);
   const i = portals.indexOf(portal);
   if (i >= 0) portals.splice(i, 1);
   scene.remove(portal.mesh);
@@ -1812,6 +1833,7 @@ function cobaNyalakanPortal(meshObsidian) {
     if (!portal) return 'sudah';
     spawnPartikelUngu(pusatPortal(portal), 42);
     suaraPortalSweep(160, 540, 0.65, 0.16);
+    mpSinkronPortal(portal);
     showToast(dimensi === 'nether'
       ? 'Portal pulang terbuka! Jalan masuk untuk balik ke kampung.'
       : 'Portal terbuka! Jalan masuk ke dalamnya untuk ke Nether.');
@@ -2106,7 +2128,7 @@ function pilihSlot(i) {
   // Tombol aksi berubah mengikuti item: tangan, api, alat, atau blok.
   const def = defAktif();
   btnPunch.innerHTML = !def
-    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612212155" alt="" draggable="false">'
+    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612212215" alt="" draggable="false">'
     : def.id === 'flint'
       ? '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3-2.5 4.5-2.5 7a4.5 4.5 0 0 0 9 0c0-1.5-.5-2.8-1.5-4-.3 1.2-1 2-2 2.5C15.3 6 14 4.3 12 3z"/><path d="M9.5 21a4.8 4.8 0 0 1-4-4.7c0-2 1-3.6 2.3-5 .2 1 .8 1.8 1.7 2.3"/></svg>'
       : `<img class="ikon-aksi ikon-item-aksi" src="${ikonItem(def.id)}" alt="" draggable="false">`;
@@ -2553,6 +2575,7 @@ function kirimChat() {
   chatSentAt.push(now);
   chatSentText.push(teks);
   tampilkanPesan({ nama: playerName, teks });
+  mpKirimChat(teks); // chat bersama ke player lain; balasan NPC tetap lokal
   jadwalBalasanChat(teks); // Muse/NPC membalas di bubble + history
   chatInput.value = '';
   updateChatCount();
@@ -3177,6 +3200,12 @@ async function start(kind) {
   started = true;
   terapkanModePunch(); // tombol punch/crosshair sesuai mode tersimpan
   await loadCharacter(kind);
+  // Sambung multiplayer sesudah karakter siap; jangan tahan layar
+  // lama-lama bila jaringan lambat, sinkron menyusul sendiri.
+  await Promise.race([
+    mulaiMultiplayer(kind),
+    new Promise(r => setTimeout(r, 4000))
+  ]);
 }
 // Satu tap "Mulai Main": fullscreen + kunci landscape + game mulai.
 // Browser melarang fullscreen tanpa gestur, jadi tap ini gesturnya.
@@ -3198,6 +3227,651 @@ document.getElementById('btn-mulai').onclick = async () => {
   await start(pilihanKarakter);
   await masuk;
 };
+
+// ---------- Multiplayer ramping (21 Des 2026) ----------
+// Haru minta multiplayer sungguhan yang bagus, sesudah multiplayer
+// paket 70 update dinilai jelek: karakter polos dan gerakan kaku.
+// Tahap ini HANYA multiplayer: karakter player lain memakai model
+// GLB penuh yang sama (baju berlapis, wajah, rambut, nama, item di
+// tangan, gender akun), gerakan diinterpolasi antar update, blok dan
+// chat tersinkron, dimensi kampung/Nether diketahui. Fitur paket 70
+// update lain (otak Muse asli, ingatan, dunia hidup, aksi_muse)
+// TIDAK dihidupkan lagi.
+//
+// Backend Firestore proyek yang sama, koleksi lama yang memang sudah
+// dibuka rules terpasang: pemain (presence), blok_dunia (blok
+// bersama), chat (chat bersama). Rules lama membatasi field dan
+// rentang angka, jadi data ekstra di-encode ke field yang ada:
+// - pemain.nama = "Nama#IISS": II = indeks item di tangan (base36),
+//   SS = bit keadaan (nether/bergerak/lari/jongkok/punch/di udara).
+//   Koordinat Nether dikirim relatif origin dimensinya (x-200).
+// - blok_dunia.oleh = "jenisId|orientasi|dimensi", jenisId asli dari
+//   katalog 500 item; field jenis diisi nilai lama yang lolos rules.
+// - Penanda portal terbuka memakai sel lubang portal dengan
+//   oleh="@portal|sumbu|dimensi".
+// Dengan begitu client jalan pada rules lama maupun rules baru
+// firestore.rules di repo (khusus pemain login, dokumen pemain hanya
+// bisa ditulis pemiliknya) sesudah rules baru dideploy pemilik.
+// Jujur soal keamanan: pada rules lama siapa pun yang tahu project
+// ID bisa baca/tulis terbatas sesuai skema di atas, jadi jangan
+// ketik data pribadi di chat game. Kuota gratis Firestore juga
+// terbatas: posisi dikirim maks ±8x/detik saat bergerak dan
+// heartbeat 4 detik saat diam, cukup untuk main berdua, tapi main
+// berjam-jam tiap hari bisa menghabiskan kuota harian.
+
+// [tes-multiplayer-mulai]
+// Logika murni encode/decode + interpolasi (tanpa THREE/DOM) agar
+// bisa dites headless.
+const MP_BIT = { nether: 1, gerak: 2, lari: 4, jongkok: 8, punch: 16, udara: 32 };
+function mpEncodeNama(nama, indeksItem, bitKeadaan) {
+  const ii = (indeksItem + 1).toString(36).padStart(2, '0');
+  const ss = bitKeadaan.toString(36).padStart(2, '0');
+  return `${nama}#${ii}${ss}`;
+}
+function mpDecodeNama(namaMentah) {
+  const cocok = /^([^#]{1,16})#([0-9a-z]{2})([0-9a-z]{2})$/.exec(namaMentah || '');
+  if (!cocok) return { nama: String(namaMentah || 'Pemain').slice(0, 16), indeksItem: -1, bit: 0 };
+  return {
+    nama: cocok[1],
+    indeksItem: parseInt(cocok[2], 36) - 1,
+    bit: parseInt(cocok[3], 36)
+  };
+}
+function mpEncodeOleh(jenisId, orientasi, dimensiBlok) {
+  return `${jenisId}|${orientasi ? 1 : 0}|${dimensiBlok === 'nether' ? 'n' : 'k'}`;
+}
+function mpDecodeOleh(oleh) {
+  const bagian = String(oleh || '').split('|');
+  if (bagian.length !== 3) return null;
+  return {
+    jenisId: bagian[0],
+    orientasi: bagian[1] === '1' ? 1 : 0,
+    dimensi: bagian[2] === 'n' ? 'nether' : 'kampung'
+  };
+}
+// Id dokumen blok dari sel grid relatif origin dimensi.
+function mpIdDokBlok(dimensiBlok, x, y, z) {
+  const asal = dimensiBlok === 'nether' ? 200 : 0;
+  const ix = Math.round(x - asal - 0.5);
+  const iy = Math.round(y - 0.5);
+  const iz = Math.round(z - 0.5);
+  return `b_${dimensiBlok === 'nether' ? 'n' : 'k'}_${ix}_${iy}_${iz}`;
+}
+function mpSelDariIdDok(id) {
+  const cocok = /^b_([kn])_(-?\d+)_(-?\d+)_(-?\d+)$/.exec(id || '');
+  if (!cocok) return null;
+  const dimensiBlok = cocok[1] === 'n' ? 'nether' : 'kampung';
+  const asal = dimensiBlok === 'nether' ? 200 : 0;
+  return {
+    dimensi: dimensiBlok,
+    x: Number(cocok[2]) + 0.5 + asal,
+    y: Number(cocok[3]) + 0.5,
+    z: Number(cocok[4]) + 0.5
+  };
+}
+function mpLerpSudut(a, b, k) {
+  let diff = b - a;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * k;
+}
+// Interpolasi sampel posisi: render tertinggal bufferMs di belakang
+// sampel terbaru, lerp di antara dua sampel, ekstrapolasi singkat
+// maks 150 ms bila sampel berikutnya belum datang. Ini yang membuat
+// gerakan player lain halus, bukan patah-patah tiap update.
+function mpInterpolasiSampel(sampel, waktuRender) {
+  if (!sampel.length) return null;
+  if (sampel.length === 1 || waktuRender <= sampel[0].t) return { ...sampel[0] };
+  for (let i = 1; i < sampel.length; i++) {
+    if (waktuRender <= sampel[i].t) {
+      const a = sampel[i - 1], b = sampel[i];
+      const k = (waktuRender - a.t) / Math.max(1, b.t - a.t);
+      return {
+        x: a.x + (b.x - a.x) * k,
+        y: a.y + (b.y - a.y) * k,
+        z: a.z + (b.z - a.z) * k,
+        hadap: mpLerpSudut(a.hadap, b.hadap, k),
+        bit: b.bit, indeksItem: b.indeksItem, dimensi: b.dimensi, t: waktuRender
+      };
+    }
+  }
+  const a = sampel[sampel.length - 2], b = sampel[sampel.length - 1];
+  const dtSampel = Math.max(1, b.t - a.t);
+  const lebih = Math.min(waktuRender - b.t, 150);
+  const k = lebih / dtSampel;
+  // Ekstrapolasi hanya untuk gerak lurus singkat; teleport dimensi
+  // tidak diekstrapolasi agar tidak meluncur menembus map.
+  if (a.dimensi !== b.dimensi) return { ...b };
+  return {
+    x: b.x + (b.x - a.x) * k,
+    y: b.y + (b.y - a.y) * k,
+    z: b.z + (b.z - a.z) * k,
+    hadap: b.hadap, bit: b.bit, indeksItem: b.indeksItem,
+    dimensi: b.dimensi, t: waktuRender
+  };
+}
+// [tes-multiplayer-selesai]
+
+let mpDb = null;
+let mpUid = null;
+let mpGender = 'cowok';
+let mpTimerKirim = null;
+let mpTerakhirKirim = null;   // snapshot terakhir yang terkirim
+let mpWaktuKirimTerakhir = 0;
+let mpJedaSampai = 0;         // backoff sesudah error kuota/izin
+let mpSudahToastGagal = false;
+let mpSnapshotBlokAwal = false;
+const mpRemote = new Map();   // uid -> record player lain
+const mpPortalMenunggu = new Map(); // idDok -> {sel, axis} rangka belum lengkap
+const MP_BUFFER_MS = 140;
+const MP_KADALUARSA_MS = 20000;
+const MP_MAKS_REMOTE = 20;
+
+function mpDbSiap() {
+  if (mpDb) return mpDb;
+  const app = getApps().length ? getApp() : initializeApp({
+    apiKey: 'AIzaSyBUYSjxgCtBruJu2ajmftO2zt3GvR7gpG4',
+    authDomain: 'kampung-sosial-3d.firebaseapp.com',
+    projectId: 'kampung-sosial-3d',
+    storageBucket: 'kampung-sosial-3d.firebasestorage.app',
+    messagingSenderId: '611965263023',
+    appId: '1:611965263023:web:f41394f8ce9225933cc85a'
+  });
+  mpDb = getFirestore(app);
+  return mpDb;
+}
+function mpTandaiGagal(err) {
+  console.warn('Multiplayer gagal:', err && err.code ? err.code : err);
+  mpJedaSampai = performance.now() + 30000;
+  if (!mpSudahToastGagal) {
+    mpSudahToastGagal = true;
+    showToast('Multiplayer lagi tidak bisa tersambung, main lokal dulu ya. Nanti dicoba lagi otomatis.');
+  }
+}
+const mpBulat = n => Math.round(n * 1000) / 1000;
+
+// --- Tulis blok bersama (player + NPC lewat hook tambah/hancur) ---
+function mpTulisDokBlok(x, y, z, jenisField, oleh) {
+  if (!mpAktif || !mpUid) return;
+  const dimensiBlok = x > 100 ? 'nether' : 'kampung';
+  const asal = dimensiBlok === 'nether' ? NETHER_X : 0;
+  mpSelLokal.set(kunciBlok(x, y, z), performance.now());
+  setDoc(doc(mpDbSiap(), 'blok_dunia', mpIdDokBlok(dimensiBlok, x, y, z)), {
+    jenis: jenisField,
+    x: x - asal, y, z,
+    oleh,
+    waktu: serverTimestamp()
+  }).catch(mpTandaiGagal);
+}
+function mpSinkronBlok(jenis, x, y, z, orientasi = 0) {
+  if (!mpAktif) return;
+  const dimensiBlok = x > 100 ? 'nether' : 'kampung';
+  mpTulisDokBlok(x, y, z, 'kayu', mpEncodeOleh(jenis, orientasi, dimensiBlok));
+}
+function mpSinkronHapusBlok(x, y, z) {
+  if (!mpAktif) return;
+  const dimensiBlok = x > 100 ? 'nether' : 'kampung';
+  mpTulisDokBlok(x, y, z, 'hapus', mpEncodeOleh('hapus', 0, dimensiBlok));
+}
+function mpSelLubangPortal(portal) {
+  // Sel lubang kiri-bawah: penanda portal bersama disimpan di sini.
+  return portal.axis === 'x'
+    ? { x: portal.u0 + 1, y: portal.by + 1, z: portal.tetap }
+    : { x: portal.tetap, y: portal.by + 1, z: portal.u0 + 1 };
+}
+function mpSinkronPortal(portal) {
+  if (!mpAktif) return;
+  const sel = mpSelLubangPortal(portal);
+  mpTulisDokBlok(sel.x, sel.y, sel.z, 'kaca',
+    `@portal|${portal.axis}|${portal.dimensi === 'nether' ? 'n' : 'k'}`);
+}
+function mpHapusPenandaPortal(portal) {
+  if (!mpAktif) return;
+  const sel = mpSelLubangPortal(portal);
+  mpSinkronHapusBlok(sel.x, sel.y, sel.z);
+}
+
+// --- Terapkan blok dari player lain ---
+function hapusBlokRemote(mesh, efek) {
+  const { x, y, z } = mesh.userData.posisiAwal;
+  if (efek) {
+    spawnPartikel(mesh.position, mesh.userData.jenis, 26, true);
+    const jarak = mesh.position.distanceTo(player.position);
+    if (jarak < 16) {
+      mainkanSuaraBlok(mesh.userData.jenis, 'Hancur',
+        { volume: Math.max(0.08, 0.5 - jarak * 0.025), pitch: 0.95 });
+    }
+  }
+  blocks.delete(mesh.userData.kunci);
+  for (const portal of [...portals]) {
+    if (portal.frameKeys.includes(mesh.userData.kunci)) matikanPortal(portal, 'rangka');
+  }
+  segarkanTetanggaBlok(x, y, z);
+  segarkanBentukTetangga(x, y, z);
+  scene.remove(mesh);
+  if (targetBlock === mesh) { targetBlock = null; targetHit = null; }
+}
+function mpCobaPortalMenunggu() {
+  for (const [idDok, menunggu] of [...mpPortalMenunggu]) {
+    const { sel, axis } = menunggu;
+    const u0 = axis === 'x' ? sel.x - 1 : sel.z - 1;
+    const tetap = axis === 'x' ? sel.z : sel.x;
+    const rangka = selRangkaPortal(axis, u0, sel.y - 1, tetap);
+    const lengkap = rangka.rangka.every(c =>
+      blocks.get(kunciBlok(c.x, c.y, c.z))?.userData.jenis === 'obsidian');
+    const lubangKosong = rangka.lubang.every(c => !blocks.has(kunciBlok(c.x, c.y, c.z)));
+    if (lengkap && lubangKosong) {
+      mpPortalMenunggu.delete(idDok);
+      const portal = buatPortal(
+        { valid: true, axis, u0, by: sel.y - 1, tetap, ...rangka },
+        sel.x > 100 ? 'nether' : 'kampung');
+      if (portal && portal.dimensi === dimensi) {
+        spawnPartikelUngu(pusatPortal(portal), 30);
+        showToast('Portal dibuka pemain lain. Jalan masuk ke dalamnya ya.');
+      }
+    }
+  }
+}
+function mpTerapkanDokBlok(idDok, data, awal) {
+  const sel = mpSelDariIdDok(idDok);
+  if (!sel || !data) return;
+  // Perubahan lokal sesaat sebelum snapshot awal menang atas data lama.
+  if (awal && mpSelLokal.has(kunciBlok(sel.x, sel.y, sel.z))) return;
+  const oleh = mpDecodeOleh(data.oleh);
+  if (!oleh) return; // dokumen dunia lama paket 70 update: abaikan
+  mpMenerapkanRemote = true;
+  try {
+    if (oleh.jenisId === '@portal') {
+      const axis = String(data.oleh).split('|')[1] === 'z' ? 'z' : 'x';
+      mpPortalMenunggu.set(idDok, { sel, axis });
+      mpCobaPortalMenunggu();
+      return;
+    }
+    mpPortalMenunggu.delete(idDok);
+    const kunci = kunciBlok(sel.x, sel.y, sel.z);
+    const ada = blocks.get(kunci);
+    if (data.jenis === 'hapus' || oleh.jenisId === 'hapus') {
+      if (ada) hapusBlokRemote(ada, !awal && sel.dimensi === dimensi);
+      return;
+    }
+    if (!BLOCK_TYPES[oleh.jenisId]) return;
+    if (ada && ada.userData.jenis === oleh.jenisId
+        && ada.userData.orientasi === oleh.orientasi) return;
+    if (ada) hapusBlokRemote(ada, false);
+    const mesh = tambahBlok(oleh.jenisId, sel.x, sel.y, sel.z,
+      !awal && sel.dimensi === dimensi, oleh.orientasi);
+    if (mesh && !awal && sel.dimensi === dimensi) {
+      const jarak = mesh.position.distanceTo(player.position);
+      if (jarak < 16) {
+        mainkanSuaraBlok(oleh.jenisId, 'Pasang',
+          { volume: Math.max(0.08, 0.45 - jarak * 0.022), pitch: 0.98 });
+      }
+    }
+    mpCobaPortalMenunggu();
+  } finally {
+    mpMenerapkanRemote = false;
+  }
+}
+
+// --- Chat bersama ---
+function mpKirimChat(teks) {
+  if (!mpAktif || !mpUid) return;
+  addDoc(collection(mpDbSiap(), 'chat'), {
+    nama: playerName.slice(0, 24),
+    teks: teks.slice(0, 60),
+    dari: 'player',
+    sesi: mpUid,
+    posisi: {
+      x: mpBulat(player.position.x - originDimensi()),
+      y: mpBulat(player.position.y),
+      z: mpBulat(player.position.z)
+    },
+    waktu: serverTimestamp()
+  }).catch(mpTandaiGagal);
+}
+function mpTerimaChat(data) {
+  if (!data || data.dari !== 'player' || data.sesi === mpUid) return;
+  const nama = String(data.nama || 'Pemain').slice(0, 24);
+  const teks = String(data.teks || '').slice(0, 60);
+  if (!teks) return;
+  tampilkanPesan({ nama, teks, lokal: false });
+  const remote = mpRemote.get(data.sesi);
+  if (remote) {
+    remote.bubbleTeks = teks;
+    remote.bubbleTimer = Math.min(2 + teks.length * 0.08, 7);
+    if (remote.bubbleEl) {
+      remote.bubbleEl.textContent = teks;
+      remote.bubbleEl.classList.remove('hidden');
+    }
+  }
+}
+
+// --- Karakter player lain: model penuh yang sama ---
+async function mpBuatKarakterRemote(remote) {
+  try {
+    const gltf = await loader.loadAsync(FILES[remote.karakter]);
+    if (remote.dihapus) return;
+    const botModel = gltf.scene;
+    botModel.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    remote.model = botModel;
+    remote.torso = botModel.getObjectByName('torso_shirt') || null;
+    remote.armL = makePivot(botModel, ['sleeve_left', 'arm_left', ...BUNNY_PARTS]);
+    remote.armR = makePivot(botModel, ['sleeve_right', 'arm_right', 'tattoo_madebysyarief']);
+    remote.legL = makePivot(botModel, ['shorts_left', 'calf_left', 'pants_left', 'leg_left', 'shoe_left']);
+    remote.legR = makePivot(botModel, ['shorts_right', 'calf_right', 'pants_right', 'leg_right', 'shoe_right']);
+    remote.eyePivots = ['eye_left', 'eye_right', 'eye_pupil_left', 'eye_pupil_right',
+      'eye_glint_left', 'eye_glint_right', 'eye_sparkle_left', 'eye_sparkle_right']
+      .map(n => makeCenterPivot(botModel, n)).filter(Boolean);
+    remote.mouthPivot = makeCenterPivot(botModel, 'mouth');
+    remote.grupAtas = buatGrupAtas(botModel, remote.legL, remote.legR);
+    remote.pegangan = new THREE.Group();
+    remote.pegangan.position.set(0, -0.74, 0.1);
+    remote.peganganId = undefined;
+    if (remote.armR) remote.armR.add(remote.pegangan);
+    remote.group.add(botModel);
+    remote.siap = true;
+  } catch (e) {
+    console.warn('Gagal memuat karakter pemain lain', e);
+    remote.memuat = false;
+  }
+}
+function mpHapusRemote(uid, umumkan) {
+  const remote = mpRemote.get(uid);
+  if (!remote) return;
+  remote.dihapus = true;
+  mpRemote.delete(uid);
+  scene.remove(remote.group);
+  remote.namaEl?.remove();
+  remote.bubbleEl?.remove();
+  if (umumkan) showToast(`${remote.nama} keluar dari kampung.`);
+}
+function mpTerimaPemain(uid, data, awal = false) {
+  if (uid === mpUid || !data) return;
+  const waktuMs = data.waktu && data.waktu.toMillis ? data.waktu.toMillis() : 0;
+  if (!waktuMs || Date.now() - waktuMs > MP_KADALUARSA_MS) {
+    if (mpRemote.has(uid)) mpHapusRemote(uid, false);
+    return;
+  }
+  const { nama, indeksItem, bit } = mpDecodeNama(data.nama);
+  const dimensiRemote = (bit & MP_BIT.nether) ? 'nether' : 'kampung';
+  const asal = dimensiRemote === 'nether' ? NETHER_X : 0;
+  let remote = mpRemote.get(uid);
+  if (!remote) {
+    if (mpRemote.size >= MP_MAKS_REMOTE) return;
+    remote = {
+      uid, nama, karakter: data.karakter === 'cewek' ? 'cewek' : 'cowok',
+      group: new THREE.Group(), model: null, siap: false, memuat: true,
+      sampel: [], walkPhase: Math.random() * Math.PI * 2,
+      moveBlend: 0, runBlend: 0, sneakBlend: 0, punchPhase: -1,
+      blinkTimer: 1 + Math.random() * 3, blinkPhase: -1,
+      phase: Math.random() * Math.PI * 2,
+      bubbleTimer: 0, bubbleTeks: '', terakhirDilihat: Date.now(),
+      dimensi: dimensiRemote, posisiRender: null
+    };
+    remote.group.position.set((data.x || 0) + asal, data.y || 0, data.z || 0);
+    remote.group.rotation.y = data.hadap || 0;
+    scene.add(remote.group);
+    remote.namaEl = document.createElement('div');
+    remote.namaEl.className = 'nama-npc';
+    remote.namaEl.textContent = nama;
+    document.getElementById('ui').appendChild(remote.namaEl);
+    remote.bubbleEl = document.createElement('div');
+    remote.bubbleEl.className = 'bubble-npc hidden';
+    document.getElementById('ui').appendChild(remote.bubbleEl);
+    mpRemote.set(uid, remote);
+    mpBuatKarakterRemote(remote);
+    showToast(awal
+      ? `${nama} sudah ada di kampung. Main bareng yuk!`
+      : `${nama} masuk kampung. Main bareng yuk!`);
+    tampilkanPesan({ nama: 'Kampung',
+      teks: awal ? `${nama} sudah ada di kampung` : `${nama} masuk kampung`,
+      lokal: false });
+  }
+  remote.nama = nama;
+  if (remote.namaEl) remote.namaEl.textContent = nama;
+  remote.terakhirDilihat = Date.now();
+  const sampel = {
+    t: performance.now(),
+    x: (data.x || 0) + asal, y: data.y || 0, z: data.z || 0,
+    hadap: data.hadap || 0, bit, indeksItem, dimensi: dimensiRemote
+  };
+  const terakhir = remote.sampel[remote.sampel.length - 1];
+  // Teleport dimensi / lompat jauh: jangan interpolasi melintasi map.
+  if (terakhir && (terakhir.dimensi !== dimensiRemote
+      || Math.hypot(sampel.x - terakhir.x, sampel.z - terakhir.z) > 6)) {
+    remote.sampel = [sampel];
+    remote.group.position.set(sampel.x, sampel.y, sampel.z);
+  } else {
+    remote.sampel.push(sampel);
+    if (remote.sampel.length > 12) remote.sampel.shift();
+  }
+}
+
+// Animasi player lain mengikuti keadaan geraknya, sama seperti NPC:
+// ayun lengan/kaki, bobbing, condong lari, jongkok, punch lengan
+// kanan, napas, kedip, mulut bergerak saat bubble chat tampil.
+function updatePlayerRemote(dt, t) {
+  for (const [uid, remote] of [...mpRemote]) {
+    if (Date.now() - remote.terakhirDilihat > MP_KADALUARSA_MS) {
+      mpHapusRemote(uid, true);
+      continue;
+    }
+    const render = mpInterpolasiSampel(remote.sampel, performance.now() - MP_BUFFER_MS);
+    if (!render) continue;
+    const sebelum = remote.posisiRender;
+    remote.posisiRender = render;
+    remote.dimensi = render.dimensi;
+    remote.group.visible = render.dimensi === dimensi;
+    if (!remote.group.visible) {
+      if (remote.namaEl) remote.namaEl.style.visibility = 'hidden';
+      if (remote.bubbleEl) remote.bubbleEl.style.visibility = 'hidden';
+      continue;
+    }
+    remote.group.position.set(render.x, render.y, render.z);
+    remote.group.rotation.y = render.hadap;
+    const kecepatan = sebelum && dt > 0
+      ? Math.hypot(render.x - sebelum.x, render.z - sebelum.z) / dt : 0;
+    const bergerak = (render.bit & MP_BIT.gerak) !== 0 && kecepatan > 0.25;
+    const lari = (render.bit & MP_BIT.lari) !== 0;
+    remote.moveBlend += ((bergerak ? 1 : 0) - remote.moveBlend) * Math.min(1, dt * 8);
+    remote.runBlend += ((bergerak && lari ? 1 : 0) - remote.runBlend) * Math.min(1, dt * 6);
+    remote.sneakBlend += (((render.bit & MP_BIT.jongkok) ? 1 : 0) - remote.sneakBlend)
+      * Math.min(1, dt * 12);
+    if (bergerak) {
+      remote.walkPhase += dt * THREE.MathUtils.lerp(9, 15, remote.runBlend)
+        * THREE.MathUtils.clamp(kecepatan / (lari ? RUN_SPEED : WALK_SPEED), 0.4, 1.4);
+    }
+    if ((render.bit & MP_BIT.punch) && remote.punchPhase < 0) remote.punchPhase = 0;
+    let punchEnv = 0;
+    if (remote.punchPhase >= 0) {
+      remote.punchPhase += dt / PUNCH_DURASI;
+      if (remote.punchPhase >= 1) {
+        remote.punchPhase = (render.bit & MP_BIT.punch) ? 0 : -1;
+      } else {
+        punchEnv = Math.pow(Math.sin(Math.min(remote.punchPhase * 1.12, 1) * Math.PI), 0.65);
+      }
+    }
+    if (remote.bubbleTimer > 0) {
+      remote.bubbleTimer -= dt;
+      if (remote.bubbleTimer <= 0) {
+        remote.bubbleEl?.classList.add('hidden');
+        if (remote.mouthPivot) remote.mouthPivot.scale.y = 1;
+      } else if (remote.mouthPivot) {
+        const talk = Math.abs(Math.sin(t * 11)) * (0.65 + 0.35 * Math.sin(t * 3.7));
+        remote.mouthPivot.scale.y = 0.55 + talk * 1.9;
+      }
+    }
+    if (!remote.siap) continue;
+    const item = render.indeksItem >= 0 ? ITEM_CATALOG[render.indeksItem] : null;
+    segarkanPeganganBot(remote, item ? item.id : null);
+    const napas = Math.sin(t * 1.9 + remote.phase);
+    if (remote.torso) {
+      const amp = THREE.MathUtils.lerp(0.018, 0.006, remote.moveBlend);
+      remote.torso.scale.set(1 + napas * amp, 1, 1 + napas * amp * 1.4);
+    }
+    const ampAyun = THREE.MathUtils.lerp(0.65, 1.05, remote.runBlend) * remote.moveBlend;
+    const ayun = Math.sin(remote.walkPhase) * ampAyun;
+    const napasLengan = napas * 0.035 * (1 - remote.moveBlend);
+    if (remote.armL) { remote.armL.rotation.x = ayun; remote.armL.rotation.z = napasLengan; }
+    if (remote.armR) { remote.armR.rotation.x = -ayun; remote.armR.rotation.z = -napasLengan; }
+    const ayunKaki = ayun * (1 - remote.sneakBlend * 0.55);
+    if (remote.legL) remote.legL.rotation.x = -ayunKaki * 0.85;
+    if (remote.legR) remote.legR.rotation.x = ayunKaki * 0.85;
+    if (punchEnv > 0 && remote.armR) {
+      remote.armR.rotation.x = THREE.MathUtils.lerp(remote.armR.rotation.x, -1.3, punchEnv);
+      remote.armR.rotation.z = -0.1 * punchEnv;
+    }
+    remote.model.position.y = remote.moveBlend > 0.02
+      ? Math.abs(Math.sin(remote.walkPhase))
+        * THREE.MathUtils.lerp(0.05, 0.095, remote.runBlend) * remote.moveBlend
+      : (napas * 0.5 + 0.5) * 0.012;
+    remote.model.rotation.x = remote.runBlend * remote.moveBlend * 0.17
+      * (1 - remote.sneakBlend);
+    terapkanJongkok(remote.grupAtas, remote.sneakBlend);
+    if (remote.eyePivots.length) {
+      if (remote.blinkPhase < 0) {
+        remote.blinkTimer -= dt;
+        if (remote.blinkTimer <= 0) remote.blinkPhase = 0;
+      } else {
+        remote.blinkPhase += dt / 0.22;
+        const k = remote.blinkPhase >= 1
+          ? 1 : 1 - Math.sin(Math.min(remote.blinkPhase, 1) * Math.PI) * 0.92;
+        remote.eyePivots.forEach(p => { p.scale.y = Math.max(k, 0.08); });
+        if (remote.blinkPhase >= 1) {
+          remote.eyePivots.forEach(p => { p.scale.y = 1; });
+          remote.blinkPhase = -1;
+          remote.blinkTimer = 2 + Math.random() * 3;
+        }
+      }
+    }
+  }
+}
+function proyeksiPlayerRemote() {
+  for (const remote of mpRemote.values()) {
+    const tampil = remote.group.visible && remote.dimensi === dimensi;
+    const proyeksi = (tinggi, elemen, geserY) => {
+      if (!elemen) return;
+      if (!tampil) { elemen.style.visibility = 'hidden'; return; }
+      const pos = remote.group.position.clone()
+        .add(new THREE.Vector3(0, tinggi, 0)).project(camera);
+      if (pos.z >= 1) { elemen.style.visibility = 'hidden'; return; }
+      const x = (pos.x * 0.5 + 0.5) * innerWidth;
+      const y = (-pos.y * 0.5 + 0.5) * innerHeight;
+      elemen.style.transform =
+        `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - ${geserY}px))`;
+      elemen.style.visibility = 'visible';
+    };
+    proyeksi(1.94 - remote.sneakBlend * 0.24, remote.namaEl, 0);
+    if (remote.bubbleTimer > 0) {
+      proyeksi(2.3 - remote.sneakBlend * 0.24, remote.bubbleEl, 14);
+    } else if (remote.bubbleEl) {
+      remote.bubbleEl.style.visibility = 'hidden';
+    }
+  }
+}
+
+// --- Kirim posisi sendiri ---
+function mpKeadaanSendiri() {
+  const sebelum = mpTerakhirKirim;
+  const dx = sebelum ? player.position.x - sebelum.xAbs : 0;
+  const dz = sebelum ? player.position.z - sebelum.zAbs : 0;
+  const bergerak = Math.hypot(dx, dz) > 0.03;
+  let bit = 0;
+  if (dimensi === 'nether') bit |= MP_BIT.nether;
+  if (bergerak) bit |= MP_BIT.gerak;
+  if (bergerak && runBlend > 0.5) bit |= MP_BIT.lari;
+  if (sneakBlend > 0.5) bit |= MP_BIT.jongkok;
+  if (punchPhase >= 0 || punchHeld) bit |= MP_BIT.punch;
+  if (!grounded) bit |= MP_BIT.udara;
+  const itemId = itemAktifId();
+  const indeksItem = itemId ? ITEM_CATALOG.findIndex(i => i.id === itemId) : -1;
+  return {
+    xAbs: player.position.x, zAbs: player.position.z,
+    x: mpBulat(player.position.x - originDimensi()),
+    y: mpBulat(player.position.y),
+    z: mpBulat(player.position.z),
+    hadap: mpBulat(facing), bit, indeksItem
+  };
+}
+function mpKirimPosisi(paksa = false) {
+  if (!mpAktif || !mpUid || performance.now() < mpJedaSampai) return;
+  const kini = mpKeadaanSendiri();
+  const lalu = mpTerakhirKirim;
+  const berubah = !lalu
+    || Math.hypot(kini.xAbs - lalu.xAbs, kini.zAbs - lalu.zAbs) > 0.02
+    || Math.abs(kini.y - lalu.y) > 0.02
+    || Math.abs(mpLerpSudut(lalu.hadap, kini.hadap, 1) - lalu.hadap) > 0.03
+    || kini.bit !== lalu.bit || kini.indeksItem !== lalu.indeksItem;
+  const heartbeat = performance.now() - mpWaktuKirimTerakhir > 4000;
+  if (!paksa && !berubah && !heartbeat) return;
+  mpTerakhirKirim = kini;
+  mpWaktuKirimTerakhir = performance.now();
+  setDoc(doc(mpDbSiap(), 'pemain', mpUid), {
+    nama: mpEncodeNama(playerName.slice(0, 16), kini.indeksItem, kini.bit),
+    karakter: mpGender,
+    x: kini.x, y: kini.y, z: kini.z, hadap: kini.hadap,
+    waktu: serverTimestamp()
+  }).catch(mpTandaiGagal);
+}
+
+async function mulaiMultiplayer(kind) {
+  if (mpAktif) return;
+  mpGender = kind === 'cewek' ? 'cewek' : 'cowok';
+  let user = null;
+  try { user = getAuth().currentUser; } catch (e) { /* belum login */ }
+  if (!user) {
+    showToast('Multiplayer butuh login. Main lokal dulu ya.');
+    return;
+  }
+  mpUid = user.uid;
+  mpAktif = true;
+  const db = mpDbSiap();
+  const waktuGabung = Date.now();
+  // Blok bersama: snapshot awal memuat dunia yang sudah ada, lalu
+  // perubahan player lain diterapkan real-time. Penanda portal
+  // diterapkan sesudah blok rangka pada snapshot awal.
+  let blokAwalSelesai;
+  const blokAwal = new Promise(r => { blokAwalSelesai = r; });
+  onSnapshot(collection(db, 'blok_dunia'), snap => {
+    const perubahan = snap.docChanges();
+    const urut = [...perubahan].sort((a, b) =>
+      (String(a.doc.data().oleh).startsWith('@portal') ? 1 : 0)
+      - (String(b.doc.data().oleh).startsWith('@portal') ? 1 : 0));
+    for (const ubah of urut) {
+      if (ubah.type === 'removed') continue;
+      mpTerapkanDokBlok(ubah.doc.id, ubah.doc.data(), !mpSnapshotBlokAwal);
+    }
+    if (!mpSnapshotBlokAwal) {
+      mpSnapshotBlokAwal = true;
+      blokAwalSelesai();
+    }
+  }, mpTandaiGagal);
+  let pemainAwal = true;
+  onSnapshot(collection(db, 'pemain'), snap => {
+    for (const ubah of snap.docChanges()) {
+      if (ubah.type === 'removed') mpHapusRemote(ubah.doc.id, true);
+      else mpTerimaPemain(ubah.doc.id, ubah.doc.data(), pemainAwal);
+    }
+    pemainAwal = false;
+  }, mpTandaiGagal);
+  const qChat = query(collection(db, 'chat'),
+    where('waktu', '>', Timestamp.fromMillis(waktuGabung - 2000)),
+    orderBy('waktu'));
+  onSnapshot(qChat, snap => {
+    for (const ubah of snap.docChanges()) {
+      if (ubah.type === 'added') mpTerimaChat(ubah.doc.data());
+    }
+  }, mpTandaiGagal);
+  mpKirimPosisi(true);
+  mpTimerKirim = setInterval(() => mpKirimPosisi(false), 125);
+  addEventListener('beforeunload', () => {
+    // Presence dibersihkan sebisa mungkin; bila tab ditutup paksa,
+    // dokumen kadaluarsa sendiri sesudah 20 detik tanpa heartbeat.
+    if (mpUid) deleteDoc(doc(db, 'pemain', mpUid)).catch(() => {});
+  });
+  await blokAwal;
+  showToast('Multiplayer tersambung. Pemain lain yang masuk akan muncul di kampung ini.');
+}
 
 // ---------- Landscape wajib + Layar Penuh ----------
 let pausedPortrait = false;
@@ -3898,6 +4572,10 @@ function animate() {
       }
     }
   }
+
+  // Player lain: interpolasi gerak + label nama/bubble menempel kepala.
+  if (started) updatePlayerRemote(dt, t);
+  if (started) proyeksiPlayerRemote();
 
   // Bubble chat mengikuti kepala karakter; mulut buka-tutup selama bubble tampil
   if (bubbleTimer > 0) {
