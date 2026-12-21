@@ -3,6 +3,27 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 22.21 WIB — Sistem bermain Muse (di luar repo game)
+- Haru meminta Muse bisa ikut bermain sungguhan dan sadar
+  sekelilingnya: gerak, build, break, punch, baca chat. Dibangun
+  engine di VM (di luar repo ini) yang bermain lewat jalur data
+  multiplayer yang sama seperti player lain, bukan menekan tombol
+  di tab browser. Tidak ada perubahan kode game pada tahap ini.
+- Muse tampil sebagai player penuh bernama Muse (gender cewek),
+  bergerak halus terinterpolasi, mengikuti/mendekati Haru, sadar
+  posisi/dimensi/item player lain dan blok di sekelilingnya
+  (jenis, bentuk, orientasi, portal), navigasi menghindari
+  tabrakan blok dan lompat naik satu blok.
+- Build/break/punch sungguhan lewat blok bersama; chat game dibaca
+  berkelanjutan dan dibalas Muse asli lewat hook, termasuk
+  perintah sederhana di chat game (sini, ikut aku, diam, lompat,
+  punch, jalan-jalan). Batas jujur: Muse tidak melihat layar
+  Haru, hanya data dunia bersama.
+- Auth akun sesi terautentikasi per sesi main, password hanya di
+  memori proses; tetap sah sesudah firestore.rules baru dideploy.
+  Presence bersih saat berhenti, sesi maks 3 jam. Otak Muse lama,
+  ingatan, dunia hidup, aksi_muse tetap mati.
+
 ## 21 Desember 2026, 22.09 WIB — Multiplayer ramping yang bagus
 - Haru menyetujui multiplayer sungguhan (22.05 WIB) dengan kritik
   multiplayer paket 70 update dulu: karakter orang lain polos,
