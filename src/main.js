@@ -1591,9 +1591,15 @@ btnDeleteBot.addEventListener('click', () => {
 });
 updateModMenu();
 
-// ---------- UI pilih karakter + Mulai Main (fullscreen otomatis) ----------
+// ---------- UI karakter + Mulai Main (fullscreen otomatis) ----------
+// Gender karakter terkunci dari akun (21 Des 2026): dipilih saat
+// daftar, sesudah itu tidak bisa ganti-ganti. Akun lama yang belum
+// punya gender memilih satu kali di layar ini, lalu terkunci juga.
+// Yang dikunci hanya gender karakter player; Muse NPC tetap bisa
+// dipanggil seperti biasa dari mod menu.
 let started = false;
-let pilihanKarakter = 'cowok';
+let pilihanKarakter = null;
+let genderTerkunci = null;
 const btnCowok = document.getElementById('btn-cowok');
 const btnCewek = document.getElementById('btn-cewek');
 function pilihKarakter(kind) {
@@ -1603,8 +1609,31 @@ function pilihKarakter(kind) {
   btnCowok.setAttribute('aria-pressed', String(kind === 'cowok'));
   btnCewek.setAttribute('aria-pressed', String(kind === 'cewek'));
 }
-btnCowok.onclick = () => pilihKarakter('cowok');
-btnCewek.onclick = () => pilihKarakter('cewek');
+btnCowok.onclick = () => { if (!genderTerkunci) pilihKarakter('cowok'); };
+btnCewek.onclick = () => { if (!genderTerkunci) pilihKarakter('cewek'); };
+function terapkanGenderAkun(gender) {
+  genderTerkunci = gender || null;
+  const judul = document.getElementById('pilih-judul');
+  const catatan = document.getElementById('pilih-catatan');
+  const badge = document.getElementById('gender-terkunci');
+  const tombolGender = document.getElementById('pilih-gender-tombol');
+  if (genderTerkunci) {
+    pilihKarakter(genderTerkunci);
+    judul.textContent = 'Siap main?';
+    badge.innerHTML = '<span class="gender-label">Karaktermu</span>'
+      + (genderTerkunci === 'cowok' ? 'Cowok' : 'Cewek');
+    badge.classList.remove('hidden');
+    tombolGender.classList.add('hidden');
+    catatan.textContent = 'Gender karakter terkunci dari akunmu dan tidak bisa diganti. Sekali tap langsung layar penuh & landscape.';
+  } else {
+    badge.classList.add('hidden');
+    tombolGender.classList.remove('hidden');
+    judul.textContent = 'Pilih gender karaktermu';
+    catatan.textContent = 'Pilih satu kali ya. Setelah mulai main, gender karaktermu terkunci dan tidak bisa diganti lagi.';
+  }
+}
+window.addEventListener('ks3d-gender', e => terapkanGenderAkun(e.detail && e.detail.gender));
+terapkanGenderAkun(window.KS3DAuth ? window.KS3DAuth.genderAkun() : null);
 terapkanModePunch(); // samakan tombol mode dengan pilihan tersimpan
 // Selesai isi nama lalu pencet centang/Enter di keyboard: keyboard langsung off.
 document.getElementById('nama').addEventListener('keydown', e => {
@@ -1638,39 +1667,22 @@ async function start(kind) {
 // Satu tap "Mulai Main": fullscreen + kunci landscape + game mulai.
 // Browser melarang fullscreen tanpa gestur, jadi tap ini gesturnya.
 document.getElementById('btn-mulai').onclick = async () => {
+  if (!pilihanKarakter) {
+    showToast('Pilih gender karaktermu dulu ya, Cowok atau Cewek.');
+    return;
+  }
+  if (!genderTerkunci) {
+    // Akun lama memilih satu kali: simpan dan kunci dulu sebelum main.
+    try {
+      await window.KS3DAuth.kunciGender(pilihanKarakter);
+    } catch (err) {
+      showToast('Gender belum bisa disimpan. Cek koneksi internetmu lalu coba lagi ya.');
+      return;
+    }
+  }
   const masuk = enterFullscreen();
   await start(pilihanKarakter);
   await masuk;
-};
-document.getElementById('btn-ganti').onclick = () => {
-  document.getElementById('pilih').classList.remove('hidden');
-  document.getElementById('hud').classList.add('hidden');
-  btnChat.classList.add('hidden');
-  btnChat.style.display = '';
-  btnMod.classList.add('hidden');
-  tutupModMenu();
-  chatHistory.classList.add('hidden');
-  tutupChat();
-  namaKepala.classList.add('hidden');
-  chatBubble.classList.add('hidden');
-  chatBubble.style.visibility = 'visible';
-  bubbleTimer = 0;
-  camDist = 7; // kembali ke kamera orang ketiga saat ganti karakter
-  if (model) model.visible = true;
-  btnLompat.classList.add('hidden');
-  btnLompat.style.display = '';
-  btnJongkok.classList.add('hidden');
-  btnJongkok.style.display = '';
-  hotbarEl.classList.add('hidden');
-  sneakHeld = false;
-  highlight.visible = false;
-  crackOverlay.visible = false;
-  started = false;
-  punchPhase = -1;
-  punchQueued = false;
-  berhentiPunchHold();
-  clearTimeout(punchHoldTimer);
-  terapkanModePunch(); // sembunyikan tombol punch + crosshair di layar pilih
 };
 
 // ---------- Landscape wajib + Layar Penuh ----------
@@ -2500,7 +2512,7 @@ btnMenu.addEventListener('click', () => {
   btnMenu.setAttribute('aria-expanded', String(buka));
   if (buka) panelGrafik.classList.add('hidden');
 });
-for (const id of ['btn-ganti', 'btn-fullscreen', 'btn-mod']) {
+for (const id of ['btn-fullscreen', 'btn-mod']) {
   document.getElementById(id).addEventListener('click', tutupMenuUtama);
 }
 document.getElementById('btn-grafik').addEventListener('click', () => {

@@ -3,6 +3,34 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 11.49 WIB — Gender dipilih saat daftar lalu terkunci
+- Permintaan Haru: saat daftar akun sekalian memilih gender cewek
+  atau cowok, sesudah itu tidak bisa ganti-ganti gender.
+- Form Daftar sekarang punya pilihan Cowok/Cewek (ikon garis tanpa
+  emoji); tombol Buat Akun tidak bisa ditekan sebelum gender dipilih,
+  dan ada catatan sekali dipilih tidak bisa diganti.
+- Gender disimpan permanen di profil Firebase Auth akun itu sendiri
+  (field photoURL diisi `gender:cowok`/`gender:cewek`), jadi melekat
+  akun dan berlaku di HP mana pun. Firestore tidak dipakai karena
+  rules proyek yang terpasang menolak koleksi `users` (terbukti 403
+  saat dites) dan fitur paket 70 update lain tetap mati.
+- Setelah login karakter otomatis sesuai gender akun: layar sesudah
+  login menampilkan lencana "Karaktermu: Cowok/Cewek" dan tombol
+  Mulai Main, tanpa pilihan ganti gender. Tombol "Ganti karakter"
+  di menu dihapus.
+- Akun lama yang terdaftar sebelum fitur ini (termasuk akun Haru)
+  diminta memilih gender satu kali saat login berikutnya; pilihan
+  itu disimpan dan terkunci permanen seperti akun baru. Gender akun
+  lama tidak dikunci diam-diam tanpa pilihan pemiliknya.
+- Muse NPC tetap bisa dipanggil seperti biasa; yang dikunci hanya
+  gender karakter player. Layout control, grafik, ikon custom, dan
+  gameplay lain tidak diubah.
+- Tes: sintaks JS valid, server lokal menyajikan halaman/auth 200,
+  alur Firebase dengan akun tes sekali pakai terbukti (daftar +
+  simpan gender, login ulang gender tetap, akun tanpa gender bisa
+  mengunci satu kali), akun tes dihapus sesudahnya. Cache-busting
+  naik ke `?v=202612211149`.
+
 ## 21 Desember 2026, 10.27 WIB — Panel menu rapi + ikon tanpa emoji
 - Haru melaporkan panel menu pengaturan tumpang tindih (judul menimpa
   tombol Keluar Layar Penuh, MOD Menu menimpa Keluar, tombol Suara

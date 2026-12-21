@@ -5,6 +5,16 @@
 // kecil semua, jadi username tidak peka huruf besar/kecil) dan Firebase
 // Auth email/password yang menyimpan akunnya. Hanya login yang
 // dihidupkan dari Firebase; fitur paket 70 update lain tetap mati.
+//
+// Gender karakter (21 Des 2026, permintaan Haru): dipilih saat daftar
+// lalu terkunci, tidak bisa ganti-ganti. Gender disimpan permanen di
+// profil Firebase Auth akun itu sendiri (field photoURL diisi
+// "gender:cowok" / "gender:cewek", field itu tidak dipakai hal lain),
+// jadi melekat akun dan berlaku di HP mana pun. Firestore tidak
+// dipakai: rules proyek yang terpasang menolak koleksi users dan
+// fitur paket 70 update lain tetap mati. Akun lama yang belum punya
+// gender diminta memilih satu kali saat login berikutnya, lalu
+// terkunci dengan cara yang sama.
 import { initializeApp } from 'firebase/app';
 import {
   getAuth, setPersistence, browserLocalPersistence,
@@ -36,9 +46,32 @@ const pesanEl = document.getElementById('login-pesan');
 const tabMasuk = document.getElementById('tab-masuk');
 const tabDaftar = document.getElementById('tab-daftar');
 const btnKeluar = document.getElementById('btn-keluar');
+const bagianGender = document.getElementById('daftar-gender');
+const btnDaftarCowok = document.getElementById('daftar-cowok');
+const btnDaftarCewek = document.getElementById('daftar-cewek');
 
 let mode = 'masuk'; // 'masuk' | 'daftar'
 let sedangProses = false;
+let genderDaftar = null; // pilihan gender di form daftar, belum terkunci
+let genderAkun = null; // gender terkunci milik akun yang sedang login
+let genderPending = null; // gender akun yang baru dibuat, menunggu profil tersimpan
+let userAktif = null;
+
+function perbaruiTombolKirim() {
+  // Di mode daftar, Buat Akun hanya bisa ditekan setelah gender dipilih.
+  btnKirim.disabled = sedangProses || (mode === 'daftar' && !genderDaftar);
+}
+
+function pilihGenderDaftar(gender) {
+  genderDaftar = gender;
+  btnDaftarCowok.classList.toggle('terpilih', gender === 'cowok');
+  btnDaftarCewek.classList.toggle('terpilih', gender === 'cewek');
+  btnDaftarCowok.setAttribute('aria-pressed', String(gender === 'cowok'));
+  btnDaftarCewek.setAttribute('aria-pressed', String(gender === 'cewek'));
+  perbaruiTombolKirim();
+}
+btnDaftarCowok.addEventListener('click', () => pilihGenderDaftar('cowok'));
+btnDaftarCewek.addEventListener('click', () => pilihGenderDaftar('cewek'));
 
 function setMode(m) {
   mode = m;
@@ -48,6 +81,8 @@ function setMode(m) {
   tabDaftar.setAttribute('aria-pressed', String(m === 'daftar'));
   btnKirim.textContent = m === 'masuk' ? 'Masuk' : 'Buat Akun';
   inputPassword.autocomplete = m === 'masuk' ? 'current-password' : 'new-password';
+  bagianGender.classList.toggle('hidden', m !== 'daftar');
+  perbaruiTombolKirim();
   tampilkanPesan('');
 }
 tabMasuk.addEventListener('click', () => setMode('masuk'));
@@ -107,9 +142,36 @@ function usernameDariUser(user) {
   return (user.email || '').split('@')[0];
 }
 
+function genderDariUser(user) {
+  const cocok = /^gender:(cowok|cewek)$/.exec(user.photoURL || '');
+  return cocok ? cocok[1] : null;
+}
+
+function umumkanGender() {
+  window.dispatchEvent(new CustomEvent('ks3d-gender', { detail: { gender: genderAkun } }));
+}
+
+// Dipakai main.js: membaca gender terkunci akun dan mengunci gender
+// akun lama yang baru memilih satu kali. Sekali terkunci, kunciGender
+// tidak pernah menimpa gender yang sudah ada.
+window.KS3DAuth = {
+  genderAkun: () => genderAkun,
+  async kunciGender(gender) {
+    if (genderAkun) return genderAkun;
+    if (!userAktif) throw new Error('belum login');
+    if (gender !== 'cowok' && gender !== 'cewek') throw new Error('gender tidak valid');
+    await updateProfile(userAktif, { photoURL: 'gender:' + gender });
+    genderAkun = gender;
+    umumkanGender();
+    return genderAkun;
+  },
+};
+
 onAuthStateChanged(auth, user => {
+  userAktif = user;
   if (user) {
     const username = usernameDariUser(user);
+    genderAkun = genderDariUser(user) || genderPending;
     // Nama player di game otomatis memakai username, tidak bisa diganti
     // manual supaya tidak membingungkan.
     inputNama.value = username;
@@ -118,10 +180,13 @@ onAuthStateChanged(auth, user => {
     layarPilih.classList.remove('hidden');
     btnMenu.classList.remove('hidden');
   } else {
+    genderAkun = null;
+    genderPending = null;
     layarLogin.classList.remove('hidden');
     layarPilih.classList.add('hidden');
     btnMenu.classList.add('hidden');
   }
+  umumkanGender();
 });
 
 form.addEventListener('submit', async e => {
@@ -133,19 +198,44 @@ form.addEventListener('submit', async e => {
   if (salahUsername) { tampilkanPesan(salahUsername); inputUsername.focus(); return; }
   if (!POLA_USERNAME.test(username)) { tampilkanPesan('Username hanya boleh huruf dan angka, 3-16 karakter, tanpa spasi.'); return; }
   if (password.length < 6) { tampilkanPesan('Password minimal 6 karakter.'); inputPassword.focus(); return; }
+  if (mode === 'daftar' && !genderDaftar) {
+    tampilkanPesan('Pilih gender karaktermu dulu ya, Cowok atau Cewek. Sekali dipilih tidak bisa diganti.');
+    return;
+  }
 
   const email = username.toLowerCase() + '@' + DOMAIN_EMAIL;
   sedangProses = true;
-  btnKirim.disabled = true;
+  perbaruiTombolKirim();
   btnKirim.textContent = mode === 'masuk' ? 'Masuk…' : 'Membuat akun…';
   tampilkanPesan('');
   try {
     if (mode === 'daftar') {
+      // Gender pilihan form langsung jadi gender terkunci akun baru.
+      genderPending = genderDaftar;
       const cred = await createUserWithEmailAndPassword(auth, email, password);
+      userAktif = cred.user;
       // Simpan username persis seperti diketik (huruf besar/kecilnya)
-      // sebagai nama tampil; login berikutnya tidak peka huruf.
-      try { await updateProfile(cred.user, { displayName: username }); } catch (err) { /* nama tampil opsional */ }
-      tampilkanPesan('Akun berhasil dibuat. Selamat datang, ' + username + '!', true);
+      // sebagai nama tampil dan gender terkunci di photoURL profil.
+      let profilTersimpan = false;
+      for (let coba = 0; coba < 2 && !profilTersimpan; coba++) {
+        try {
+          await updateProfile(cred.user, { displayName: username, photoURL: 'gender:' + genderDaftar });
+          profilTersimpan = true;
+        } catch (err) { /* coba sekali lagi, lalu jalur akun lama */ }
+      }
+      if (profilTersimpan) {
+        genderAkun = genderDaftar;
+        genderPending = null;
+        umumkanGender();
+        tampilkanPesan('Akun berhasil dibuat. Selamat datang, ' + username + '!', true);
+      } else {
+        // Akun terbuat tapi gender belum tersimpan di server: jangan
+        // kunci diam-diam, layar berikutnya meminta memilih satu kali.
+        genderPending = null;
+        genderAkun = null;
+        umumkanGender();
+        tampilkanPesan('Akun berhasil dibuat, tapi gender belum tersimpan. Pilih gender karaktermu di layar berikutnya ya.', true);
+      }
     } else {
       await signInWithEmailAndPassword(auth, email, password);
       tampilkanPesan('Berhasil masuk. Selamat datang kembali!', true);
@@ -153,10 +243,11 @@ form.addEventListener('submit', async e => {
     inputPassword.value = '';
     // onAuthStateChanged yang membuka layar pilih karakter.
   } catch (err) {
+    genderPending = null;
     tampilkanPesan(pesanErrorFirebase(err));
   } finally {
     sedangProses = false;
-    btnKirim.disabled = false;
+    perbaruiTombolKirim();
     btnKirim.textContent = mode === 'masuk' ? 'Masuk' : 'Buat Akun';
   }
 });

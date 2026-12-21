@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612211027">
+<link rel="stylesheet" href="src/style.css?v=202612211149">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -30,26 +30,34 @@
       <label class="login-label" for="login-password">Password</label>
       <input id="login-password" name="password" type="password" placeholder="Password kamu" autocomplete="current-password" enterkeyhint="go">
       <div class="login-aturan">Minimal 6 karakter. Ingat baik-baik ya, tanpa email password tidak bisa dipulihkan.</div>
+      <div id="daftar-gender" class="hidden">
+        <div class="login-label">Gender karakter</div>
+        <div class="pilih-tombol gender-tombol">
+          <button id="daftar-cowok" type="button" aria-pressed="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg><span>Cowok</span></button>
+          <button id="daftar-cewek" type="button" aria-pressed="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6.5" r="3.2"/><path d="M8.5 4.5C7 8 7 11 8 13M15.5 4.5C17 8 17 11 16 13"/><path d="M12 11l-3.5 9h7L12 11z"/></svg><span>Cewek</span></button>
+        </div>
+        <div class="login-aturan">Pilih satu ya. Sekali dipilih, gender karaktermu terkunci dan tidak bisa diganti lagi.</div>
+      </div>
       <div id="login-pesan" role="alert" aria-live="polite"></div>
       <button id="btn-login-kirim" type="submit">Masuk</button>
     </form>
     <div class="pilih-sub">Akun tersimpan online, bisa masuk dari HP lain.</div>
   </section>
   <div id="pilih" class="hidden">
-    <div class="pilih-judul">Pilih karaktermu</div>
+    <div class="pilih-judul" id="pilih-judul">Pilih karaktermu</div>
     <input id="nama" name="ks3d-label-tampil-x7" type="text" maxlength="16" placeholder="Nama pemain (dari username)" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" enterkeyhint="done" data-lpignore="true" data-bwignore="true" data-1p-ignore data-form-type="other" aria-label="Nama pemain">
-    <div class="pilih-tombol">
-      <button id="btn-cowok" class="terpilih" aria-pressed="true"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg><span>Cowok</span></button>
+    <div id="gender-terkunci" class="hidden" role="status"></div>
+    <div class="pilih-tombol" id="pilih-gender-tombol">
+      <button id="btn-cowok" aria-pressed="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg><span>Cowok</span></button>
       <button id="btn-cewek" aria-pressed="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6.5" r="3.2"/><path d="M8.5 4.5C7 8 7 11 8 13M15.5 4.5C17 8 17 11 16 13"/><path d="M12 11l-3.5 9h7L12 11z"/></svg><span>Cewek</span></button>
     </div>
     <button id="btn-mulai" type="button"><svg class="ikon-ui" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span>Mulai Main</span></button>
-    <div class="pilih-sub">Sekali tap langsung layar penuh &amp; landscape.</div>
+    <div class="pilih-sub" id="pilih-catatan">Sekali tap langsung layar penuh &amp; landscape.</div>
   </div>
   <button id="btn-menu" class="hidden" type="button" aria-label="Buka menu" aria-expanded="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div id="hud" class="hidden" aria-label="Menu utama">
     <div class="menu-judul">Kampung Sosial 3D</div>
     <div id="nama-pemain"></div>
-    <button id="btn-ganti" type="button"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.4-3.6 4.1-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg><span>Ganti karakter</span></button>
     <button id="btn-grafik" type="button" aria-label="Pengaturan grafik"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg><span>Pengaturan Grafik</span></button>
     <button id="btn-mod" class="hidden" type="button" aria-label="Buka mod menu" aria-expanded="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg><span>MOD Menu</span></button>
     <button id="btn-suara" type="button" aria-label="Matikan suara" aria-pressed="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3.5L12 18V6L7.5 10H4z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg><span class="label-tombol">Suara</span></button>
@@ -79,7 +87,7 @@
     <button id="btn-delete-bot" type="button"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg><span>Delete Bot (All)</span></button>
     <div class="mod-judul mod-subjudul"><span>Mode Punch</span></div>
     <div class="mode-punch-row">
-      <button id="btn-mode-tombol" type="button" aria-pressed="true"><img class="ikon-ui ikon-ui-img" src="assets/ui/ikon-punch.png?v=202612211027" alt="" draggable="false"><span>Tombol</span></button>
+      <button id="btn-mode-tombol" type="button" aria-pressed="true"><img class="ikon-ui ikon-ui-img" src="assets/ui/ikon-punch.png?v=202612211149" alt="" draggable="false"><span>Tombol</span></button>
       <button id="btn-mode-crosshair" type="button" aria-pressed="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><span>Crosshair</span></button>
     </div>
   </section>
@@ -95,9 +103,9 @@
     <button class="hotbar-slot" type="button" data-slot="3" aria-label="Slot 4 blok kayu"><span class="slot-ikon blok-kayu"></span><span class="slot-nama">Kayu</span><span class="slot-nomor">4</span></button>
   </nav>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
-  <button id="btn-punch" class="hidden" type="button" aria-label="Punch"><img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211027" alt="" draggable="false"></button>
-  <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat"><img class="ikon-aksi" src="assets/ui/ikon-lompat.png?v=202612211027" alt="" draggable="false"></button>
-  <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok"><img class="ikon-aksi" src="assets/ui/ikon-jongkok.png?v=202612211027" alt="" draggable="false"></button>
+  <button id="btn-punch" class="hidden" type="button" aria-label="Punch"><img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211149" alt="" draggable="false"></button>
+  <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat"><img class="ikon-aksi" src="assets/ui/ikon-lompat.png?v=202612211149" alt="" draggable="false"></button>
+  <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok"><img class="ikon-aksi" src="assets/ui/ikon-jongkok.png?v=202612211149" alt="" draggable="false"></button>
   <div id="loading" class="hidden">Memuat karakter…</div>
   <div id="toast" class="hidden" role="status"></div>
   <div id="fps-counter" class="hidden" aria-hidden="true">-- FPS</div>
@@ -135,7 +143,7 @@
   </div>
 </div>
 <canvas id="game"></canvas>
-<script type="module" src="src/auth.js?v=202612211027"></script>
-<script type="module" src="src/main.js?v=202612211027"></script>
+<script type="module" src="src/auth.js?v=202612211149"></script>
+<script type="module" src="src/main.js?v=202612211149"></script>
 </body>
 </html>
