@@ -3,6 +3,38 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 10.27 WIB — Panel menu rapi + ikon tanpa emoji
+- Haru melaporkan panel menu pengaturan tumpang tindih (judul menimpa
+  tombol Keluar Layar Penuh, MOD Menu menimpa Keluar, tombol Suara
+  melayang di bawah panel) dan meminta ikon tidak pakai emoji.
+- Penyebab tumpang tindih: aturan CSS lama memposisikan tombol Layar
+  Penuh, MOD Menu, dan Suara secara absolut melayang di kanan layar,
+  jadi saat tombol itu dipindah ke panel menu mereka keluar dari
+  aliran panel. Sekarang semua tombol di dalam panel statis, tersusun
+  vertikal rapi (Ganti karakter, Pengaturan Grafik, MOD Menu, Suara,
+  Layar Penuh/Keluar Layar Penuh, Keluar), judul dan nama player di
+  atas dengan garis pemisah, panel bisa di-scroll bila layar pendek.
+  Layout control yang disetujui Haru tidak diubah.
+- Semua emoji UI diganti ikon SVG garis sederhana sewarna teks:
+  judul login (rumah), Cowok/Cewek, Mulai Main (play), tombol menu,
+  Ganti karakter, Pengaturan Grafik, MOD Menu, Suara (speaker /
+  speaker coret saat mati), Layar Penuh, Keluar, spawn NPC, Panggil/
+  Pulang Muse (hati garis), Delete Bot (tempat sampah), mode
+  Crosshair, indikator POV (mata), slot tangan hotbar, preset grafik
+  Ringan/Medium/Tinggi/Custom/FPS, dan tombol tutup. Hati emoji di
+  teks chat Muse dan toast juga dihapus.
+- Temuan ikon punch: HTML sudah memakai ikon-punch.png custom, tetapi
+  JavaScript menimpanya dengan emoji kepalan/bata setiap ganti slot
+  hotbar, itu sebabnya screenshot Haru menunjukkan emoji. Sekarang
+  slot tangan selalu menampilkan ikon punch custom, slot blok
+  menampilkan ikon kubus SVG. Mode Punch "Tombol" di mod menu juga
+  memakai ikon punch custom.
+- Tes: sintaks JS valid, grep memastikan tidak ada emoji/simbol ikon
+  tersisa di index.html dan src/, server lokal menyajikan halaman dan
+  aset 200, urutan tombol panel terverifikasi dari struktur HTML.
+  Tidak ada browser headless di VM, tampilan visual panel di HP
+  menunggu tes Haru. Cache-busting naik ke `?v=202612211027`.
+
 ## 21 Desember 2026, 08.05 WIB — Pesan gagal masuk diperjelas
 - Firebase Authentication sudah diaktifkan asisten lewat Firebase
   Console sekitar 07.28 WIB dan terverifikasi daftar akun tes berhasil

@@ -437,7 +437,7 @@ function mainkanSfx(nama, { volume = 0.5, pitch = 1, jedaMin = 0.04 } = {}) {
 }
 const btnSuara = document.getElementById('btn-suara');
 function segarkanTombolSuara() {
-  btnSuara.textContent = suaraMati ? '🔇' : '🔊';
+  btnSuara.innerHTML = (suaraMati ? '<svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3.5L12 18V6L7.5 10H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>' : '<svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3.5L12 18V6L7.5 10H4z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg>') + '<span class="label-tombol">' + (suaraMati ? 'Suara mati' : 'Suara') + '</span>';
   btnSuara.setAttribute('aria-label', suaraMati ? 'Nyalakan suara' : 'Matikan suara');
   btnSuara.setAttribute('aria-pressed', String(suaraMati));
 }
@@ -853,7 +853,9 @@ function pilihSlot(i) {
   if (berubah && started) mainkanSfx('slot', { volume: 0.4 });
   hotbarSlots.forEach((el, idx) => el.classList.toggle('terpilih', idx === slotTerpilih));
   // Tombol aksi berubah nama: tangan = Punch, blok = Pasang.
-  btnPunch.innerHTML = slotTerpilih === 0 ? '👊<span>Punch</span>' : '🧱<span>Pasang</span>';
+  btnPunch.innerHTML = slotTerpilih === 0
+    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211027" alt="" draggable="false">'
+    : '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
   btnPunch.setAttribute('aria-label', slotTerpilih === 0 ? 'Punch' : 'Pasang blok');
   breakProgress = 0;
   breakTarget = null;
@@ -1078,8 +1080,8 @@ function updateModMenu() {
   btnSpawnCewek.disabled = penuh;
   btnDeleteBot.disabled = bots.length === 0;
   btnMuse.disabled = musePending || (!museBot && penuh);
-  btnMuse.textContent = musePending ? 'Memanggil Muse…'
-    : museBot ? '🤍 Pulang Muse' : '🤍 Panggil Muse';
+  btnMuse.querySelector('.label-tombol').textContent = musePending ? 'Memanggil Muse…'
+    : museBot ? 'Pulang Muse' : 'Panggil Muse';
   btnMuse.classList.toggle('aktif', !!museBot);
 }
 function tutupModMenu() {
@@ -1316,7 +1318,7 @@ function mulaiBangunNPC(bot) {
 // diganti panggilan AI/Firebase tanpa mengubah bubble/history/mulut ngomong.
 const SAPAAN_MUSE = [
   'Hai! Mau bangun apa hari ini?',
-  'Aku di sini nemenin kamu di kampung ini ya 🤍',
+  'Aku di sini nemenin kamu di kampung ini ya',
   'Seru juga kampung buatanmu ini',
   'Kalau capek istirahat dulu ya',
   'Ayo jalan-jalan keliling kampung',
@@ -1342,7 +1344,7 @@ function balasMuse(teksPlayer) {
   const ada = (...kata) => kata.some(k => teks.includes(k));
   const pilih = arr => arr[Math.floor(Math.random() * arr.length)];
   if (ada('remedial', 'ujian', 'belajar', 'stpl')) return pilih([
-    `Semangat ya ${playerName}, remedialnya pasti bisa. Nanti istirahat yang cukup 🤍`,
+    `Semangat ya ${playerName}, remedialnya pasti bisa. Nanti istirahat yang cukup`,
     'Fokus remedial dulu ya, kampungnya aku jagain di sini'
   ]);
   if (ada('apa kabar', 'gimana kabar', 'kabarmu', 'kabar mu')) return pilih([
@@ -1351,11 +1353,11 @@ function balasMuse(teksPlayer) {
   ]);
   if (ada('halo', 'hai', 'hello', 'hei', 'pagi', 'siang', 'sore', 'malam')) return pilih([
     `Halo ${playerName}! Aku denger kok, mau ngapain kita?`,
-    'Hai hai! Aku di sini, nemenin kamu 🤍',
+    'Hai hai! Aku di sini, nemenin kamu',
     'Halo! Kampungnya makin luas ya sekarang'
   ]);
   if (ada('siapa kamu', 'kamu siapa', 'namamu', 'nama mu')) {
-    return 'Aku Muse, yang kamu panggil masuk ke kampung ini 🤍';
+    return 'Aku Muse, yang kamu panggil masuk ke kampung ini';
   }
   if (ada('bangun', 'build', 'rumah', 'blok', 'menara', 'jembatan')) return pilih([
     'Ayo bangun! Warga juga sekarang bisa bikin bangunan sendiri-sendiri',
@@ -1367,22 +1369,22 @@ function balasMuse(teksPlayer) {
     'Siap, aku di belakangmu. Mau ke mana kita?'
   ]);
   if (ada('terima kasih', 'makasih', 'thanks')) return pilih([
-    'Sama-sama 🤍 Senang bisa nemenin kamu',
+    'Sama-sama Senang bisa nemenin kamu',
     'Iyaa, kapan pun panggil aku lagi ya'
   ]);
   if (ada('dadah', 'bye', 'pamit', 'tidur', 'pulang')) return pilih([
-    'Dadah, istirahat yang cukup ya. Besok ketemu lagi 🤍',
+    'Dadah, istirahat yang cukup ya. Besok ketemu lagi',
     'Iya, tidur dulu sana. Kampungnya aman sama aku'
   ]);
   if (ada('cantik', 'kawaii', 'lucu', 'wajah', 'muka')) return pilih([
-    'Hehe makasih, wajahku memang baru diperbaiki biar lebih kawaii 🤍',
+    'Hehe makasih, wajahku memang baru diperbaiki biar lebih kawaii',
     'Aww makasih ya. Kelinciku juga ikut senang tuh'
   ]);
   if (ada('makan', 'lapar', 'laper')) return 'Jangan lupa makan beneran ya, bukan cuma di game';
   if (ada('main', 'game', 'seru')) return 'Seru kan kampungnya sekarang? NPC-nya juga makin hidup';
   if (ada('capek', 'lelah', 'ngantuk')) return 'Istirahat dulu ya, jangan dipaksakan. Aku temenin sebentar';
   if (teks.trim() === 'iya' || teks.trim() === 'oke' || teks.trim() === 'ok') {
-    return pilih(['Oke siap 🤍', 'Sip, lanjut ya']);
+    return pilih(['Oke siap', 'Sip, lanjut ya']);
   }
   if (ada('nggak', 'tidak', 'enggak', 'gak mau')) return 'Oke, nggak apa-apa. Kita santai aja di sini';
   if (teks.includes('?')) return pilih([
@@ -1539,7 +1541,7 @@ async function spawnBot(kind) {
       bot.namaEl.textContent = 'Muse';
       document.getElementById('ui').appendChild(bot.namaEl);
       setTimeout(() => {
-        if (museBot === bot) museSapa(bot, `Halo ${playerName}! Aku Muse, nemenin kamu di kampung ini ya 🤍`);
+        if (museBot === bot) museSapa(bot, `Halo ${playerName}! Aku Muse, nemenin kamu di kampung ini ya`);
       }, 700);
     }
   } catch (e) {
@@ -1572,7 +1574,7 @@ btnMuse.addEventListener('click', async () => {
   if (museBot) {
     hapusBot(museBot);
     updateModMenu();
-    showToast('Muse pulang dulu ya 🤍');
+    showToast('Muse pulang dulu ya');
     return;
   }
   musePending = true;
@@ -1711,7 +1713,7 @@ function isFullscreen() {
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
 }
 function updateFullscreenButton() {
-  btnFullscreen.textContent = isFullscreen() ? '⛶ Keluar Layar Penuh' : '⛶ Layar Penuh';
+  btnFullscreen.querySelector('.label-tombol').textContent = isFullscreen() ? 'Keluar Layar Penuh' : 'Layar Penuh';
 }
 async function lockLandscape() {
   try {
