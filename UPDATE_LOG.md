@@ -3,6 +3,34 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 07.22 WIB — Login username + password (Firebase Auth)
+- Haru memilih login sungguhan (opsi Firebase): bikin akun cukup isi
+  username dan password, tanpa email yang terlihat. Username hanya
+  boleh huruf dan angka tanpa spasi, 3-16 karakter, divalidasi di form
+  dengan pesan bahasa Indonesia (spasi/simbol/terlalu pendek/panjang
+  dibedakan). Password minimal 6 karakter, aturan ditampilkan di form,
+  termasuk catatan password tidak bisa dipulihkan karena tanpa email.
+- Di belakang layar username dipetakan ke email sintetis
+  username@kampung-sosial-3d.local (huruf kecil semua) untuk Firebase
+  Auth email/password di proyek kampung-sosial-3d yang sama seperti
+  dulu. Hanya login yang dihidupkan; multiplayer, chat Firestore,
+  otak Muse, dunia hidup, dan aksi_muse dari paket 70 update tetap
+  mati. Username persis seperti diketik disimpan sebagai nama tampil.
+- Layar login (tab Masuk/Daftar, tombol besar) tampil sebelum layar
+  pilih karakter; nama player otomatis memakai username dan terkunci.
+  Tombol Keluar ditambahkan di menu ☰. Sesi persisten di browser,
+  reload tidak perlu login ulang. Gameplay, layout control, grafik,
+  dan ikon tidak diubah.
+- Catatan jujur: saat dibuat, Firebase Authentication di proyek ini
+  BELUM diaktifkan (tes daftar membalas CONFIGURATION_NOT_FOUND),
+  jadi pendaftaran/masuk akan menampilkan pesan "Login belum
+  diaktifkan di server game" sampai Haru mengaktifkan Authentication
+  > Sign-in method > Email/Password di Firebase Console. Logika
+  validasi, pesan error, tampil/sembunyi layar, dan keluar sudah
+  dites lokal dengan stub Firebase (16 cek lulus); alur akun asli dan
+  tampilan di HP belum terverifikasi.
+- Cache-busting CSS/JS diperbarui ke `?v=202612210722`.
+
 ## 19 Desember 2026, 21.49 WIB — Muse kawaii + membalas chat, map luas, NPC membangun bangunan
 - Wajah Muse diperbaiki lebih feminin/kawaii: mata lebih besar berbinar
   dengan iris, pupil, dua glint, bulu mata lentik, alis lembut, pipi

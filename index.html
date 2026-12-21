@@ -4,20 +4,40 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612202055">
+<link rel="stylesheet" href="src/style.css?v=202612210722">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "firebase/app":"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+  "firebase/auth":"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"
 }}
 </script>
 </head>
 <body>
 <div id="ui">
   <div id="title">Kampung Sosial 3D <span>beta</span></div>
-  <div id="pilih">
+  <section id="layar-login" aria-label="Masuk atau daftar">
+    <div class="pilih-judul">🏡 Kampung Sosial 3D</div>
+    <div class="login-tab" role="group" aria-label="Pilih masuk atau daftar">
+      <button id="tab-masuk" type="button" class="terpilih" aria-pressed="true">Masuk</button>
+      <button id="tab-daftar" type="button" aria-pressed="false">Daftar</button>
+    </div>
+    <form id="form-login" novalidate>
+      <label class="login-label" for="login-username">Username</label>
+      <input id="login-username" name="username" type="text" maxlength="16" placeholder="Contoh: Haru123" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
+      <div class="login-aturan">3-16 karakter, hanya huruf dan angka, tanpa spasi.</div>
+      <label class="login-label" for="login-password">Password</label>
+      <input id="login-password" name="password" type="password" placeholder="Password kamu" autocomplete="current-password" enterkeyhint="go">
+      <div class="login-aturan">Minimal 6 karakter. Ingat baik-baik ya, tanpa email password tidak bisa dipulihkan.</div>
+      <div id="login-pesan" role="alert" aria-live="polite"></div>
+      <button id="btn-login-kirim" type="submit">Masuk</button>
+    </form>
+    <div class="pilih-sub">Akun tersimpan online, bisa masuk dari HP lain.</div>
+  </section>
+  <div id="pilih" class="hidden">
     <div class="pilih-judul">Pilih karaktermu</div>
-    <input id="nama" name="ks3d-label-tampil-x7" type="text" maxlength="16" placeholder="Nama pemain (boleh kosong)" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" enterkeyhint="done" data-lpignore="true" data-bwignore="true" data-1p-ignore data-form-type="other" aria-label="Nama pemain">
+    <input id="nama" name="ks3d-label-tampil-x7" type="text" maxlength="16" placeholder="Nama pemain (dari username)" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" inputmode="text" enterkeyhint="done" data-lpignore="true" data-bwignore="true" data-1p-ignore data-form-type="other" aria-label="Nama pemain">
     <div class="pilih-tombol">
       <button id="btn-cowok" class="terpilih" aria-pressed="true">👦 Cowok</button>
       <button id="btn-cewek" aria-pressed="false">👧 Cewek</button>
@@ -25,7 +45,7 @@
     <button id="btn-mulai" type="button">▶ Mulai Main</button>
     <div class="pilih-sub">Sekali tap langsung layar penuh &amp; landscape.</div>
   </div>
-  <button id="btn-menu" type="button" aria-label="Buka menu" aria-expanded="false">☰</button>
+  <button id="btn-menu" class="hidden" type="button" aria-label="Buka menu" aria-expanded="false">☰</button>
   <div id="hud" class="hidden" aria-label="Menu utama">
     <div class="menu-judul">Kampung Sosial 3D</div>
     <div id="nama-pemain"></div>
@@ -34,6 +54,7 @@
     <button id="btn-mod" class="hidden" type="button" aria-label="Buka mod menu" aria-expanded="false">🧩 MOD Menu</button>
     <button id="btn-suara" type="button" aria-label="Matikan suara" aria-pressed="false">🔊</button>
     <button id="btn-grafik" type="button" aria-label="Pengaturan grafik">🎨 Pengaturan Grafik</button>
+    <button id="btn-keluar" type="button">🚪 Keluar</button>
   </div>
   <button id="btn-chat" class="hidden" type="button" aria-label="Buka chat" aria-expanded="false">
     <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 12h44a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H28l-14 11V18a6 6 0 0 1 6-6z" fill="currentColor"/><path d="M20 25h24M20 34h17" stroke="#14532d" stroke-width="5" stroke-linecap="round"/></svg>
@@ -74,9 +95,9 @@
     <button class="hotbar-slot" type="button" data-slot="3" aria-label="Slot 4 blok kayu"><span class="slot-ikon blok-kayu"></span><span class="slot-nama">Kayu</span><span class="slot-nomor">4</span></button>
   </nav>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
-  <button id="btn-punch" class="hidden" type="button" aria-label="Punch"><img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612202055" alt="" draggable="false"></button>
-  <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat"><img class="ikon-aksi" src="assets/ui/ikon-lompat.png?v=202612202055" alt="" draggable="false"></button>
-  <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok"><img class="ikon-aksi" src="assets/ui/ikon-jongkok.png?v=202612202055" alt="" draggable="false"></button>
+  <button id="btn-punch" class="hidden" type="button" aria-label="Punch"><img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612210722" alt="" draggable="false"></button>
+  <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat"><img class="ikon-aksi" src="assets/ui/ikon-lompat.png?v=202612210722" alt="" draggable="false"></button>
+  <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok"><img class="ikon-aksi" src="assets/ui/ikon-jongkok.png?v=202612210722" alt="" draggable="false"></button>
   <div id="loading" class="hidden">Memuat karakter…</div>
   <div id="toast" class="hidden" role="status"></div>
   <div id="fps-counter" class="hidden" aria-hidden="true">-- FPS</div>
@@ -114,6 +135,7 @@
   </div>
 </div>
 <canvas id="game"></canvas>
-<script type="module" src="src/main.js?v=202612202055"></script>
+<script type="module" src="src/auth.js?v=202612210722"></script>
+<script type="module" src="src/main.js?v=202612210722"></script>
 </body>
 </html>

@@ -205,3 +205,28 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
   #hud button{min-height:46px;font-size:15px}
   #mod-menu{top:calc(62px + var(--safe-t))}
 }
+
+/* ===== Layar login username + password (21 Des 2026) ===== */
+#layar-login{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.94);border-radius:20px;padding:22px 24px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.25);pointer-events:auto;width:min(92vw,390px);max-height:96dvh;overflow-y:auto}
+.login-tab{display:flex;gap:8px;margin-bottom:14px}
+.login-tab button{flex:1;min-height:54px;border:2px solid #bbf7d0;border-radius:12px;background:#fff;color:#166534;font-size:17px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.login-tab button.terpilih{background:#16a34a;border-color:#16a34a;color:#fff}
+.login-tab button:active{transform:scale(.97)}
+.login-label{display:block;text-align:left;font-size:14px;font-weight:900;color:#14532d;margin:10px 2px 5px}
+#login-username,#login-password{width:100%;min-height:56px;padding:14px 16px;border:2px solid #bbf7d0;border-radius:12px;font-size:16px;text-align:center;outline:none;background:#fff;color:#14532d}
+#login-username:focus,#login-password:focus{border-color:#22c55e}
+.login-aturan{font-size:12px;color:#166534;text-align:left;margin:5px 2px 0;line-height:1.4}
+#login-pesan{min-height:20px;margin-top:10px;font-size:14px;font-weight:800;line-height:1.4;color:#b91c1c}
+#login-pesan.sukses{color:#15803d}
+#btn-login-kirim{width:100%;min-height:64px;margin-top:12px;padding:16px 10px;font-size:20px;font-weight:900;border:none;border-radius:14px;cursor:pointer;color:#fff;background:#16a34a;box-shadow:0 6px 18px rgba(22,163,74,.45)}
+#btn-login-kirim:active{transform:scale(.97)}
+#btn-login-kirim:disabled{background:#94a3b8;box-shadow:none;cursor:not-allowed}
+#nama[readonly]{background:#f0fdf4;color:#14532d;font-weight:800}
+@media (orientation:landscape) and (max-height:500px){
+  #layar-login{padding:14px 20px;width:min(76vw,390px)}
+  .login-tab{margin-bottom:9px}
+  .login-tab button{min-height:48px;font-size:16px}
+  .login-label{margin:7px 2px 4px}
+  #login-username,#login-password{min-height:50px;padding:11px 14px}
+  #btn-login-kirim{min-height:56px;margin-top:9px;font-size:18px}
+}
