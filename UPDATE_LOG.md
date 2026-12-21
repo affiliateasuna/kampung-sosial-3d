@@ -3,6 +3,21 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 08.05 WIB — Pesan gagal masuk diperjelas
+- Firebase Authentication sudah diaktifkan asisten lewat Firebase
+  Console sekitar 07.28 WIB dan terverifikasi daftar akun tes berhasil
+  lalu dihapus. Haru sempat mencoba daftar sebelum aktivasi itu
+  (07.25 WIB, ditolak server), lalu mencoba masuk dan terbaca sebagai
+  "password salah".
+- Investigasi: kode daftar dan masuk konsisten (form dan field sama,
+  username di-trim + huruf kecil, password apa adanya), dan tes akun
+  acak sekali pakai membuktikan alur daftar -> masuk lagi bekerja.
+  Firebase memberi error yang sama (INVALID_LOGIN_CREDENTIALS) untuk
+  akun belum terdaftar dan password salah, jadi pesan gagal masuk
+  diperjelas menyebut dua kemungkinan itu dan mengarahkan ke tab
+  Daftar. Gameplay, layout, grafik, ikon tidak diubah.
+- Cache-busting naik ke `?v=202612210805`.
+
 ## 21 Desember 2026, 07.22 WIB — Login username + password (Firebase Auth)
 - Haru memilih login sungguhan (opsi Firebase): bikin akun cukup isi
   username dan password, tanpa email yang terlihat. Username hanya

@@ -76,8 +76,11 @@ function pesanErrorFirebase(e) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
+      // Firebase sengaja memberi error yang sama untuk "akun belum
+      // terdaftar" dan "password salah", jadi pesannya harus menyebut
+      // dua kemungkinan itu dengan jelas, jangan cuma "password salah".
       return mode === 'masuk'
-        ? 'Username atau password salah. Cek lagi ya, atau daftar dulu kalau belum punya akun.'
+        ? 'Gagal masuk. Kalau belum pernah daftar, atau daftar sebelumnya gagal, tekan tab Daftar di atas dulu ya. Kalau sudah punya akun, cek lagi username dan password-nya.'
         : 'Username atau password salah. Cek lagi ya.';
     case 'auth/weak-password':
       return 'Password terlalu pendek, minimal 6 karakter.';
