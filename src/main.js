@@ -70,7 +70,9 @@ for (const [x, z, sx, sz] of [
 const BLOCK_TYPES = {
   tanah: { nama: 'Tanah', keras: 0.65, warna: 0x8a5a33 },
   batu: { nama: 'Batu', keras: 2.0, warna: 0x8b939e },
-  kayu: { nama: 'Kayu', keras: 1.25, warna: 0xa16207 }
+  kayu: { nama: 'Kayu', keras: 1.25, warna: 0xa16207 },
+  // Obsidian: gelap keunguan, paling keras (bahan rangka portal nanti).
+  obsidian: { nama: 'Obsidian', keras: 4.5, warna: 0x2a1a3e }
 };
 const blocks = new Map();       // kunci "x,y,z" -> mesh blok
 const particles = [];           // partikel kecil saat blok retak/hancur
@@ -126,6 +128,22 @@ function teksturBlok(jenis, mode, varian = 0) {
     if (mode === 'luar') { // garis batu hanya blok batu yang berdiri sendiri
       g.strokeStyle = 'rgba(55,65,81,.55)'; g.lineWidth = 3;
       g.beginPath(); g.moveTo(0, 22); g.lineTo(64, 18); g.moveTo(0, 45); g.lineTo(64, 50); g.stroke();
+    }
+  } else if (jenis === 'obsidian') {
+    // Kaca vulkanik gelap keunguan: dasar hampir hitam, serpihan ungu
+    // dan garis faset diagonal. Tekstur prosedural buatan sendiri.
+    g.fillStyle = '#1c1026'; g.fillRect(0, 0, 64, 64);
+    acak('#2e1a45', 70, 6); acak('#3f2560', 45, 4); acak('#5b3a86', 18, 3);
+    g.strokeStyle = 'rgba(124,84,180,.5)'; g.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      g.beginPath();
+      const x = rnd() * 64, y = rnd() * 64;
+      g.moveTo(x, y); g.lineTo(x + 10 + rnd() * 16, y + 14 + rnd() * 18);
+      g.stroke();
+    }
+    if (mode === 'luar') { // kilau tepi hanya blok yang berdiri sendiri
+      g.strokeStyle = 'rgba(167,124,230,.45)'; g.lineWidth = 3;
+      g.strokeRect(1, 1, 62, 62);
     }
   } else {
     if (mode === 'atas' || mode === 'atasSambung') {
@@ -288,7 +306,7 @@ function selPasangValid(x, y, z) {
 // tepat di bawah kaki. Null bila tidak valid / di luar jangkauan.
 function hitungSelPasang() {
   const jenis = SLOT_JENIS[slotTerpilih];
-  if (!jenis || !started) return null;
+  if (!jenis || !BLOCK_TYPES[jenis] || !started) return null;
   if (!grounded && camPitch > 0.18) {
     const x = Math.floor(player.position.x) + 0.5;
     const z = Math.floor(player.position.z) + 0.5;
@@ -420,7 +438,9 @@ function siapkanAudio() {
 // Nama SFX blok sesuai bahan: sfxBlok('batu','Hancur') -> 'batuHancur'.
 // Suara punch/pukul dihapus atas permintaan Haru; yang tersisa hancur + pasang.
 function sfxBlok(jenis, aksi) {
-  return (BLOCK_TYPES[jenis] ? jenis : 'tanah') + aksi;
+  // Obsidian berbunyi seperti batu (keras), tidak ada file suara sendiri.
+  const bahan = jenis === 'obsidian' ? 'batu' : jenis;
+  return (BLOCK_TYPES[bahan] ? bahan : 'tanah') + aksi;
 }
 function mainkanSfx(nama, { volume = 0.5, pitch = 1, jedaMin = 0.04 } = {}) {
   if (!audioCtx || suaraMati || !sfxBuffers[nama]) return;
@@ -524,8 +544,9 @@ let punchHoldTimer = null; // tahan layar mode Crosshair sebentar sebelum punch 
 const PUNCH_DURASI = 0.26; // ayunan singkat khas Minecraft
 let sneakHeld = false;    // tombol Jongkok / C / Ctrl ditahan
 let sneakBlend = 0;       // 0 berdiri, 1 jongkok penuh (transisi halus)
-let slotTerpilih = 0;     // 0 tangan, 1 tanah, 2 batu, 3 kayu
-const SLOT_JENIS = [null, 'tanah', 'batu', 'kayu'];
+let slotTerpilih = 0;     // 0 tangan, 1 tanah, 2 batu, 3 kayu, 4 obsidian, 5 flint and steel
+const SLOT_JENIS = [null, 'tanah', 'batu', 'kayu', 'obsidian', 'flint'];
+const SLOT_FLINT = 5;     // alat, bukan blok: tidak bisa dipasang
 
 const loader = new GLTFLoader();
 // Material tak terlihat kamera tapi tetap melempar bayangan penuh (POV).
@@ -742,7 +763,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
     sneakHeld = true;
   }
-  if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+  if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code)) {
     pilihSlot(Number(e.code.slice(-1)) - 1);
   }
 });
@@ -787,6 +808,7 @@ function ayunTangan() {
 function punch() {
   if (!started || pausedPortrait) return;
   ayunTangan();
+  if (slotTerpilih === SLOT_FLINT) { pakaiFlintSteel(); return; }
   if (slotTerpilih > 0) { pasangBlok(); return; }
   // Tap sekali ke blok target memberi kemajuan retak; tahan untuk menghancurkan.
   if (targetBlock) {
@@ -814,13 +836,105 @@ function pasangBlok() {
     mainkanSfx(sfxBlok(jenis, 'Pasang'), { volume: 0.55, pitch: 0.92 + Math.random() * 0.18 });
   }
 }
+
+// ---------- Flint and steel (batu api) ----------
+// Alat untuk menyalakan api, fondasi portal obsidian tahap berikutnya.
+// Dipakai ke blok yang dibidik: percikan + suara klik batu api; pada
+// obsidian muncul api kecil sesaat di permukaannya. Portal belum dibuka.
+let flintCooldown = 0;
+const apiKecil = []; // { grup, life, maxLife } nyala api sesaat di permukaan blok
+function suaraBatuApi(besar = false) {
+  if (!audioCtx || suaraMati) return;
+  const now = audioCtx.currentTime;
+  // Klik gesekan: ledakan noise pendek disaring tinggi.
+  const dur = besar ? 0.22 : 0.12;
+  const buf = audioCtx.createBuffer(1, Math.ceil(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.6);
+  }
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'highpass'; filter.frequency.value = 2600;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(besar ? 0.5 : 0.32, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  src.connect(filter).connect(gain).connect(masterGain);
+  src.start();
+  if (besar) { // desis api menyala sesudah klik
+    const src2 = audioCtx.createBufferSource(); src2.buffer = buf;
+    src2.playbackRate.value = 0.4;
+    const f2 = audioCtx.createBiquadFilter();
+    f2.type = 'lowpass'; f2.frequency.value = 900;
+    const g2 = audioCtx.createGain();
+    g2.gain.setValueAtTime(0.16, now + 0.05);
+    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+    src2.connect(f2).connect(g2).connect(masterGain);
+    src2.start(now + 0.05);
+  }
+}
+function spawnPercikan(posisi, jumlah) {
+  const warnaApi = [0xffd23f, 0xff8c1a, 0xff5714, 0xfff3b0];
+  for (let i = 0; i < jumlah; i++) {
+    const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({
+      color: warnaApi[i % warnaApi.length] }));
+    m.position.copy(posisi).add(new THREE.Vector3(
+      (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3,
+      (Math.random() - 0.5) * 0.3));
+    particles.push({
+      mesh: m, life: 0, maxLife: 0.35 + Math.random() * 0.5,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 1.6,
+        0.8 + Math.random() * 1.4, (Math.random() - 0.5) * 1.6),
+      spin: new THREE.Vector3(0, 0, 0), naik: true
+    });
+    scene.add(m);
+  }
+}
+function nyalakanApiKecil(posisi, normal) {
+  const grup = new THREE.Group();
+  const luar = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff6a00, transparent: true, opacity: 0.85 }));
+  const dalam = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95 }));
+  luar.position.y = 0.31; dalam.position.y = 0.24;
+  grup.add(luar, dalam);
+  grup.position.copy(posisi).addScaledVector(normal, 0.06);
+  // Api tegak mengikuti permukaan: miring sesuai arah normal sisi blok.
+  grup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+  scene.add(grup);
+  apiKecil.push({ grup, life: 0, maxLife: 2.6 });
+}
+function pakaiFlintSteel() {
+  if (flintCooldown > 0) return;
+  flintCooldown = 0.38;
+  if (targetBlock && targetHit && targetHit.face) {
+    const normal = targetHit.face.normal.clone()
+      .transformDirection(targetBlock.matrixWorld).round();
+    const titik = targetHit.point.clone();
+    const diObsidian = targetBlock.userData.jenis === 'obsidian';
+    suaraBatuApi(diObsidian);
+    spawnPercikan(titik, diObsidian ? 26 : 12);
+    if (diObsidian) {
+      nyalakanApiKecil(titik, normal);
+      showToast('Api menyala di obsidian. Portalnya tahap berikutnya ya.');
+    }
+  } else {
+    // Tidak membidik blok: percikan kecil di depan player saja.
+    suaraBatuApi(false);
+    const depan = new THREE.Vector3(player.position.x - Math.sin(facing) * 0.8,
+      player.position.y + 1.2, player.position.z - Math.cos(facing) * 0.8);
+    spawnPercikan(depan, 8);
+  }
+}
+
 // Ditahan (tombol Punch / layar mode Crosshair / F) = ayunan berulang
 // terus-menerus tanpa jeda sampai dilepas, seperti menahan klik di Minecraft.
 function mulaiPunchHold() {
   if (!started || pausedPortrait) return;
   punchHeld = true;
   if (punchPhase < 0) punchPhase = 0;
-  if (slotTerpilih > 0) pasangBlok();
+  if (slotTerpilih === SLOT_FLINT) pakaiFlintSteel();
+  else if (slotTerpilih > 0) pasangBlok();
 }
 function berhentiPunchHold() { punchHeld = false; }
 const btnPunch = document.getElementById('btn-punch');
@@ -848,15 +962,18 @@ btnJongkok.addEventListener('pointercancel', lepasJongkok);
 const hotbarEl = document.getElementById('hotbar');
 const hotbarSlots = [...document.querySelectorAll('.hotbar-slot')];
 function pilihSlot(i) {
-  const berubah = THREE.MathUtils.clamp(i, 0, 3) !== slotTerpilih;
-  slotTerpilih = THREE.MathUtils.clamp(i, 0, 3);
+  const berubah = THREE.MathUtils.clamp(i, 0, SLOT_JENIS.length - 1) !== slotTerpilih;
+  slotTerpilih = THREE.MathUtils.clamp(i, 0, SLOT_JENIS.length - 1);
   if (berubah && started) mainkanSfx('slot', { volume: 0.4 });
   hotbarSlots.forEach((el, idx) => el.classList.toggle('terpilih', idx === slotTerpilih));
-  // Tombol aksi berubah nama: tangan = Punch, blok = Pasang.
+  // Tombol aksi berubah nama: tangan = Punch, blok = Pasang, flint = Api.
   btnPunch.innerHTML = slotTerpilih === 0
-    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211027" alt="" draggable="false">'
-    : '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
-  btnPunch.setAttribute('aria-label', slotTerpilih === 0 ? 'Punch' : 'Pasang blok');
+    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612211320" alt="" draggable="false">'
+    : slotTerpilih === SLOT_FLINT
+      ? '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3-2.5 4.5-2.5 7a4.5 4.5 0 0 0 9 0c0-1.5-.5-2.8-1.5-4-.3 1.2-1 2-2 2.5C15.3 6 14 4.3 12 3z"/><path d="M9.5 21a4.8 4.8 0 0 1-4-4.7c0-2 1-3.6 2.3-5 .2 1 .8 1.8 1.7 2.3"/></svg>'
+      : '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
+  btnPunch.setAttribute('aria-label', slotTerpilih === 0 ? 'Punch'
+    : slotTerpilih === SLOT_FLINT ? 'Nyalakan api' : 'Pasang blok');
   breakProgress = 0;
   breakTarget = null;
   crackOverlay.visible = false;
@@ -2401,6 +2518,7 @@ function animate() {
   // Crosshair hanya saat POV; orang ketiga memakai highlight blok target.
   crosshairEl.classList.toggle('hidden', !(started && povActive));
   placeCooldown = Math.max(0, placeCooldown - dt);
+  flintCooldown = Math.max(0, flintCooldown - dt);
   if (started) {
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
     raycaster.far = 14;
@@ -2463,10 +2581,12 @@ function animate() {
   // Tap Pasang sesaat setelah lompat: pasang di bawah kaki begitu cukup tinggi.
   if (pasangBawahTimer > 0) {
     pasangBawahTimer -= dt;
-    if (slotTerpilih > 0 && !grounded) pasangBlok();
+    if (slotTerpilih > 0 && slotTerpilih !== SLOT_FLINT && !grounded) pasangBlok();
   }
   // Tahan Pasang di slot blok: pasang berulang dengan jeda kecil.
-  if (punchHeld && slotTerpilih > 0) pasangBlok();
+  // Tahan di slot flint: percikan berulang dengan jeda cooldown-nya.
+  if (punchHeld && slotTerpilih === SLOT_FLINT) pakaiFlintSteel();
+  else if (punchHeld && slotTerpilih > 0) pasangBlok();
   // Animasi blok baru dipasang: pop membesar halus.
   for (let i = placingAnims.length - 1; i >= 0; i--) {
     const a = placingAnims[i];
@@ -2479,7 +2599,7 @@ function animate() {
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.life += dt;
-    pt.vel.y -= 9 * dt;
+    pt.vel.y += (pt.naik ? 1.6 : -9) * dt; // percikan api naik, serpihan blok jatuh
     pt.mesh.position.addScaledVector(pt.vel, dt);
     pt.mesh.rotation.x += pt.spin.x * dt;
     pt.mesh.rotation.y += pt.spin.y * dt;
@@ -2489,6 +2609,20 @@ function animate() {
       scene.remove(pt.mesh);
       pt.mesh.material.dispose();
       particles.splice(i, 1);
+    }
+  }
+
+  // Api kecil di obsidian: berkedip-kedip lalu padam sendiri.
+  for (let i = apiKecil.length - 1; i >= 0; i--) {
+    const a = apiKecil[i];
+    a.life += dt;
+    const sisa = 1 - a.life / a.maxLife;
+    const kedip = 0.85 + Math.sin(t * 23 + i * 2.1) * 0.18 + Math.random() * 0.08;
+    a.grup.scale.set(kedip, kedip * Math.min(1, sisa * 3), kedip);
+    if (a.life >= a.maxLife) {
+      scene.remove(a.grup);
+      a.grup.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); });
+      apiKecil.splice(i, 1);
     }
   }
 

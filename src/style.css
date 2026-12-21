@@ -126,6 +126,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .slot-ikon.blok-tanah{background:linear-gradient(180deg,#65a30d 0 28%,#8a5a33 28% 100%);border:2px solid rgba(0,0,0,.25)}
 .slot-ikon.blok-batu{background:repeating-linear-gradient(45deg,#9ca3af 0 8px,#6b7280 8px 16px);border:2px solid rgba(0,0,0,.25)}
 .slot-ikon.blok-kayu{background:repeating-linear-gradient(90deg,#b45309 0 7px,#92400e 7px 14px);border:2px solid rgba(0,0,0,.25)}
+.slot-ikon.blok-obsidian{background:linear-gradient(135deg,#3f2560 0%,#1c1026 45%,#54377d 75%,#241238 100%);border:2px solid rgba(167,124,230,.55)}
 .slot-nama{font-size:12px;font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .slot-nomor{position:absolute;top:2px;left:5px;font-size:11px;font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 @media (orientation:landscape) and (max-height:500px){
@@ -180,7 +181,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 #btn-jongkok.aktif{background:rgba(0,0,0,.6);outline:3px solid rgba(255,255,255,.9);transform:scale(.93)}
 /* Hotbar gelap bernomor */
 #hotbar{bottom:calc(10px + var(--safe-b));gap:5px;padding:5px;background:transparent;border:none;border-radius:0}
-.hotbar-slot{width:clamp(48px,15vmin,64px);height:clamp(48px,15vmin,64px);border:2px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(0,0,0,.45)}
+.hotbar-slot{width:clamp(44px,13vmin,58px);height:clamp(44px,13vmin,58px);border:2px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(0,0,0,.45)}
 .hotbar-slot.terpilih{border-color:#fff;outline:none;background:rgba(0,0,0,.68);transform:none;box-shadow:0 0 0 2px #fff inset}
 .slot-nama{display:none}
 .slot-nomor{top:3px;left:6px;font-size:12px}

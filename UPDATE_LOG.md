@@ -3,6 +3,26 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 13.20 WIB — Blok obsidian + flint and steel
+- Permintaan Haru: tambahkan obsidian block dan flint and steel,
+  karena nanti ia mau bikin portal seperti di Minecraft.
+- Blok obsidian baru di slot 5 hotbar: bisa dipasang/dihancurkan
+  seperti blok lain, tekstur prosedural gelap keunguan buatan sendiri
+  (bukan aset Minecraft), paling keras di antara blok, suara
+  pasang/hancur seperti batu, ikut tekstur menyatu dan tabrakan blok.
+- Flint and steel di slot 6 hotbar (ikon garis tanpa emoji): bidik
+  blok lalu tap/tahan tombol api (atau tap layar mode Crosshair, atau
+  F) untuk percikan api + suara klik batu api hasil sintesis. Dipakai
+  pada obsidian muncul api kecil berkedip sesaat di permukaannya lalu
+  padam sendiri. Ini fondasi portal; portalnya sendiri belum dibuka,
+  tahap berikutnya atas arah Haru.
+- Hotbar jadi 6 slot; ukuran slot sedikit diperkecil
+  (clamp 44px-58px) agar tetap enak jempol dan tidak menimpa joystick
+  atau tombol aksi. Layout control lain tidak diubah. NPC tidak
+  memakai obsidian/flint; login, gender terkunci, panel menu, dan
+  ikon tanpa emoji tidak diubah.
+- Cache-busting naik ke `?v=202612211320`.
+
 ## 21 Desember 2026, 11.49 WIB — Gender dipilih saat daftar lalu terkunci
 - Permintaan Haru: saat daftar akun sekalian memilih gender cewek
   atau cowok, sesudah itu tidak bisa ganti-ganti gender.
