@@ -3,6 +3,29 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 21 Desember 2026, 21.19 WIB — Perbaikan panel Tas & Katalog
+- Dari screenshot HP Haru: baris tab kategori tertutup/terpotong di
+  belakang kolom pencarian. Penyebabnya baris tab adalah flex item
+  dengan `overflow-x:auto`, sehingga tinggi minimum otomatisnya nol
+  dan ia tertekan habis saat panel kehabisan ruang vertikal.
+- Panel disusun ulang ala Minecraft: judul, baris tab yang tidak bisa
+  menyusut (Tas, Bangunan, Alam, Warna, Kaca & Lampu, Alat, Info
+  Desktop, Info Mobile; bisa scroll horizontal, tab aktif hijau),
+  lalu badan panel dua kolom di landscape: kiri kolom pencarian +
+  katalog grid yang scroll vertikal, kanan tas 27 slot (9x3) dan
+  hotbar 9 slot selalu terlihat utuh di bawah kanan.
+- Ikon item katalog sekarang besar mengisi slot, tanpa label nama
+  permanen di bawahnya. Nama item tampil di baris status di judul
+  panel saat item dipilih/terangkat atau di-hover/di-fokus.
+- Semua fungsi dipertahankan: tap angkat/taruh/tukar, katalog tak
+  terbatas, pencarian, tutup X/tap luar/E/Esc, pause saat panel
+  terbuka, isi tas/hotbar localStorage, 500 item, hotkey, info
+  desktop/mobile terpisah. Layout control di luar panel, login,
+  gender, portal, dan grafik tidak diubah.
+- Tes headless 20/20: struktur panel dan urutan tab/pencarian/
+  katalog, CSS anti-terpotong, ikon isi slot, fungsi tukar tetap,
+  500 item. Tampilan akhir tetap perlu dinilai Haru di HP.
+
 ## 21 Desember 2026, 21.11 WIB — Inventory, katalog 500 item, hotkey, info
 - Permintaan Haru: sistem inventory mirip Minecraft, katalog kreatif
   berkategori, 500 item basic untuk desain, shortcut desktop ala

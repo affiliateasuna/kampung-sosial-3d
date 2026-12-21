@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI } from './items.js?v=202612212115';
+import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI } from './items.js?v=202612212119';
 
 // ---------- Renderer / Scene ----------
 const canvas = document.getElementById('game');
@@ -1851,7 +1851,7 @@ function pilihSlot(i) {
   // Tombol aksi berubah mengikuti item: tangan, api, alat, atau blok.
   const def = defAktif();
   btnPunch.innerHTML = !def
-    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612212115" alt="" draggable="false">'
+    ? '<img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612212119" alt="" draggable="false">'
     : def.id === 'flint'
       ? '<svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3-2.5 4.5-2.5 7a4.5 4.5 0 0 0 9 0c0-1.5-.5-2.8-1.5-4-.3 1.2-1 2-2 2.5C15.3 6 14 4.3 12 3z"/><path d="M9.5 21a4.8 4.8 0 0 1-4-4.7c0-2 1-3.6 2.3-5 .2 1 .8 1.8 1.7 2.3"/></svg>'
       : `<img class="ikon-aksi ikon-item-aksi" src="${ikonItem(def.id)}" alt="" draggable="false">`;
@@ -1907,8 +1907,8 @@ function renderPanelInventory() {
       const total = daftar.length;
       daftar = daftar.slice(0, 160);
       invKatalog.innerHTML = daftar.map(def => `
-        <button class="inv-item${itemTerangkat && itemTerangkat.sumber === 'katalog' && itemTerangkat.id === def.id ? ' terangkat' : ''}" type="button" data-item="${def.id}" title="${def.nama}" aria-label="Ambil ${def.nama}">
-          <img src="${ikonItem(def.id)}" alt="" draggable="false"><span>${def.nama}</span>
+        <button class="inv-item${itemTerangkat && itemTerangkat.sumber === 'katalog' && itemTerangkat.id === def.id ? ' terangkat' : ''}" type="button" data-item="${def.id}" data-nama="${def.nama}" title="${def.nama}" aria-label="Ambil ${def.nama}">
+          <img src="${ikonItem(def.id)}" alt="" draggable="false">
         </button>`).join('')
         + (total > daftar.length
           ? `<div class="inv-petunjuk">Menampilkan ${daftar.length} dari ${total} item. Persempit pencarian ya.</div>` : '')
@@ -1961,6 +1961,22 @@ invKatalog.addEventListener('click', e => {
   const el = e.target.closest('[data-item]');
   if (el) tapKatalog(el.dataset.item);
 });
+// Nama item tidak lagi label permanen di bawah ikon (ala Minecraft):
+// tampil di baris status saat item di-hover/di-fokus, dan saat terangkat.
+for (const wadah of [invKatalog, invTasEl, invHotbarEl]) {
+  const sorot = e => {
+    if (itemTerangkat) return;
+    const el = e.target.closest('[data-nama],[data-sumber]');
+    if (!el) return;
+    const nama = el.dataset.nama
+      || ((el.dataset.sumber === 'tas' ? tasItems : hotbarItems)[Number(el.dataset.index)]
+        ? ITEM_BY_ID[(el.dataset.sumber === 'tas' ? tasItems : hotbarItems)[Number(el.dataset.index)]].nama
+        : '');
+    invStatus.textContent = nama;
+  };
+  wadah.addEventListener('pointerover', sorot);
+  wadah.addEventListener('focusin', sorot);
+}
 for (const wadah of [invTasEl, invHotbarEl]) {
   wadah.addEventListener('click', e => {
     const el = e.target.closest('[data-sumber]');

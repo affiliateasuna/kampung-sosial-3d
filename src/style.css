@@ -293,31 +293,36 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .hotbar-slot{width:clamp(38px,11vmin,52px);height:clamp(38px,11vmin,52px);padding:3px}
 .slot-img{width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;border-radius:5px}
 .ikon-item-aksi{border-radius:10px}
-#panel-inventory,#panel-hotkey{position:absolute;z-index:32;left:50%;top:50%;transform:translate(-50%,-50%);width:min(880px,97vw);max-height:97dvh;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:rgba(15,23,20,.94);color:#fff;box-shadow:0 0 0 100vmax rgba(0,0,0,.45),0 14px 40px rgba(0,0,0,.5);pointer-events:auto}
-.inv-judul{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:900}
+/* Susunan ala Minecraft (21 Des 2026 malam): judul, baris tab yang
+   TIDAK boleh menyusut (flex:none — overflow-x:auto membuat tinggi
+   minimum otomatis flex item jadi nol, itu penyebab tab terpotong di
+   screenshot Haru), lalu badan panel: katalog kiri, tas+hotbar kanan. */
+#panel-inventory,#panel-hotkey{--inv-slot:clamp(34px,11dvh,52px);position:absolute;z-index:32;left:50%;top:50%;transform:translate(-50%,-50%);width:min(960px,97vw);height:min(97dvh,640px);display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:18px;background:rgba(15,23,20,.94);color:#fff;box-shadow:0 0 0 100vmax rgba(0,0,0,.45),0 14px 40px rgba(0,0,0,.5);pointer-events:auto}
+.inv-judul{flex:none;display:flex;align-items:center;gap:10px;font-size:16px;font-weight:900}
 .inv-judul .judul-ikon{flex:none}
-#inv-status{flex:1;font-size:13px;font-weight:800;color:#fde047;text-align:center;min-height:18px}
-#btn-inv-tutup,#btn-hotkey-tutup{margin-left:auto;width:42px;height:42px;flex:none;border:none;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.inv-tab{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+#inv-status{flex:1;font-size:13.5px;font-weight:800;color:#fde047;text-align:center;min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#btn-inv-tutup,#btn-hotkey-tutup{margin-left:auto;width:40px;height:40px;flex:none;border:none;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.inv-tab{flex:none;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .inv-tab::-webkit-scrollbar{display:none}
-.inv-tab button{flex:none;min-height:42px;padding:9px 14px;border:2px solid rgba(255,255,255,.3);border-radius:11px;background:rgba(255,255,255,.12);color:#fff;font-size:14px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.inv-tab button{flex:none;min-height:40px;padding:8px 13px;border:2px solid rgba(255,255,255,.3);border-radius:11px;background:rgba(255,255,255,.12);color:#fff;font-size:14px;font-weight:900;cursor:pointer;touch-action:manipulation;white-space:nowrap}
 .inv-tab button.terpilih{background:#16a34a;border-color:#fff}
-#inv-cari{width:100%;min-height:44px;padding:10px 14px;border:2px solid rgba(255,255,255,.3);border-radius:11px;background:rgba(255,255,255,.94);color:#14532d;font-size:15px;outline:none}
+#inv-tengah{flex:1;min-height:0;display:flex;gap:12px}
+#inv-kiri{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+#inv-cari{flex:none;width:100%;min-height:42px;padding:9px 14px;border:2px solid rgba(255,255,255,.3);border-radius:11px;background:rgba(255,255,255,.94);color:#14532d;font-size:15px;outline:none}
 #inv-cari:focus{border-color:#22c55e}
-#inv-isi{flex:1;min-height:64px;overflow-y:auto;overscroll-behavior:contain;border-radius:12px;background:rgba(255,255,255,.07);padding:8px}
-#inv-katalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
-.inv-item{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 3px;border:2px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;touch-action:manipulation}
-.inv-item img{width:38px;height:38px;object-fit:contain;pointer-events:none;-webkit-user-drag:none;border-radius:6px}
-.inv-item span{font-size:10.5px;font-weight:800;line-height:1.15;text-align:center;max-height:24px;overflow:hidden}
-.inv-item.terangkat{border-color:#fde047;background:rgba(253,224,71,.25);transform:scale(1.04)}
+#inv-isi{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-radius:12px;background:rgba(255,255,255,.07);padding:7px;scrollbar-width:thin}
+#inv-katalog{display:grid;grid-template-columns:repeat(auto-fill,var(--inv-slot));grid-auto-rows:var(--inv-slot);gap:5px;justify-content:start}
+.inv-item{width:var(--inv-slot);height:var(--inv-slot);padding:2px;border:2px solid rgba(255,255,255,.22);border-radius:9px;background:rgba(0,0,0,.4);color:#fff;cursor:pointer;touch-action:manipulation}
+.inv-item img{width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;border-radius:6px;display:block}
+.inv-item.terangkat{border-color:#fde047;background:rgba(253,224,71,.3);box-shadow:0 0 0 2px #fde047 inset}
 .inv-petunjuk{grid-column:1/-1;font-size:14px;line-height:1.55;color:#e7f6ec;padding:8px}
 .inv-info{font-size:14.5px;line-height:1.55;color:#e7f6ec}
 .inv-info h3{font-size:16px;margin-bottom:8px;color:#fff}
 .inv-info ul{padding-left:20px;display:flex;flex-direction:column;gap:6px}
-#inv-bawah{display:flex;flex-direction:column;gap:4px}
+#inv-bawah{flex:none;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
 .inv-label{font-size:12px;font-weight:900;color:#bbf7d0;letter-spacing:.4px}
-#inv-tas,#inv-hotbar{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;max-width:560px;margin:0 auto;width:100%}
-.inv-slot{position:relative;aspect-ratio:1;max-height:46px;border:2px solid rgba(255,255,255,.35);border-radius:9px;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;touch-action:manipulation;padding:3px;display:flex;align-items:center;justify-content:center}
+#inv-tas,#inv-hotbar{display:grid;grid-template-columns:repeat(9,var(--inv-slot));grid-auto-rows:var(--inv-slot);gap:4px}
+.inv-slot{position:relative;width:var(--inv-slot);height:var(--inv-slot);border:2px solid rgba(255,255,255,.35);border-radius:9px;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;touch-action:manipulation;padding:2px;display:flex;align-items:center;justify-content:center}
 .inv-slot.terpilih{border-color:#fff;box-shadow:0 0 0 2px #fff inset}
 .inv-slot.terangkat{border-color:#fde047;background:rgba(253,224,71,.3);transform:scale(1.07)}
 #panel-hotkey{width:min(560px,96vw)}
@@ -327,21 +332,19 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .hotkey-baris button{min-width:118px;min-height:42px;padding:8px 12px;border:2px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:900;cursor:pointer;touch-action:manipulation}
 .hotkey-baris button.menunggu{background:#f59e0b;border-color:#fde047;color:#1c1410}
 #btn-hotkey-reset{min-height:48px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:16px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.inv-grup{display:flex;flex-direction:column;gap:4px}
 @media (orientation:landscape) and (max-height:500px){
-  #panel-inventory,#panel-hotkey{padding:9px;gap:6px;max-height:98dvh}
+  #panel-inventory,#panel-hotkey{padding:8px 10px;gap:6px;height:98dvh}
   .inv-judul{font-size:15px}
-  #btn-inv-tutup,#btn-hotkey-tutup{width:38px;height:38px}
+  #btn-inv-tutup,#btn-hotkey-tutup{width:36px;height:36px}
   .inv-tab button{min-height:38px;padding:7px 11px;font-size:13px}
-  #inv-cari{min-height:40px;padding:8px 12px}
-  .inv-slot{max-height:38px}
-  .inv-item img{width:32px;height:32px}
+  #inv-cari{min-height:38px;padding:7px 12px}
   .hotkey-baris{font-size:14px;padding:3px 8px}
   .hotkey-baris button{min-height:38px}
 }
-.inv-grup{display:flex;flex-direction:column;gap:4px}
-@media (orientation:landscape) and (max-height:500px){
-  #inv-isi{min-height:44px}
-  #inv-bawah{flex-direction:row;align-items:flex-end;gap:16px}
-  .inv-grup{flex:1;min-width:0}
-  .inv-slot{max-height:32px}
+/* Layar sempit/portrait: katalog di atas, tas+hotbar di bawahnya */
+@media (max-width:640px){
+  #panel-inventory{--inv-slot:clamp(30px,9.5vw,44px)}
+  #inv-tengah{flex-direction:column;gap:8px}
+  #inv-bawah{align-items:center}
 }
