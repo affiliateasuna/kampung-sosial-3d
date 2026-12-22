@@ -3,6 +3,39 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 22 Desember 2026, 13.15 WIB — Perbaikan tempelan Sayap Arutala Putih (screenshot Haru)
+- Masalah: dari screenshot HP Haru, pangkal sayap terlihat melayang
+  terpisah dari punggung saat terbang. Penyebabnya sayap menempel di
+  akar model, sedangkan torso ada di grupAtas yang berputar melawan
+  condong terbang (-0,24 rad) dan bergerak saat jongkok, jadi
+  punggung bergeser menjauhi pangkal sayap. Banking juga diterapkan
+  dua kali ke grup sayap sehingga miringnya berlipat saat berbelok.
+- Fitur dirubah: sayap sekarang menempel di grupAtas yang sama
+  dengan torso (karakter lokal dan pemain lain di multiplayer),
+  origin diturunkan ke antara tulang belikat setinggi bahu
+  (y 1,42 -> 1,30) dan digeser masuk ke permukaan punggung
+  (z -0,14 -> -0,10, skala 0,94 -> 0,90), banking ganda di grup
+  sayap dihapus. Model ditambah alas pangkal punggung: cangkang
+  melengkung membungkus punggung, tepinya masuk ke sisi torso,
+  permata diturunkan ke tengah punggung. Berkas 293 KB / 9 node.
+  Animasi natural (perisai, double jump, kepakan, meluncur,
+  banking, badan condong, kamera POV asli) dan layout kontrol
+  tidak diubah. Tidak ada fitur ditambah/dihapus.
+- Performa: bayangan sayap hanya dari 6 segmen bulu; alas pangkal
+  dan permata tidak lagi digambar ulang ke peta bayangan. Sayap
+  sendiri hanya ±4,7 ribu segitiga, jadi 31 FPS di screenshot Haru
+  lebih mungkin dari preset grafik/resolusi/bayangan scene secara
+  umum, bukan sayapnya; perbaikan FPS tidak diklaim tanpa bukti
+  di HP Haru.
+- Verifikasi: render tes 4 panel (perisai belakang/samping,
+  terbang condong+banking belakang/samping) karakter cowok dan
+  cewek dengan hierarki grup yang sama seperti game: pangkal rapat
+  di punggung tanpa celah di semua pose, ujung perisai dekat mata
+  kaki, kepala tidak tertutup. Di karakter cewek permata tertutup
+  rambut belakang panjang. Tampilan akhir dan FPS di HP Haru
+  belum terverifikasi; uji link ?v=202612221315, pakai sayap,
+  lompat dua kali, lihat dari belakang dan samping saat terbang.
+
 ## 22 Desember 2026, 12.58 WIB — Sayap Arutala Putih + terbang double jump (design disetujui Haru)
 - Fitur ditambah: item Sayap Arutala Putih bisa dipakai/dilepas
   dari menu ☰ (tersimpan di perangkat). Di darat sayap putih besar

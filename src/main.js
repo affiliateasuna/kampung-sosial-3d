@@ -1523,9 +1523,26 @@ function segarkanPeganganBot(bot, id) {
 // design Sculta natural yang disetujui Haru): pose dasar perisai,
 // morph target "terbang" pose terbuka, bulu digabung 6 segmen
 // (kiri/kanan x pangkal/tengah/ujung) agar kepakan bergelombang
-// pangkal ke ujung. Dimuat malas hanya saat ada yang memakai sayap,
-// jadi preset Ringan dan pemain tanpa sayap tidak terbebani.
-const SAYAP_FILE = 'assets/props/sayap-arutala-putih.glb?v=202612221300';
+// pangkal ke ujung, plus alas pangkal punggung yang
+// membungkus punggung. Dimuat malas hanya saat ada yang memakai
+// sayap, jadi preset Ringan dan pemain tanpa sayap tidak terbebani.
+//
+// Perbaikan tempelan (22 Des 2026, screenshot Haru: pangkal sayap
+// melayang terpisah dari punggung saat terbang): penyebabnya sayap
+// menempel di akar model, sedangkan torso ada di grupAtas yang
+// berputar melawan condong terbang (-0,24 rad) dan bergerak saat
+// jongkok, jadi punggung bergeser menjauhi pangkal sayap. Sekarang
+// sayap menempel di grupAtas yang sama dengan torso, origin
+// diturunkan ke tulang belikat dan digeser masuk ke permukaan
+// punggung, alas pangkal membungkus badan, dan banking tidak lagi
+// diterapkan dua kali ke grup sayap.
+const SAYAP_FILE = 'assets/props/sayap-arutala-putih.glb?v=202612221315';
+// Origin sayap di koordinat model: tengah punggung di antara tulang
+// belikat setinggi bahu (torso belakang z=-0,17, pangkal sayap masuk
+// sampai z=-0,10 agar rapat tanpa celah). Di grupAtas y dikurangi
+// PINGGUL_Y karena grup itu berporos di pinggul.
+const SAYAP_POSISI = { x: 0, y: 1.30, z: -0.10 };
+const SAYAP_SKALA = 0.90;
 let sayapTemplate = null;   // grup template hasil muat GLB
 let sayapMemuat = null;     // promise muat yang sedang berjalan
 let sayapLokal = null;      // record sayap karakter sendiri
@@ -1547,12 +1564,15 @@ function muatSayapTemplate() {
 function buatSayap() {
   if (!sayapTemplate) return null;
   const group = sayapTemplate.clone(true);
-  group.position.set(0, 1.42, -0.14); // tengah punggung setinggi bahu
-  group.scale.setScalar(0.94);
+  group.position.set(SAYAP_POSISI.x, SAYAP_POSISI.y, SAYAP_POSISI.z);
+  group.scale.setScalar(SAYAP_SKALA);
   const segmen = [];
   group.traverse(o => {
     if (!o.isMesh) return;
-    o.castShadow = true;
+    // Bayangan hanya dari segmen bulu; alas pangkal/permata menempel
+    // di badan, bayangannya tidak terlihat dan hanya menambah beban
+    // gambar ulang peta bayangan tiap frame.
+    o.castShadow = /^sayap_(kiri|kanan)_seg\d$/.test(o.name);
     o.userData.sayapPov = true; // ujung sayap boleh terlihat di tepi POV
     o.userData.matAsli = o.material;
     const cocok = /^sayap_(kiri|kanan)_seg(\d)$/.exec(o.name);
@@ -1582,8 +1602,11 @@ function animasiSayap(sayap, { buka, fase, amp, bank, goyang, t }) {
     s.mesh.rotation.x = -Math.cos(fase - s.seg * 0.85) * 0.10 * amp;
     s.mesh.rotation.y = s.sisi * Math.sin(fase - s.seg * 0.85) * 0.05 * amp;
   }
-  // Pose perisai ikut napas/langkah; terbang ikut banking badan.
-  sayap.group.rotation.z = bank + goyang;
+  // Pose perisai ikut napas/langkah. Banking TIDAK diterapkan lagi
+  // di sini: badan (model) sudah miring banking dan sayap menempel
+  // di grupAtas torso, menerapkannya lagi membuat sayap miring dua
+  // kali lipat dan pangkalnya lepas dari punggung saat berbelok.
+  sayap.group.rotation.z = goyang;
   sayap.group.rotation.x = Math.sin(t * 1.9) * 0.018 * (1 - bukaHalus)
     - bukaHalus * 0.06;
   const permata = sayap.group.userData.permata;
@@ -1593,14 +1616,25 @@ function animasiSayap(sayap, { buka, fase, amp, bank, goyang, t }) {
     permata.scale.setScalar(denyut);
   }
 }
+// Tempelkan sayap ke grupAtas (grup torso) karakter, bukan akar
+// model: torso berputar melawan condong terbang dan bergerak saat
+// jongkok di grup itu, jadi sayap harus ikut grup yang sama agar
+// pangkalnya selalu rapat di punggung di semua pose. Posisi y
+// disesuaikan poros pinggul grupAtas.
+function pasangSayapKe(sayap, grupAtasKarakter, modelKarakter) {
+  if (!sayap) return;
+  const induk = grupAtasKarakter || modelKarakter;
+  if (!induk) return;
+  sayap.group.position.set(SAYAP_POSISI.x,
+    SAYAP_POSISI.y - (grupAtasKarakter ? PINGGUL_Y : 0), SAYAP_POSISI.z);
+  if (sayap.group.parent !== induk) induk.add(sayap.group);
+}
 async function pasangSayapLokal() {
   if (!sayapDipakai || !model) return;
   await muatSayapTemplate();
   if (!sayapDipakai || !model) return;
   if (!sayapLokal) sayapLokal = buatSayap();
-  if (sayapLokal && sayapLokal.group.parent !== model) {
-    model.add(sayapLokal.group);
-  }
+  pasangSayapKe(sayapLokal, grupAtas, model);
 }
 const btnSayap = document.getElementById('btn-sayap');
 function segarkanTombolSayap() {
@@ -3980,9 +4014,9 @@ async function pasangSayapRemote(remote) {
   await muatSayapTemplate();
   if (remote.dihapus || !remote.model || !remote.butuhSayap) return;
   if (!remote.sayap) remote.sayap = buatSayap();
-  if (remote.sayap && remote.sayap.group.parent !== remote.model) {
-    remote.model.add(remote.sayap.group);
-  }
+  // Sama seperti lokal: menempel di grupAtas torso pemain lain agar
+  // pangkalnya rapat saat ia condong terbang/banking/jongkok.
+  pasangSayapKe(remote.sayap, remote.grupAtas, remote.model);
 }
 function mpHapusRemote(uid, umumkan) {
   const remote = mpRemote.get(uid);

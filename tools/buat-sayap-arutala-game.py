@@ -12,8 +12,12 @@ ganti model kasar, dan jauh lebih ringan dari GLB Sculta mentah
 (86 node / ~14 ribu segitiga / ~465 KB per pose).
 
 Bulu digabung per sisi x segmen (pangkal/tengah/ujung) = 6 mesh sayap
-+ permata + cincin, agar kepakan bisa bergelombang pangkal ke ujung
-lewat rotasi segmen di main.js. Warna bulu memakai vertex color.
++ alas pangkal punggung + permata + cincin, agar
+kepakan bisa bergelombang pangkal ke ujung lewat rotasi segmen di
+main.js. Warna bulu memakai vertex color. Alas pangkal
+bahu (22 Des 2026, perbaikan tempelan) membungkus punggung dan
+menutup sambungan pangkal sayap agar terlihat tumbuh dari punggung,
+bukan melayang di belakang bahu.
 
 Sumbu keluaran GLB (Y-up): X bentang sayap, Y atas, Z depan karakter
 (sayap di belakang = Z negatif). Origin tengah punggung setinggi bahu.
@@ -407,11 +411,41 @@ def tulis_glb(segmen):
         d = segmen[nama]
         tambah_mesh(nama, d["pos"], d["indeks"], 0,
                     morph=d["morph"], warna=d["warna"], pivot=d["pivot"])
-    # Permata + cincin di tengah punggung (pose perisai z=0.06, terbang 0.02
-    # di sumbu generator; GLB z = -y, y permata 0.15 -> z=-0.15).
-    pos, idx = bola(0.045, (0, 0.05, -0.15), (0.85, 1.30, 0.55))
+    # Alas pangkal punggung: cangkang melengkung membungkus punggung.
+    # Tengahnya menonjol ke belakang (z=-0,17), tepinya melengkung ke
+    # depan masuk ke sisi torso (z=-0,01 di x=+-0,30), jadi tidak ada
+    # celah visual antara sayap dan badan dari belakang/samping/atas.
+    # Statis di kedua pose: pangkal selalu menempel, yang bergerak
+    # hanya segmen bulu di luarnya.
+    pos, warna, idx = [], [], []
+    baris, kolom = 9, 9
+    for r in range(baris):
+        u = r / (baris - 1)               # 0 atas (bahu) -> 1 bawah
+        y = 0.04 - 0.64 * u ** 1.05
+        hw = 0.27 * (0.82 + 0.18 * math.sin(math.pi * min(u * 1.3, 1.0))) \
+            * (1 - 0.45 * u ** 2)
+        for c in range(kolom):
+            v = c / (kolom - 1) * 2 - 1   # -1 kiri -> 1 kanan
+            x = v * hw
+            z = -0.17 + 0.16 * abs(v) ** 2.2 \
+                + 0.03 * math.sin(math.pi * u) * (1 - v * v) \
+                - 0.02 * u ** 2
+            pos.append((x, y, z))
+            warna.append(shade(PUTIH["alas"], 1.00 - 0.12 * u
+                               - 0.05 * abs(v)))
+    for r in range(baris - 1):
+        for c in range(kolom - 1):
+            a = r * kolom + c
+            b, d, e = a + 1, a + kolom, a + kolom + 1
+            idx += [a, d, b, b, d, e]
+    tambah_mesh("pangkal_punggung", pos, idx, 0, warna=warna)
+    # (Gundukan bahu ellipsoid pernah dicoba lalu dicopot: dari
+    # belakang terlihat seperti dua bola, alas pangkal saja cukup.)
+    # Permata + cincin di tengah punggung, menonjol dari alas pangkal
+    # (z=-0,20, di belakang permukaan alas z=-0,17) agar tetap terlihat.
+    pos, idx = bola(0.045, (0, -0.16, -0.20), (0.85, 1.30, 0.55))
     tambah_mesh("rangka_tengah_permata", pos, idx, 1)
-    pos, idx = torus(0.060, 0.012, (0, 0.05, -0.145))
+    pos, idx = torus(0.060, 0.012, (0, -0.16, -0.195))
     tambah_mesh("rangka_tengah_cincin_emas", pos, idx, 2)
 
     gltf = {
