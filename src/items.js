@@ -1,7 +1,7 @@
 // Katalog item Kampung Sosial 3D (21 Des 2026).
 // Data-driven: satu definisi per item. Tekstur/ikon dibuat prosedural
 // dari pola + palet warna di main.js dan di-cache saat pertama dipakai,
-// jadi 500 item tidak berarti 500 gambar besar dimuat di awal.
+// jadi 505 item tidak berarti 505 gambar besar dimuat di awal.
 // Semua nama/tekstur buatan sendiri, bukan aset Minecraft.
 
 export const KATEGORI = [
@@ -59,7 +59,8 @@ function tambah(id, nama, kategori, opsi = {}) {
     bahan: opsi.bahan || 'batu',
     transparan: !!opsi.transparan,
     cahaya: opsi.cahaya || 0,
-    alat: opsi.alat || null,          // 'flint' | 'beliung' | 'kapak' | ...
+    alat: opsi.alat || null,          // 'flint' | 'beliung' | 'kapak' | 'senjata' | ...
+    senjata: opsi.senjata || null,    // id statistik senjata di main.js
     kecepatan: opsi.kecepatan || 1,   // pengali kecepatan hancur alat
     blok: !opsi.alat                  // alat dipakai, bukan dipasang
   });
@@ -370,6 +371,22 @@ for (const [jenis, namaJenis] of JENIS_ALAT) {
     tambah(`${jenis}-${slug}`, `${namaJenis} ${namaBahan}`, 'alat',
       { pola: jenis, warna: hex, alat: jenis, kecepatan, bahan: 'kayu' });
   }
+}
+
+// ---------- Senjata tembak (22 Des 2026, permintaan Haru) ----------
+// Pistol, SMG, rifle, shotgun, sniper. Statistik damage/recoil/
+// magasin ada di SENJATA pada main.js. Ditambah di AKHIR katalog
+// agar indeks item lama yang dikirim multiplayer tidak bergeser.
+// Katalog sekarang 505 item: 469 blok + 36 alat (termasuk 5 senjata).
+for (const [id, nama, warna, warna2] of [
+  ['pistol', 'Pistol', '#3a3f47', '#8a6a42'],
+  ['smg', 'SMG', '#2f3a3a', '#5aa7d6'],
+  ['rifle', 'Rifle', '#37402e', '#b08a4f'],
+  ['shotgun', 'Shotgun', '#4a3428', '#a83226'],
+  ['sniper', 'Sniper', '#2c3038', '#5ee8d8']
+]) {
+  tambah(id, nama, 'alat',
+    { pola: 'senjata', warna, warna2, alat: 'senjata', senjata: id, bahan: 'batu' });
 }
 
 export const ITEM_CATALOG = items;

@@ -349,3 +349,50 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
   #inv-tengah{flex-direction:column;gap:8px}
   #inv-bawah{align-items:center}
 }
+
+/* ===== Senjata tembak + health (22 Des 2026) ===== */
+/* Tombol tembak besar transparan di kanan, di atas tombol lompat,
+   mengikuti cluster aksi yang ada tanpa menutupi hotbar. Hanya
+   tampil saat senjata dipilih. Tombol Scope sniper di tepi kanan
+   tengah agar tidak bertabrakan dengan cluster lompat/punch/jongkok. */
+#btn-tembak{position:absolute;z-index:21;right:calc(14px + var(--safe-r));bottom:calc(clamp(82px,26vmin,112px) + 34px + var(--safe-b));width:clamp(78px,24vmin,104px);height:clamp(78px,24vmin,104px);border:2px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(185,28,28,.5);color:#fff;cursor:pointer;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;padding:0}
+#btn-tembak .ikon-aksi{width:72%;height:72%}
+#btn-tembak:active,#btn-tembak.aktif{background:rgba(220,38,38,.72);transform:scale(.93)}
+#btn-bidik{position:absolute;z-index:21;right:calc(14px + var(--safe-r));top:36%;width:64px;height:64px;border:2px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(0,0,0,.42);color:#fff;cursor:pointer;pointer-events:auto;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;font-size:11px;font-weight:900}
+#btn-bidik .ikon-aksi{width:34px;height:34px}
+#btn-bidik.aktif{background:rgba(8,145,178,.75);outline:3px solid rgba(255,255,255,.9)}
+/* Health + amunisi di atas hotbar tengah */
+#hud-status{position:absolute;z-index:24;left:50%;bottom:calc(clamp(38px,11vmin,52px) + 24px + var(--safe-b));transform:translateX(-50%);display:flex;align-items:center;gap:10px;pointer-events:none}
+#hud-health-wrap{display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.35);border-radius:99px;padding:6px 12px;color:#fff;font-weight:900;font-size:14px}
+#hud-health-bar{width:clamp(110px,24vw,190px);height:13px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+#hud-health-isi{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#4ade80);transition:width .18s ease}
+#hud-health-isi.rendah{background:linear-gradient(90deg,#dc2626,#f97316)}
+#hud-health-angka{min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+#hud-ammo{pointer-events:auto;touch-action:manipulation;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#fff;border-radius:99px;padding:7px 14px;font-size:15px;font-weight:900;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hud-ammo:active{transform:scale(.95)}
+#hud-ammo.reload{color:#fde047}
+/* Hitmarker X di tengah layar */
+#hitmarker{position:absolute;z-index:26;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%) rotate(45deg);pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
+#hitmarker::before,#hitmarker::after{content:"";position:absolute;background:#fff;border-radius:2px}
+#hitmarker::before{left:50%;top:0;width:3px;height:100%;transform:translateX(-50%)}
+#hitmarker::after{top:50%;left:0;height:3px;width:100%;transform:translateY(-50%)}
+#hitmarker.kena-kepala::before,#hitmarker.kena-kepala::after{background:#fde047}
+#hitmarker.mati::before,#hitmarker.mati::after{background:#ef4444}
+/* Indikator arah kena tembakan + kilatan merah tepi layar */
+#indikator-kena{position:absolute;z-index:25;left:50%;top:50%;width:150px;height:150px;transform:translate(-50%,-50%);border-radius:50%;border:7px solid transparent;border-top-color:rgba(239,68,68,.95);pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+#overlay-kena{position:absolute;inset:0;z-index:18;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(185,28,28,.55) 100%)}
+/* Scope sniper */
+#overlay-scope{position:absolute;inset:0;z-index:19;pointer-events:none;background:radial-gradient(circle at center,transparent 31vmin,rgba(0,0,0,.88) 32.5vmin)}
+.scope-garis{position:absolute;background:rgba(0,0,0,.75)}
+.scope-vertikal{left:50%;top:50%;width:2px;height:62vmin;transform:translate(-50%,-50%)}
+.scope-horizontal{left:50%;top:50%;height:2px;width:62vmin;transform:translate(-50%,-50%)}
+/* Layar mati */
+#overlay-mati{position:absolute;inset:0;z-index:34;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at center,rgba(69,10,10,.45),rgba(0,0,0,.78));color:#fff;text-align:center}
+#overlay-mati-judul{font-size:42px;font-weight:900;letter-spacing:1px;text-shadow:0 3px 10px rgba(0,0,0,.8)}
+#overlay-mati-sub{font-size:17px;font-weight:700;color:#fecaca}
+/* Angka damage melayang + health bar di atas NPC/pemain lain */
+.angka-damage{position:absolute;z-index:24;left:0;top:0;will-change:transform;transform:translate3d(-200px,-200px,0) translate(-50%,-100%);color:#fff;font-size:19px;font-weight:900;text-shadow:0 2px 3px rgba(0,0,0,.85);pointer-events:none}
+.angka-damage.kepala{color:#fde047;font-size:23px}
+.bar-health-kepala{position:absolute;z-index:23;left:0;top:0;will-change:transform;transform:translate3d(-200px,-200px,0) translate(-50%,-100%);width:64px;height:8px;border-radius:99px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.6);overflow:hidden;pointer-events:none}
+.bar-health-kepala>div{height:100%;background:#4ade80;border-radius:99px}
+.bar-health-kepala>div.rendah{background:#ef4444}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI, tabrakUntuk } from './items.js?v=202612212215';
+import { ITEM_CATALOG, ITEM_BY_ID, KATEGORI, tabrakUntuk } from './items.js?v=202612221426';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import {
@@ -272,7 +272,7 @@ for (const [x, z, sx, sz] of [
 }
 
 // ---------- Blok tes: bisa dipasang dan dihancurkan ----------
-// 500 item basic (src/items.js): 469 blok yang bisa dipasang +
+// 505 item basic (src/items.js): 469 blok yang bisa dipasang +
 // 31 alat yang dipakai (flint and steel + beliung/kapak/sekop/
 // pedang/cangkul 6 bahan). BLOCK_TYPES hanya berisi blok.
 const BLOCK_TYPES = {};
@@ -311,11 +311,16 @@ const itemAktifFlint = () => itemAktifId() === 'flint';
 // alat mempercepat sesuai bahannya. Flint khusus menyalakan api.
 const bisaPukul = () => {
   const def = defAktif();
-  return !def || (def.alat && def.id !== 'flint');
+  return !def || (def.alat && def.id !== 'flint' && !def.senjata);
 };
 const kecepatanPukul = () => {
   const def = defAktif();
-  return def && def.alat && def.id !== 'flint' ? def.kecepatan : 1;
+  return def && def.alat && def.id !== 'flint' && !def.senjata
+    ? def.kecepatan : 1;
+};
+const senjataAktifId = () => {
+  const def = defAktif();
+  return def && def.senjata ? def.senjata : null;
 };
 const blocks = new Map();       // kunci "x,y,z" -> mesh blok
 // Multiplayer ramping (21 Des 2026): keadaan awal di sini agar hook
@@ -342,7 +347,7 @@ const raycaster = new THREE.Raycaster();
 // memakai tekstur "luar" bertepi. Tekstur dibuat deterministik (seed)
 // agar pola antar blok konsisten.
 
-// ---------- Pelukis pola prosedural untuk 500 item ----------
+// ---------- Pelukis pola prosedural untuk 505 item ----------
 // Satu pelukis untuk tekstur blok di dunia dan ikon di panel/hotbar,
 // berdasarkan pola + palet warna definisi item. Deterministik per id.
 function gelapTerang(hex, faktor) {
@@ -569,6 +574,56 @@ function gambarAlat(g, def, S = 64) {
     }
     return;
   }
+  if (def.senjata) {
+    // Siluet senjata tampak samping, gambar sendiri per jenis.
+    const badan = def.warna, aksen = def.warna2 || '#8a6a42';
+    g.fillStyle = badan; g.strokeStyle = badan; g.lineCap = 'round';
+    const kotak = (x, y, w, h, warna = badan) => {
+      g.fillStyle = warna; g.fillRect(x * u, y * u, w * u, h * u);
+    };
+    if (def.senjata === 'pistol') {
+      kotak(14, 24, 34, 9); kotak(44, 27, 8, 5);
+      g.save(); g.translate(22 * u, 32 * u); g.rotate(0.28);
+      kotak(-4, 0, 9, 20, aksen); g.restore();
+      kotak(30, 33, 7, 8);
+    } else if (def.senjata === 'smg') {
+      kotak(10, 26, 36, 10); kotak(46, 29, 12, 5);
+      kotak(16, 20, 8, 7); // bidikan belakang
+      g.save(); g.translate(34 * u, 36 * u); g.rotate(0.12);
+      kotak(-3.5, 0, 7, 17); g.restore(); // magasin lurus
+      g.save(); g.translate(18 * u, 36 * u); g.rotate(0.3);
+      kotak(-4, 0, 8, 14, aksen); g.restore();
+      kotak(40, 36, 12, 5, aksen);
+    } else if (def.senjata === 'rifle') {
+      kotak(6, 27, 38, 9); kotak(44, 30, 16, 4);
+      kotak(24, 20, 12, 6); // carry handle / bidikan
+      g.save(); g.translate(30 * u, 36 * u); g.rotate(0.22);
+      kotak(-3.5, 0, 7, 16); g.restore(); // magasin melengkung
+      g.save(); g.translate(14 * u, 36 * u); g.rotate(0.32);
+      kotak(-4, 0, 8, 14, aksen); g.restore();
+      kotak(2, 29, 8, 7, aksen); // popor
+      kotak(40, 35, 14, 5, aksen); // handguard
+    } else if (def.senjata === 'shotgun') {
+      kotak(8, 27, 34, 9); kotak(42, 28, 18, 6);
+      kotak(42, 36, 13, 5, aksen); // pompa kayu
+      g.save(); g.translate(16 * u, 36 * u); g.rotate(0.3);
+      kotak(-4, 0, 8, 15, aksen); g.restore();
+      kotak(2, 29, 9, 8, aksen);
+    } else { // sniper
+      kotak(8, 28, 32, 8); kotak(40, 30, 20, 3.5);
+      kotak(20, 19, 16, 6); // scope
+      kotak(25, 25, 3, 4); kotak(31, 25, 3, 4);
+      g.save(); g.translate(28 * u, 36 * u); g.rotate(0.15);
+      kotak(-3.5, 0, 7, 12); g.restore();
+      g.save(); g.translate(14 * u, 36 * u); g.rotate(0.3);
+      kotak(-4, 0, 8, 14, aksen); g.restore();
+      kotak(1, 27, 10, 10, aksen); // popor besar
+      g.strokeStyle = badan; g.lineWidth = 3.5 * u;
+      g.beginPath(); g.moveTo(48 * u, 34 * u); g.lineTo(44 * u, 46 * u);
+      g.moveTo(48 * u, 34 * u); g.lineTo(53 * u, 46 * u); g.stroke(); // bipod
+    }
+    return;
+  }
   g.strokeStyle = '#8a6a42'; g.lineWidth = 7*u;
   g.beginPath(); g.moveTo(18*u, 54*u); g.lineTo(42*u, 30*u); g.stroke();
   g.strokeStyle = def.warna; g.fillStyle = def.warna; g.lineWidth = 8*u;
@@ -689,7 +744,7 @@ function teksturBlok(jenis, mode, varian = 0) {
   return tex;
 }
 // Material dibuat malas (lazy) per jenis blok yang benar-benar
-// dipasang dan di-cache: 500 item tidak membuat ribuan tekstur di awal.
+// dipasang dan di-cache: 505 item tidak membuat ribuan tekstur di awal.
 const blockMaterials = {};
 function bahanBlok(jenis, mode, v = 0) {
   blockMaterials[jenis] ??= {};
@@ -1434,7 +1489,103 @@ async function loadCharacter(kind) {
 // kosong tangan kosong. Ikut ayunan punch/pasang yang sudah ada,
 // terlihat di orang ketiga, bayangan POV, dan POV (lenganPov).
 const bahanGagang = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.9 });
+// Model senjata prosedural low-poly buatan sendiri (22 Des 2026):
+// laras menghadap +Z, gagang ke -Y. Grup diputar x=+1,32 agar
+// laras lurus ke depan saat lengan kanan terangkat membidik
+// (rotasi lengan -1,32). userData.muzzle = titik ujung laras
+// untuk muzzle flash + awal tracer.
+function buatBentukSenjata(def) {
+  const g = new THREE.Group();
+  const badan = new THREE.MeshStandardMaterial({
+    color: parseInt(def.warna.slice(1), 16), roughness: 0.42, metalness: 0.55 });
+  const aksen = new THREE.MeshStandardMaterial({
+    color: parseInt((def.warna2 || '#8a6a42').slice(1), 16),
+    roughness: 0.65, metalness: 0.25 });
+  const hitam = new THREE.MeshStandardMaterial({
+    color: 0x1d2026, roughness: 0.5, metalness: 0.5 });
+  const silinder = (r, panjang, x, y, z, bahan) => {
+    const m = new THREE.Mesh(
+      new THREE.CylinderGeometry(r, r, panjang, 10), bahan);
+    m.rotation.x = Math.PI / 2; // sumbu silinder jadi Z
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const gagang = (x, y, z, bahan = aksen) => {
+    const m = bagianBlok(g, 0.055, 0.17, 0.075, x, y, z, bahan);
+    m.rotation.x = 0.32; // miring ke belakang seperti grip pistol
+    return m;
+  };
+  let muzzleZ = 0.3, muzzleY = 0.05;
+  if (def.senjata === 'pistol') {
+    bagianBlok(g, 0.055, 0.085, 0.34, 0, 0.055, 0.08, badan); // slide
+    bagianBlok(g, 0.05, 0.05, 0.3, 0, 0.0, 0.06, hitam); // rangka bawah
+    silinder(0.021, 0.07, 0, 0.055, 0.28, hitam); // ujung laras
+    bagianBlok(g, 0.014, 0.035, 0.02, 0, 0.115, 0.22, hitam); // bidikan depan
+    gagang(0, -0.09, -0.05);
+    muzzleZ = 0.33; muzzleY = 0.055;
+  } else if (def.senjata === 'smg') {
+    bagianBlok(g, 0.065, 0.11, 0.42, 0, 0.04, 0.02, badan); // receiver
+    silinder(0.024, 0.2, 0, 0.055, 0.32, hitam); // laras + peredam
+    bagianBlok(g, 0.075, 0.085, 0.16, 0, 0.03, 0.2, aksen); // handguard
+    const mag = bagianBlok(g, 0.045, 0.24, 0.07, 0, -0.13, 0.1, hitam);
+    mag.rotation.x = 0.1;
+    gagang(0, -0.1, -0.12);
+    bagianBlok(g, 0.05, 0.07, 0.16, 0, 0.03, -0.26, hitam); // popor lipat
+    bagianBlok(g, 0.016, 0.05, 0.03, 0, 0.12, 0.16, hitam); // bidikan
+    muzzleZ = 0.44; muzzleY = 0.055;
+  } else if (def.senjata === 'rifle') {
+    bagianBlok(g, 0.065, 0.115, 0.4, 0, 0.04, -0.02, badan);
+    silinder(0.02, 0.34, 0, 0.06, 0.36, hitam); // laras panjang
+    bagianBlok(g, 0.08, 0.09, 0.24, 0, 0.035, 0.22, aksen); // handguard
+    bagianBlok(g, 0.03, 0.045, 0.2, 0, 0.12, 0.02, hitam); // rel atas
+    const mag = bagianBlok(g, 0.045, 0.23, 0.075, 0, -0.12, 0.06, hitam);
+    mag.rotation.x = 0.24; // magasin melengkung
+    gagang(0, -0.1, -0.16);
+    const popor = bagianBlok(g, 0.055, 0.11, 0.24, 0, 0.01, -0.32, aksen);
+    popor.rotation.x = -0.08;
+    muzzleZ = 0.55; muzzleY = 0.06;
+  } else if (def.senjata === 'shotgun') {
+    bagianBlok(g, 0.07, 0.115, 0.34, 0, 0.04, -0.04, badan); // receiver
+    silinder(0.032, 0.44, 0, 0.065, 0.32, hitam); // laras besar
+    silinder(0.024, 0.4, 0, 0.005, 0.3, badan); // tabung magasin
+    bagianBlok(g, 0.085, 0.075, 0.18, 0, -0.005, 0.3, aksen); // pompa kayu
+    gagang(0, -0.1, -0.16);
+    const popor = bagianBlok(g, 0.06, 0.13, 0.26, 0, 0.0, -0.33, aksen);
+    popor.rotation.x = -0.1;
+    bagianBlok(g, 0.016, 0.03, 0.02, 0, 0.11, 0.48, hitam);
+    muzzleZ = 0.56; muzzleY = 0.065;
+  } else { // sniper
+    bagianBlok(g, 0.065, 0.11, 0.42, 0, 0.04, -0.04, badan);
+    silinder(0.019, 0.5, 0, 0.065, 0.42, hitam); // laras sangat panjang
+    silinder(0.03, 0.09, 0, 0.065, 0.68, hitam); // muzzle brake
+    silinder(0.035, 0.24, 0, 0.165, 0.02, hitam); // scope
+    silinder(0.042, 0.05, 0, 0.165, 0.15, hitam); // lensa depan scope
+    bagianBlok(g, 0.03, 0.05, 0.03, 0, 0.11, 0.09, hitam);
+    bagianBlok(g, 0.03, 0.05, 0.03, 0, 0.11, -0.05, hitam);
+    const mag = bagianBlok(g, 0.045, 0.16, 0.07, 0, -0.09, 0.02, hitam);
+    mag.rotation.x = 0.12;
+    gagang(0, -0.1, -0.18);
+    const popor = bagianBlok(g, 0.06, 0.15, 0.3, 0, 0.005, -0.36, aksen);
+    popor.rotation.x = -0.06;
+    // Bipod dua kaki di depan
+    for (const sisi of [-1, 1]) {
+      const kaki = bagianBlok(g, 0.02, 0.2, 0.02, sisi * 0.055, -0.1, 0.42, hitam);
+      kaki.rotation.z = sisi * 0.42;
+    }
+    muzzleZ = 0.74; muzzleY = 0.065;
+  }
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0, muzzleY, muzzleZ);
+  g.add(muzzle);
+  g.userData.muzzle = muzzle;
+  g.userData.senjata = def.senjata;
+  g.rotation.x = 1.32;
+  g.position.set(0, 0.02, 0.03);
+  return g;
+}
 function buatBentukAlat(def) {
+  if (def.senjata) return buatBentukSenjata(def);
   const g = new THREE.Group();
   const bahan = new THREE.MeshStandardMaterial({
     color: parseInt(def.warna.slice(1), 16), roughness: 0.45, metalness: 0.35 });
@@ -1487,7 +1638,7 @@ function buatPegangan(id) {
     isi.position.y = 0.04;
   } else {
     isi = buatBentukAlat(def);
-    isi.scale.setScalar(0.85);
+    isi.scale.setScalar(def.senjata ? 0.95 : 0.85);
   }
   isi.traverse(o => {
     if (o.isMesh) {
@@ -1667,6 +1818,727 @@ if (btnSayap) {
   segarkanTombolSayap();
 }
 
+// ---------- Senjata tembak + health + recoil (22 Des 2026) ----------
+// Permintaan Haru: pistol, SMG, rifle, shotgun, sniper, tombol
+// tembak, health, damage sesuai senjata, dan recoil jangan lupa.
+// Senjata diambil dari katalog tab Alat ke hotbar. Cadangan peluru
+// tak terbatas biar santai, tetapi magasin + reload tetap ada.
+// Health pemain/NPC 100, headshot x1,8, damage menurun sesudah
+// jarak efektif, regen sesudah 6 detik tidak kena, mati respawn
+// di spawn dengan kebal 3 detik. Multiplayer: senjata di tangan
+// dan bit tembak/mati + HP lewat presence, damage antar pemain
+// lewat chat ter-encode @dmg (rules Firestore yang ada tidak
+// berubah); client-authoritative, jadi jujur saja ini untuk main
+// santai bareng teman, bukan anti-cheat.
+const SENJATA = {
+  pistol: { nama: 'Pistol', damage: 18, jeda: 0.20, otomatis: false,
+    magasin: 12, reload: 1.1, jarak: 70, efektif: 30, sebar: 0.007,
+    recoil: 0.014, recoilSamping: 0.004, kick: 0.55, peluru: 1,
+    suara: { dur: 0.13, filter: 3200, gain: 0.5, thump: 150 } },
+  smg: { nama: 'SMG', damage: 9, jeda: 0.083, otomatis: true,
+    magasin: 32, reload: 1.6, jarak: 50, efektif: 22, sebar: 0.021,
+    recoil: 0.009, recoilSamping: 0.006, kick: 0.4, peluru: 1,
+    suara: { dur: 0.09, filter: 3800, gain: 0.42, thump: 180 } },
+  rifle: { nama: 'Rifle', damage: 16, jeda: 0.125, otomatis: true,
+    magasin: 30, reload: 1.8, jarak: 95, efektif: 55, sebar: 0.009,
+    recoil: 0.017, recoilSamping: 0.005, kick: 0.7, peluru: 1,
+    suara: { dur: 0.16, filter: 2600, gain: 0.58, thump: 120 } },
+  shotgun: { nama: 'Shotgun', damage: 9, jeda: 0.9, otomatis: false,
+    magasin: 6, reload: 2.3, jarak: 34, efektif: 12, sebar: 0.05,
+    recoil: 0.055, recoilSamping: 0.01, kick: 1.6, peluru: 8,
+    suara: { dur: 0.3, filter: 1500, gain: 0.8, thump: 75 } },
+  sniper: { nama: 'Sniper', damage: 90, jeda: 1.8, otomatis: false,
+    magasin: 5, reload: 2.6, jarak: 170, efektif: 120, sebar: 0.02,
+    sebarScope: 0.0006, recoil: 0.10, recoilSamping: 0.008, kick: 2.2,
+    peluru: 1, suara: { dur: 0.5, filter: 2100, gain: 0.85, thump: 60 } }
+};
+const HP_MAKS = 100;
+let hpPlayer = HP_MAKS;
+let playerMati = false;
+let kebalSampai = 0;          // performance.now() batas kebal spawn
+let terakhirKena = -99999;    // performance.now() terakhir kena damage
+let triggerTembak = false;    // tombol tembak / klik / F ditahan
+let tembakTepi = false;       // baru ditekan (untuk senjata semi)
+let bidikDitahan = false;     // klik kanan / Q ditahan
+let scopeAktif = false;       // toggle Scope sniper di HP
+let cooldownTembak = 0;
+let reloadSisa = 0;           // >0 sedang reload
+let reloadSenjataId = null;
+let terakhirTembak = -99999;
+let recoilPitch = 0;          // sentakan kamera naik sementara (rad)
+let recoilYaw = 0;            // sentakan kamera menyamping sementara
+let bloomTembak = 0;          // sebaran membesar saat tembak otomatis lama
+let kickSenjata = 0;          // sentakan visual senjata di tangan 0..~2
+let aimBlend = 0;             // pose membidik lengan 0..1
+const ammoSenjata = {};
+for (const [id, s] of Object.entries(SENJATA)) ammoSenjata[id] = s.magasin;
+const bidikAktif = () => !!senjataAktifId() && (bidikDitahan || scopeAktif);
+const btnTembak = document.getElementById('btn-tembak');
+const btnBidik = document.getElementById('btn-bidik');
+const hudStatus = document.getElementById('hud-status');
+const hudHealthIsi = document.getElementById('hud-health-isi');
+const hudHealthAngka = document.getElementById('hud-health-angka');
+const hudAmmo = document.getElementById('hud-ammo');
+const hitmarkerEl = document.getElementById('hitmarker');
+const indikatorKenaEl = document.getElementById('indikator-kena');
+const overlayKenaEl = document.getElementById('overlay-kena');
+const overlayScopeEl = document.getElementById('overlay-scope');
+const overlayMatiEl = document.getElementById('overlay-mati');
+let hitmarkerSisa = 0, indikatorKenaSisa = 0, overlayKenaKuat = 0;
+
+function segarkanHudHealth() {
+  const persen = Math.max(0, Math.min(100, hpPlayer));
+  if (hudHealthIsi) {
+    hudHealthIsi.style.width = persen + '%';
+    hudHealthIsi.classList.toggle('rendah', persen <= 30);
+  }
+  if (hudHealthAngka) hudHealthAngka.textContent = String(Math.ceil(persen));
+}
+function segarkanHudSenjata() {
+  const id = senjataAktifId();
+  // Dipanggil juga oleh pilihSlot(0) sebelum `started` dideklarasikan,
+  // jadi status mulai dibaca dari HUD health yang tampil saat start().
+  const sudahMulai = hudStatus && !hudStatus.classList.contains('hidden');
+  if (btnTembak) {
+    btnTembak.classList.toggle('hidden', !(sudahMulai && id));
+    btnTembak.style.display = sudahMulai && id ? 'flex' : '';
+  }
+  if (btnBidik) {
+    const tampil = sudahMulai && id === 'sniper';
+    btnBidik.classList.toggle('hidden', !tampil);
+    btnBidik.style.display = tampil ? 'flex' : '';
+    btnBidik.classList.toggle('aktif', scopeAktif);
+    btnBidik.setAttribute('aria-pressed', String(scopeAktif));
+  }
+  if (id !== 'sniper' && scopeAktif) scopeAktif = false;
+  if (hudAmmo) {
+    hudAmmo.classList.toggle('hidden', !id);
+    if (id) {
+      const s = SENJATA[id];
+      hudAmmo.textContent = reloadSisa > 0 && reloadSenjataId === id
+        ? `${s.nama} — reload…`
+        : `${s.nama}  ${ammoSenjata[id]} / ${s.magasin}  ∞`;
+      hudAmmo.classList.toggle('reload', reloadSisa > 0);
+      hudAmmo.setAttribute('aria-label',
+        `Amunisi ${s.nama} ${ammoSenjata[id]} dari ${s.magasin}, tap untuk reload`);
+    }
+  }
+  segarkanHudHealth();
+}
+
+// --- Suara senjata sintesis WebAudio (tanpa aset luar) ---
+let noiseBufferTembak = null;
+function suaraTembak(id, volume = 1) {
+  if (!audioCtx || suaraMati || !SENJATA[id]) return;
+  const s = SENJATA[id].suara;
+  const now = audioCtx.currentTime;
+  if (!noiseBufferTembak) {
+    noiseBufferTembak = audioCtx.createBuffer(
+      1, Math.ceil(audioCtx.sampleRate * 0.6), audioCtx.sampleRate);
+    const d = noiseBufferTembak.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBufferTembak;
+  src.playbackRate.value = 0.92 + Math.random() * 0.16;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(s.filter, now);
+  filter.frequency.exponentialRampToValueAtTime(
+    Math.max(220, s.filter * 0.16), now + s.dur);
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(s.gain * volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + s.dur);
+  src.connect(filter).connect(gain).connect(masterGain);
+  src.start(); src.stop(now + s.dur + 0.02);
+  // Dentuman rendah di dada, makin besar senjata makin dalam.
+  const osc = audioCtx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(s.thump, now);
+  osc.frequency.exponentialRampToValueAtTime(
+    Math.max(32, s.thump * 0.45), now + s.dur * 1.15);
+  const g2 = audioCtx.createGain();
+  g2.gain.setValueAtTime(s.gain * 0.75 * volume, now);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + s.dur * 1.2);
+  osc.connect(g2).connect(masterGain);
+  osc.start(); osc.stop(now + s.dur * 1.25);
+}
+function suaraKlikSenjata(jenis) {
+  if (!audioCtx || suaraMati) return;
+  const now = audioCtx.currentTime;
+  const bunyi = (tunda, freq, dur, vol) => {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(vol, now + tunda);
+    g.gain.exponentialRampToValueAtTime(0.001, now + tunda + dur);
+    osc.connect(g).connect(masterGain);
+    osc.start(now + tunda); osc.stop(now + tunda + dur + 0.01);
+  };
+  if (jenis === 'kosong') bunyi(0, 1400, 0.045, 0.12);
+  else if (jenis === 'reload') {
+    bunyi(0, 700, 0.05, 0.14); bunyi(0.16, 480, 0.06, 0.16);
+    bunyi(0.34, 950, 0.05, 0.15);
+  } else if (jenis === 'kena') bunyi(0, 1900, 0.05, 0.1);
+  else if (jenis === 'mati') {
+    bunyi(0, 320, 0.22, 0.18); bunyi(0.2, 210, 0.3, 0.18);
+    bunyi(0.45, 130, 0.45, 0.16);
+  } else if (jenis === 'respawn') {
+    bunyi(0, 440, 0.12, 0.12); bunyi(0.13, 660, 0.16, 0.12);
+  }
+}
+
+// --- Efek tembakan: tracer, muzzle flash, partikel, angka damage ---
+const tracerPool = [];
+{
+  const geoTracer = new THREE.CylinderGeometry(0.009, 0.009, 1, 5, 1, true);
+  for (let i = 0; i < 28; i++) {
+    const m = new THREE.Mesh(geoTracer, new THREE.MeshBasicMaterial({
+      color: 0xffd27a, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.visible = false;
+    scene.add(m);
+    tracerPool.push({ mesh: m, life: 0, maks: 0.07 });
+  }
+}
+let tracerBerikut = 0;
+function spawnTracer(dari, ke, warna = 0xffd27a) {
+  const arah = ke.clone().sub(dari);
+  const panjang = arah.length();
+  if (panjang < 0.05) return;
+  const tr = tracerPool[tracerBerikut++ % tracerPool.length];
+  tr.mesh.position.copy(dari).addScaledVector(arah, 0.5);
+  tr.mesh.scale.set(1, panjang, 1);
+  tr.mesh.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0), arah.normalize());
+  tr.mesh.material.color.set(warna);
+  tr.mesh.material.opacity = 0.85;
+  tr.mesh.visible = true;
+  tr.life = tr.maks;
+}
+let teksturFlash = null;
+const flashPool = [];
+function spawnMuzzleFlash(posisi, skala = 0.4) {
+  if (!teksturFlash) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255,255,230,1)');
+    grad.addColorStop(0.25, 'rgba(255,200,80,0.95)');
+    grad.addColorStop(0.6, 'rgba(255,120,20,0.45)');
+    grad.addColorStop(1, 'rgba(255,80,0,0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const sudut = i * Math.PI / 4;
+      const r = i % 2 ? 26 : 62;
+      const x = 64 + Math.cos(sudut) * r, y = 64 + Math.sin(sudut) * r;
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.closePath(); g.fill();
+    teksturFlash = new THREE.CanvasTexture(c);
+  }
+  let f = flashPool.find(x => x.life <= 0);
+  if (!f) {
+    if (flashPool.length >= 10) return;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: teksturFlash, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending }));
+    sprite.visible = false;
+    scene.add(sprite);
+    f = { sprite, life: 0 };
+    flashPool.push(f);
+  }
+  f.sprite.position.copy(posisi);
+  f.sprite.scale.setScalar(skala * (0.85 + Math.random() * 0.4));
+  f.sprite.material.rotation = Math.random() * Math.PI;
+  f.sprite.material.opacity = 1;
+  f.sprite.visible = true;
+  f.life = 0.045;
+}
+const cahayaTembak = new THREE.PointLight(0xffb050, 0, 9, 1.8);
+scene.add(cahayaTembak);
+function spawnPartikelWarna(posisi, warna, jumlah, kuat = 1.6) {
+  for (let i = 0; i < jumlah; i++) {
+    const m = new THREE.Mesh(particleGeo,
+      new THREE.MeshLambertMaterial({ color: warna }));
+    m.position.copy(posisi).add(new THREE.Vector3(
+      (Math.random() - 0.5) * 0.24, (Math.random() - 0.5) * 0.24,
+      (Math.random() - 0.5) * 0.24));
+    particles.push({
+      mesh: m, life: 0, maxLife: 0.35 + Math.random() * 0.4,
+      vel: new THREE.Vector3(
+        (Math.random() - 0.5) * kuat, Math.random() * kuat * 0.8,
+        (Math.random() - 0.5) * kuat),
+      spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9)
+    });
+    scene.add(m);
+  }
+}
+const angkaDamagePool = [];
+function spawnAngkaDamage(posisi, nilai, kepala) {
+  let a = angkaDamagePool.find(x => x.life <= 0);
+  if (!a) {
+    if (angkaDamagePool.length >= 10) return;
+    const el = document.createElement('div');
+    el.className = 'angka-damage hidden';
+    document.getElementById('ui').appendChild(el);
+    a = { el, pos: new THREE.Vector3(), life: 0 };
+    angkaDamagePool.push(a);
+  }
+  a.pos.copy(posisi);
+  a.life = 0.75;
+  a.el.textContent = String(Math.round(nilai));
+  a.el.classList.toggle('kepala', !!kepala);
+  a.el.classList.remove('hidden');
+}
+function tampilHitmarker(kepala, mati) {
+  if (!hitmarkerEl) return;
+  hitmarkerEl.classList.toggle('kena-kepala', !!kepala && !mati);
+  hitmarkerEl.classList.toggle('mati', !!mati);
+  hitmarkerEl.classList.remove('hidden');
+  hitmarkerSisa = mati ? 0.28 : 0.12;
+  suaraKlikSenjata('kena');
+}
+
+// --- Geometri bidikan & tabrakan peluru ---
+function arahBidikan() {
+  const pitch = camPitch - recoilPitch;
+  const yaw = camYaw + recoilYaw;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  return new THREE.Vector3(
+    fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch)).normalize();
+}
+function posisiMata() {
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+  const maju = 0.12 + flyBlend * 0.28;
+  return player.position.clone().add(new THREE.Vector3(
+    fx * maju, 1.58 - sneakBlend * 0.26 - flyBlend * 0.45, fz * maju));
+}
+function posisiMuzzleLokal() {
+  const isi = peganganPlayer.children[0];
+  if (isi && isi.userData.muzzle) {
+    const p = new THREE.Vector3();
+    isi.userData.muzzle.getWorldPosition(p);
+    return p;
+  }
+  return posisiMata().add(arahBidikan().multiplyScalar(0.5));
+}
+// Ray vs kapsul badan tegak (kaki..kepala). Balikan {jarak, kepala, titik}.
+function rayKenaBadan(origin, dir, kaki, maksJarak) {
+  const a = kaki.clone(); a.y += 0.22;
+  const b = kaki.clone(); b.y += 1.62;
+  const ab = b.clone().sub(a);
+  const ao = origin.clone().sub(a);
+  const abLen2 = ab.lengthSq();
+  const tSeg = THREE.MathUtils.clamp(
+    (dir.dot(ab) * ao.dot(dir) - ao.dot(ab)) /
+    Math.max(1e-6, abLen2 - dir.dot(ab) * dir.dot(ab)), 0, 1);
+  // Selesaikan titik terdekat ray-segmen secara iteratif sederhana:
+  let tRay = Math.max(0, ao.clone().negate().dot(dir));
+  let titikSeg = a.clone().addScaledVector(ab, tSeg);
+  for (let i = 0; i < 3; i++) {
+    tRay = Math.max(0, titikSeg.clone().sub(origin).dot(dir));
+    const tS = THREE.MathUtils.clamp(
+      origin.clone().addScaledVector(dir, tRay).sub(a).dot(ab) / abLen2, 0, 1);
+    titikSeg = a.clone().addScaledVector(ab, tS);
+  }
+  if (tRay > maksJarak) return null;
+  const titikRay = origin.clone().addScaledVector(dir, tRay);
+  if (titikRay.distanceTo(titikSeg) > 0.46) return null;
+  return {
+    jarak: tRay,
+    kepala: titikSeg.y > kaki.y + 1.42,
+    titik: titikSeg
+  };
+}
+function damageJarak(s, jarak) {
+  if (jarak <= s.efektif) return s.damage;
+  const k = THREE.MathUtils.clamp(
+    (jarak - s.efektif) / Math.max(1, s.jarak - s.efektif), 0, 1);
+  return s.damage * (1 - k * 0.65); // turun sampai 35% di jarak maks
+}
+
+// --- Damage NPC ---
+function lukaiBot(bot, damage, kepala, senjataId) {
+  if (!bot || bot.mati) return false;
+  bot.hp = Math.max(0, (bot.hp ?? HP_MAKS) - damage);
+  spawnPartikelWarna(
+    bot.group.position.clone().add(new THREE.Vector3(0, 1.2, 0)),
+    0xd63a2e, kepala ? 14 : 9, 2.0);
+  // Terdorong mundur sedikit + kabur dari penembak.
+  const dx = bot.group.position.x - player.position.x;
+  const dz = bot.group.position.z - player.position.z;
+  const panjang = Math.hypot(dx, dz) || 1;
+  gerakHorizontal(bot.group.position, dx / panjang * 0.22, dz / panjang * 0.22);
+  if (bot.hp <= 0) {
+    bot.mati = true;
+    bot.matiTimer = 1.5;
+    bot.state = 'mati';
+    if (bot.crack) bot.crack.visible = false;
+    if (bot.isMuse) {
+      sapaBot(bot, 'Aduh! Aku respawn dulu ya…');
+      setTimeout(() => {
+        if (started && dimensi === 'kampung' && !museBot && !musePending) {
+          spawnBot('muse');
+        }
+      }, 3800);
+    }
+    showToast(`${namaBot(bot)} mati kena ${SENJATA[senjataId].nama}.`);
+    return true;
+  }
+  if (!bot.isMuse && bot.state !== 'build') {
+    bot.state = 'jalan';
+    bot.mauLari = true;
+    bot.target.set(
+      THREE.MathUtils.clamp(bot.group.position.x + dx / panjang * 9, -BOUND, BOUND), 0,
+      THREE.MathUtils.clamp(bot.group.position.z + dz / panjang * 9, -BOUND, BOUND));
+    bot.belokTimer = 1.6;
+    bot.belokBias = (Math.random() * 2 - 1) * 0.3;
+  }
+  return false;
+}
+
+// --- Damage pemain lokal (dari pemain lain lewat multiplayer) ---
+function lukaiPlayer(damage, dariPosisi, namaPenyerang, senjataId, penyerangUid) {
+  if (!started || playerMati || performance.now() < kebalSampai) return;
+  damage = THREE.MathUtils.clamp(Number(damage) || 0, 0, 220);
+  if (damage <= 0) return;
+  hpPlayer = Math.max(0, hpPlayer - damage);
+  terakhirKena = performance.now();
+  overlayKenaKuat = Math.min(1, 0.35 + damage / 90);
+  segarkanHudHealth();
+  // Indikator arah: busur merah menghadap arah penembak relatif kamera.
+  if (dariPosisi && indikatorKenaEl) {
+    const sudutDunia = Math.atan2(
+      dariPosisi.x - player.position.x, dariPosisi.z - player.position.z);
+    const sudutKamera = Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
+    let rel = sudutDunia - sudutKamera;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
+    indikatorKenaEl.style.transform =
+      `translate(-50%,-50%) rotate(${-rel}rad)`;
+    indikatorKenaEl.classList.remove('hidden');
+    indikatorKenaSisa = 0.85;
+  }
+  suaraKlikSenjata('mati'); // dentuman rendah singkat sebagai tanda kena
+  if (hpPlayer <= 0) matiPlayer(namaPenyerang, senjataId, penyerangUid);
+}
+function matiPlayer(namaPenyerang, senjataId, penyerangUid) {
+  if (playerMati) return;
+  playerMati = true;
+  triggerTembak = false;
+  scopeAktif = false;
+  if (terbang) { terbang = false; velY = 0; }
+  const namaSenjata = SENJATA[senjataId] ? SENJATA[senjataId].nama : 'senjata';
+  if (overlayMatiEl) {
+    document.getElementById('overlay-mati-sub').textContent = namaPenyerang
+      ? `Dikalahkan ${namaPenyerang} pakai ${namaSenjata}. Respawn di spawn…`
+      : 'Respawn di spawn…';
+    overlayMatiEl.classList.remove('hidden');
+  }
+  showToast(namaPenyerang
+    ? `Kamu dikalahkan ${namaPenyerang} pakai ${namaSenjata}.`
+    : 'Kamu mati. Respawn di spawn ya.');
+  if (typeof mpKirimMati === 'function') {
+    mpKirimMati(penyerangUid || '', senjataId || '');
+  }
+  if (typeof mpKirimPosisi === 'function') mpKirimPosisi(true);
+  setTimeout(() => {
+    playerMati = false;
+    hpPlayer = HP_MAKS;
+    if (dimensi !== 'kampung') {
+      dimensi = 'kampung';
+      terapkanSuasanaDimensi();
+    }
+    player.position.set(0, 0, 0);
+    velY = 0; grounded = true;
+    kecepatanMaju = 0; velTerbangXZ.x = 0; velTerbangXZ.z = 0;
+    kebalSampai = performance.now() + 3000;
+    terakhirKena = performance.now();
+    overlayMatiEl?.classList.add('hidden');
+    segarkanHudSenjata();
+    suaraKlikSenjata('respawn');
+    showToast('Respawn! Health penuh, kebal 3 detik.');
+    if (typeof mpKirimPosisi === 'function') mpKirimPosisi(true);
+  }, 1700);
+}
+
+// --- Menembak ---
+const dmgAntreMp = new Map(); // uid -> {total, senjata, kepala}
+function tembakSekali(id) {
+  const s = SENJATA[id];
+  if (ammoSenjata[id] <= 0) {
+    suaraKlikSenjata('kosong');
+    mulaiReload(id);
+    return;
+  }
+  ammoSenjata[id]--;
+  cooldownTembak = s.jeda;
+  terakhirTembak = performance.now();
+  suaraTembak(id, 1);
+  const origin = posisiMata();
+  const muzzle = posisiMuzzleLokal();
+  spawnMuzzleFlash(muzzle, id === 'shotgun' || id === 'sniper' ? 0.62 : 0.4);
+  if (tingkatEfek >= 1) {
+    cahayaTembak.position.copy(muzzle);
+    cahayaTembak.intensity = id === 'sniper' || id === 'shotgun' ? 26 : 14;
+  }
+  // Sebaran: bidik/scope paling rapat, bergerak/terbang lebih liar,
+  // tembak otomatis lama makin menyebar (bloom).
+  let sebar = id === 'sniper' && bidikAktif() ? s.sebarScope : s.sebar;
+  if (bidikAktif() && id !== 'sniper') sebar *= 0.35;
+  if (!grounded || terbang) sebar *= 1.7;
+  else if (runBlend > 0.5) sebar *= 1.45;
+  if (sneakBlend > 0.5 && grounded) sebar *= 0.7;
+  sebar *= 1 + bloomTembak * 1.6;
+  const dirDasar = arahBidikan();
+  for (let p = 0; p < s.peluru; p++) {
+    const dir = dirDasar.clone();
+    dir.x += (Math.random() * 2 - 1) * sebar;
+    dir.y += (Math.random() * 2 - 1) * sebar;
+    dir.z += (Math.random() * 2 - 1) * sebar;
+    dir.normalize();
+    // Blok terdekat di jalur peluru.
+    raycaster.set(origin, dir);
+    raycaster.far = s.jarak;
+    const hits = raycaster.intersectObjects([...blocks.values()], true)
+      .filter(hitTerlihat);
+    const hitBlok = hits[0] || null;
+    const jarakBlok = hitBlok ? hitBlok.distance : Infinity;
+    // Target badan terdekat sebelum blok.
+    let target = null; // {jenis:'bot'|'remote', ref, kena}
+    if (dimensi === 'kampung') {
+      for (const bot of bots) {
+        if (bot.mati) continue;
+        const kena = rayKenaBadan(origin, dir, bot.group.position,
+          Math.min(s.jarak, jarakBlok));
+        if (kena && (!target || kena.jarak < target.kena.jarak)) {
+          target = { jenis: 'bot', ref: bot, kena };
+        }
+      }
+    }
+    if (typeof mpRemote !== 'undefined') {
+      for (const remote of mpRemote.values()) {
+        if (remote.dimensi !== dimensi || remote.pendamping) continue;
+        if ((remote.hp ?? HP_MAKS) <= 0) continue;
+        const kena = rayKenaBadan(origin, dir, remote.group.position,
+          Math.min(s.jarak, jarakBlok));
+        if (kena && (!target || kena.jarak < target.kena.jarak)) {
+          target = { jenis: 'remote', ref: remote, kena };
+        }
+      }
+    }
+    let titikAkhir;
+    if (target) {
+      titikAkhir = target.kena.titik.clone();
+      let dmg = damageJarak(s, target.kena.jarak);
+      if (target.kena.kepala) dmg *= 1.8;
+      spawnAngkaDamage(titikAkhir, dmg, target.kena.kepala);
+      if (target.jenis === 'bot') {
+        const mati = lukaiBot(target.ref, dmg, target.kena.kepala, id);
+        tampilHitmarker(target.kena.kepala, mati);
+      } else {
+        // Damage pemain lain dikirim teragregasi maks tiap 150 ms
+        // agar kuota Firestore tidak jebol saat SMG menembak cepat.
+        const antre = dmgAntreMp.get(target.ref.uid)
+          || { total: 0, senjata: id, kepala: false };
+        antre.total += dmg;
+        antre.senjata = id;
+        antre.kepala = antre.kepala || target.kena.kepala;
+        dmgAntreMp.set(target.ref.uid, antre);
+        spawnPartikelWarna(titikAkhir, 0xd63a2e, 8, 1.8);
+        tampilHitmarker(target.kena.kepala,
+          (target.ref.hp ?? HP_MAKS) - antre.total <= 0);
+      }
+    } else if (hitBlok) {
+      titikAkhir = hitBlok.point.clone();
+      spawnPartikelWarna(titikAkhir, 0xcbb98a, 6, 1.5);
+      spawnPartikelWarna(titikAkhir, 0xffa63d, 3, 2.2);
+    } else {
+      titikAkhir = origin.clone().addScaledVector(dir, s.jarak);
+    }
+    spawnTracer(muzzle, titikAkhir);
+  }
+  // RECOIL: kamera terdorong naik + sedikit acak menyamping.
+  // 35% jadi kenaikan permanen yang harus dilawan pemain menarik
+  // bidikan turun, sisanya sentakan sementara yang pulih bertahap.
+  // Senjata di tangan menyentak mundur-naik (kickSenjata).
+  const faktorBidik = bidikAktif() ? 0.72 : 1;
+  recoilPitch = Math.min(0.16, recoilPitch + s.recoil * 0.85 * faktorBidik);
+  recoilYaw = THREE.MathUtils.clamp(
+    recoilYaw + (Math.random() * 2 - 1) * s.recoilSamping, -0.05, 0.05);
+  camPitch = THREE.MathUtils.clamp(
+    camPitch - s.recoil * 0.35 * faktorBidik, -1.45, 1.45);
+  bloomTembak = Math.min(1, bloomTembak + (s.otomatis ? 0.16 : 0.3));
+  kickSenjata = Math.min(2.4, kickSenjata + s.kick);
+  if (ammoSenjata[id] <= 0) mulaiReload(id);
+  segarkanHudSenjata();
+}
+function mulaiReload(id = senjataAktifId()) {
+  if (!id || reloadSisa > 0) return;
+  if (ammoSenjata[id] >= SENJATA[id].magasin) return;
+  reloadSisa = SENJATA[id].reload;
+  reloadSenjataId = id;
+  suaraKlikSenjata('reload');
+  segarkanHudSenjata();
+}
+function tekanTembak() {
+  if (!started || pausedPortrait || panelInventoryTerbuka || playerMati) return;
+  if (!senjataAktifId()) return;
+  triggerTembak = true;
+  tembakTepi = true;
+  if (btnTembak) btnTembak.classList.add('aktif');
+}
+function lepasTembak() {
+  triggerTembak = false;
+  // tembakTepi sengaja tidak dihapus di sini: tap sangat singkat
+  // (tekan+lepas sebelum frame berikutnya) tetap harus menembak
+  // sekali untuk senjata semi-otomatis. updateSenjata menghabiskannya.
+  if (btnTembak) btnTembak.classList.remove('aktif');
+}
+if (btnTembak) {
+  btnTembak.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    btnTembak.setPointerCapture(e.pointerId);
+    siapkanAudio();
+    tekanTembak();
+  });
+  btnTembak.addEventListener('pointerup', lepasTembak);
+  btnTembak.addEventListener('pointercancel', lepasTembak);
+}
+if (btnBidik) {
+  btnBidik.addEventListener('click', () => {
+    if (senjataAktifId() !== 'sniper') return;
+    scopeAktif = !scopeAktif;
+    segarkanHudSenjata();
+  });
+}
+if (hudAmmo) hudAmmo.addEventListener('click', () => mulaiReload());
+
+// Update senjata tiap frame: laju tembak, recoil pulih, reload,
+// regen health, efek tracer/flash/angka damage, kirim damage MP.
+let dmgFlushTimer = 0;
+function updateSenjata(dt) {
+  const id = senjataAktifId();
+  aimBlend += ((id && started && !playerMati ? 1 : 0) - aimBlend)
+    * Math.min(1, dt * 10);
+  cooldownTembak = Math.max(0, cooldownTembak - dt);
+  if (reloadSisa > 0) {
+    reloadSisa -= dt;
+    if (reloadSisa <= 0 && reloadSenjataId) {
+      ammoSenjata[reloadSenjataId] = SENJATA[reloadSenjataId].magasin;
+      reloadSenjataId = null;
+      segarkanHudSenjata();
+    }
+  }
+  if (id && started && !playerMati && !panelInventoryTerbuka
+      && !pausedPortrait && reloadSisa <= 0 && cooldownTembak <= 0) {
+    const s = SENJATA[id];
+    if (s.otomatis ? triggerTembak : tembakTepi) tembakSekali(id);
+  }
+  tembakTepi = false;
+  // Recoil pulih bertahap, bloom menyusut, kick senjata kembali.
+  const pulih = Math.exp(-dt * 8.5);
+  recoilPitch *= pulih;
+  recoilYaw *= Math.exp(-dt * 7);
+  bloomTembak = Math.max(0, bloomTembak - dt * 2.4);
+  kickSenjata *= Math.exp(-dt * 11);
+  if (kickSenjata < 0.001) kickSenjata = 0;
+  // Pose senjata di tangan: sentak mundur + muzzle naik saat recoil.
+  peganganPlayer.position.set(0, -0.74 + kickSenjata * 0.035,
+    0.1 - kickSenjata * 0.02);
+  peganganPlayer.rotation.x = -kickSenjata * 0.16;
+  // Regen health sesudah 6 detik tidak kena.
+  if (started && !playerMati && hpPlayer < HP_MAKS
+      && performance.now() - terakhirKena > 6000) {
+    hpPlayer = Math.min(HP_MAKS, hpPlayer + 14 * dt);
+    segarkanHudHealth();
+  }
+  // Efek visual.
+  for (const tr of tracerPool) {
+    if (tr.life <= 0) continue;
+    tr.life -= dt;
+    tr.mesh.material.opacity = Math.max(0, 0.85 * tr.life / tr.maks);
+    if (tr.life <= 0) tr.mesh.visible = false;
+  }
+  for (const f of flashPool) {
+    if (f.life <= 0) continue;
+    f.life -= dt;
+    f.sprite.material.opacity = Math.max(0, f.life / 0.045);
+    if (f.life <= 0) f.sprite.visible = false;
+  }
+  cahayaTembak.intensity *= Math.exp(-dt * 42);
+  if (hitmarkerSisa > 0) {
+    hitmarkerSisa -= dt;
+    if (hitmarkerSisa <= 0) hitmarkerEl?.classList.add('hidden');
+  }
+  if (indikatorKenaSisa > 0) {
+    indikatorKenaSisa -= dt;
+    if (indikatorKenaSisa <= 0) indikatorKenaEl?.classList.add('hidden');
+  }
+  if (overlayKenaKuat > 0) {
+    overlayKenaKuat = Math.max(0, overlayKenaKuat - dt * 1.7);
+    if (overlayKenaEl) overlayKenaEl.style.opacity = String(overlayKenaKuat);
+  }
+  for (const a of angkaDamagePool) {
+    if (a.life <= 0) continue;
+    a.life -= dt;
+    a.pos.y += dt * 0.85;
+    if (a.life <= 0) { a.el.classList.add('hidden'); continue; }
+    const p = a.pos.clone().project(camera);
+    if (p.z >= 1) { a.el.style.visibility = 'hidden'; continue; }
+    a.el.style.visibility = 'visible';
+    a.el.style.transform = `translate3d(${(p.x * 0.5 + 0.5) * innerWidth}px, `
+      + `${(-p.y * 0.5 + 0.5) * innerHeight}px, 0) translate(-50%,-100%)`;
+    a.el.style.opacity = String(Math.min(1, a.life / 0.35));
+  }
+  // Scope overlay hanya sniper sedang membidik.
+  if (overlayScopeEl) {
+    overlayScopeEl.classList.toggle('hidden',
+      !(started && id === 'sniper' && bidikAktif() && !playerMati));
+  }
+  // Kirim damage multiplayer teragregasi.
+  dmgFlushTimer -= dt;
+  if (dmgAntreMp.size && dmgFlushTimer <= 0) {
+    dmgFlushTimer = 0.15;
+    for (const [uid, antre] of dmgAntreMp) {
+      if (typeof mpKirimDamage === 'function') {
+        mpKirimDamage(uid, Math.round(antre.total), antre.senjata);
+      }
+    }
+    dmgAntreMp.clear();
+  }
+}
+// Efek tembakan pemain lain: flash + tracer searah hadapnya +
+// suara makin pelan makin jauh. Pitch bidikannya tidak tersinkron,
+// jadi tracer mendatar setinggi bahu (batas jujur tahap ini).
+function efekTembakRemote(remote, senjataId) {
+  const s = SENJATA[senjataId];
+  if (!s) return;
+  const asal = remote.group.position.clone().add(new THREE.Vector3(
+    Math.sin(remote.group.rotation.y) * 0.55, 1.42,
+    Math.cos(remote.group.rotation.y) * 0.55));
+  const dir = new THREE.Vector3(
+    Math.sin(remote.group.rotation.y), -0.015,
+    Math.cos(remote.group.rotation.y)).normalize();
+  raycaster.set(asal, dir);
+  raycaster.far = s.jarak;
+  const hits = raycaster.intersectObjects([...blocks.values()], true)
+    .filter(hitTerlihat);
+  const akhir = hits[0] ? hits[0].point.clone()
+    : asal.clone().addScaledVector(dir, Math.min(s.jarak, 42));
+  spawnTracer(asal, akhir, 0xffb35c);
+  spawnMuzzleFlash(asal, senjataId === 'shotgun' || senjataId === 'sniper'
+    ? 0.6 : 0.38);
+  const jarak = asal.distanceTo(player.position);
+  if (jarak < 46) {
+    suaraTembak(senjataId, Math.max(0.06, 0.85 - jarak * 0.018));
+  }
+  if (hits[0]) spawnPartikelWarna(akhir, 0xcbb98a, 4, 1.3);
+}
+
 // ---------- Kamera orbit (drag) + zoom, zoom sangat dekat = POV ----------
 // camDist boleh sampai 0,2: di bawah ±0,6 kamera penuh jadi POV orang
 // pertama dari mata karakter, 0,6-2,4 transisi halus, di atasnya orang ketiga.
@@ -1683,6 +2555,11 @@ let lastPinch = 0;
 
 let tapCandidate = null; // tap singkat tanpa geser = punch (mode Crosshair)
 canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && started && senjataAktifId()
+      && !panelInventoryTerbuka && !pausedPortrait) {
+    if (e.button === 0) { siapkanAudio(); tekanTembak(); }
+    if (e.button === 2) bidikDitahan = true;
+  }
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   // Tap hanya dihitung bila satu jari; jari kedua (cubit zoom) membatalkannya.
@@ -1729,6 +2606,11 @@ canvas.addEventListener('pointermove', e => {
     lastPinch = d;
   }
 });
+canvas.addEventListener('pointerup', e => {
+  if (e.pointerType !== 'mouse') return;
+  if (e.button === 0) lepasTembak();
+  if (e.button === 2) bidikDitahan = false;
+});
 const endPointer = e => {
   // Tap singkat (<250ms, geser <12px) di mode Crosshair = punch.
   // Seret lebih jauh/lama tetap murni gerakan kamera, tidak punch.
@@ -1760,7 +2642,7 @@ canvas.addEventListener('wheel', e => {
 const HOTKEY_BAWAAN = {
   maju: 'KeyW', mundur: 'KeyS', kiri: 'KeyA', kanan: 'KeyD',
   lompat: 'Space', lari: 'ShiftLeft', jongkok: 'KeyC',
-  tas: 'KeyE', pakai: 'KeyF', tutup: 'Escape',
+  tas: 'KeyE', pakai: 'KeyF', reload: 'KeyR', bidik: 'KeyQ', tutup: 'Escape',
   slot1: 'Digit1', slot2: 'Digit2', slot3: 'Digit3', slot4: 'Digit4',
   slot5: 'Digit5', slot6: 'Digit6', slot7: 'Digit7', slot8: 'Digit8',
   slot9: 'Digit9'
@@ -1815,7 +2697,9 @@ addEventListener('keydown', e => {
     jumpHeld = true; // ditahan = mendarat langsung lompat lagi
     if (!e.repeat) jump();
   }
-  if (e.code === hotkeys.pakai && !e.repeat) mulaiPunchHold(); // ditahan = punch terus
+  if (e.code === hotkeys.pakai && !e.repeat) mulaiPunchHold(); // ditahan = punch/tembak terus
+  if (e.code === hotkeys.reload && !e.repeat) mulaiReload();
+  if (e.code === hotkeys.bidik) bidikDitahan = true;
   if (e.code === hotkeys.jongkok
       || (hotkeys.jongkok === 'KeyC'
         && (e.code === 'ControlLeft' || e.code === 'ControlRight'))) {
@@ -1829,13 +2713,14 @@ addEventListener('keyup', e => {
   keys[e.code] = false;
   if (e.code === hotkeys.lompat) jumpHeld = false;
   if (e.code === hotkeys.pakai) berhentiPunchHold();
+  if (e.code === hotkeys.bidik) bidikDitahan = false;
   if (e.code === hotkeys.jongkok
       || (hotkeys.jongkok === 'KeyC'
         && (e.code === 'ControlLeft' || e.code === 'ControlRight'))) {
     sneakHeld = false;
   }
 });
-addEventListener('blur', () => { jumpHeld = false; sneakHeld = false; berhentiPunchHold(); clearTimeout(punchHoldTimer); for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => { jumpHeld = false; sneakHeld = false; bidikDitahan = false; berhentiPunchHold(); clearTimeout(punchHoldTimer); for (const k in keys) keys[k] = false; });
 
 // Lompat dari tanah; lompat lagi di udara (double jump) membuka
 // Sayap Arutala Putih dan mulai terbang. Saat sudah terbang, tap
@@ -1895,6 +2780,7 @@ function ayunTangan() {
 }
 function punch() {
   if (!started || pausedPortrait || panelInventoryTerbuka) return;
+  if (senjataAktifId()) { tekanTembak(); lepasTembak(); return; }
   ayunTangan();
   if (itemAktifFlint()) { pakaiFlintSteel(); return; }
   if (itemAktifBlok()) { pasangBlok(); return; }
@@ -2486,12 +3372,13 @@ bangunNether();
 // terus-menerus tanpa jeda sampai dilepas, seperti menahan klik di Minecraft.
 function mulaiPunchHold() {
   if (!started || pausedPortrait || panelInventoryTerbuka) return;
+  if (senjataAktifId()) { tekanTembak(); return; }
   punchHeld = true;
   if (punchPhase < 0) punchPhase = 0;
   if (itemAktifFlint()) pakaiFlintSteel();
   else if (itemAktifBlok()) pasangBlok();
 }
-function berhentiPunchHold() { punchHeld = false; }
+function berhentiPunchHold() { punchHeld = false; lepasTembak(); }
 const btnPunch = document.getElementById('btn-punch');
 btnPunch.addEventListener('pointerdown', e => {
   e.preventDefault();
@@ -2566,11 +3453,14 @@ function pilihSlot(i) {
       : `<img class="ikon-aksi ikon-item-aksi" src="${ikonItem(def.id)}" alt="" draggable="false">`;
   btnPunch.setAttribute('aria-label', !def ? 'Punch'
     : def.id === 'flint' ? 'Nyalakan api'
+    : def.senjata ? `Tembak ${def.nama}`
     : def.blok ? `Pasang ${def.nama}` : `Pakai ${def.nama}`);
   breakProgress = 0;
   breakTarget = null;
   crackOverlay.visible = false;
+  if (berubah) { reloadSisa = 0; reloadSenjataId = null; lepasTembak(); }
   segarkanPegangan(); // item terpilih langsung tampil di tangan kanan
+  segarkanHudSenjata(); // tombol tembak/amunisi mengikuti senjata terpilih
 }
 hotbarEl.addEventListener('pointerdown', e => {
   const el = e.target.closest('.hotbar-slot');
@@ -2709,7 +3599,9 @@ function bukaPanelInventory(tab) {
   if (tab) tabInventory = tab;
   panelInventoryTerbuka = true;
   itemTerangkat = null;
+  bidikDitahan = false;
   berhentiPunchHold();
+  tembakTepi = false;
   jumpHeld = false;
   sneakHeld = false;
   for (const k in keys) keys[k] = false;
@@ -2746,7 +3638,8 @@ document.getElementById('btn-info').addEventListener('click', () => {
 const AKSI_HOTKEY = [
   ['maju', 'Maju'], ['mundur', 'Mundur'], ['kiri', 'Kiri'], ['kanan', 'Kanan'],
   ['lompat', 'Lompat'], ['lari', 'Lari'], ['jongkok', 'Jongkok'],
-  ['tas', 'Buka tas / inventory'], ['pakai', 'Pakai item / punch'],
+  ['tas', 'Buka tas / inventory'], ['pakai', 'Pakai item / punch / tembak'],
+  ['reload', 'Reload senjata'], ['bidik', 'Bidik / scope (tahan)'],
   ['slot1', 'Slot hotbar 1'], ['slot2', 'Slot hotbar 2'], ['slot3', 'Slot hotbar 3'],
   ['slot4', 'Slot hotbar 4'], ['slot5', 'Slot hotbar 5'], ['slot6', 'Slot hotbar 6'],
   ['slot7', 'Slot hotbar 7'], ['slot8', 'Slot hotbar 8'], ['slot9', 'Slot hotbar 9'],
@@ -2820,7 +3713,7 @@ document.getElementById('btn-hotkey-reset').addEventListener('click', () => {
   hotkeys = { ...HOTKEY_BAWAAN };
   sedangAturHotkey = null;
   simpanHotkey();
-  hotkeyStatus.textContent = 'Sudah kembali ke bawaan Minecraft: WASD, Spasi lompat, Shift lari, C/Ctrl jongkok, E tas, F pakai, 1–9 slot, Esc tutup.';
+  hotkeyStatus.textContent = 'Sudah kembali ke bawaan: WASD, Spasi lompat, Shift lari, C/Ctrl jongkok, E tas, F pakai/tembak, R reload, Q bidik, 1–9 slot, Esc tutup.';
   renderHotkey();
 });
 pilihSlot(0);
@@ -3481,6 +4374,10 @@ async function spawnBot(kind) {
       namaEl: null,
       bubbleEl: null,
       bubbleTimer: 0,
+      hp: HP_MAKS,
+      mati: false,
+      matiTimer: 0,
+      healthBarEl: null,
       sapaTimer: 16 + Math.random() * 18
     };
     bot.grupAtas = buatGrupAtas(botModel, bot.legL, bot.legR);
@@ -3532,6 +4429,7 @@ function hapusBot(bot) {
   });
   bot.namaEl?.remove();
   bot.bubbleEl?.remove();
+  bot.healthBarEl?.remove();
   const i = bots.indexOf(bot);
   if (i >= 0) bots.splice(i, 1);
   if (museBot === bot) museBot = null;
@@ -3630,6 +4528,14 @@ async function start(kind) {
   btnTas.classList.remove('hidden');
   btnTas.style.display = 'flex';
   started = true;
+  hudStatus.classList.remove('hidden');
+  segarkanHudSenjata();
+  try {
+    if (!localStorage.getItem('ks3d-senjata-petunjuk')) {
+      localStorage.setItem('ks3d-senjata-petunjuk', '1');
+      setTimeout(() => showToast('Senjata baru! Buka tas tab Alat: pistol, SMG, rifle, shotgun, sniper. Taruh di hotbar, tombol tembak muncul di kanan.'), 900);
+    }
+  } catch (e) {}
   terapkanModePunch(); // tombol punch/crosshair sesuai mode tersimpan
   await loadCharacter(kind);
   // Sambung multiplayer sesudah karakter siap; jangan tahan layar
@@ -3678,7 +4584,7 @@ document.getElementById('btn-mulai').onclick = async () => {
 //   SS = bit keadaan (nether/bergerak/lari/jongkok/punch/di udara).
 //   Koordinat Nether dikirim relatif origin dimensinya (x-200).
 // - blok_dunia.oleh = "jenisId|orientasi|dimensi", jenisId asli dari
-//   katalog 500 item; field jenis diisi nilai lama yang lolos rules.
+//   katalog 505 item; field jenis diisi nilai lama yang lolos rules.
 // - Penanda portal terbuka memakai sel lubang portal dengan
 //   oleh="@portal|sumbu|dimensi".
 // Dengan begitu client jalan pada rules lama maupun rules baru
@@ -3695,19 +4601,29 @@ document.getElementById('btn-mulai').onclick = async () => {
 // Logika murni encode/decode + interpolasi (tanpa THREE/DOM) agar
 // bisa dites headless.
 const MP_BIT = { nether: 1, gerak: 2, lari: 4, jongkok: 8, punch: 16, udara: 32,
-  sayap: 64, terbang: 128 };
-function mpEncodeNama(nama, indeksItem, bitKeadaan) {
+  sayap: 64, terbang: 128, tembak: 256, mati: 512 };
+// Format nama presence v2 (22 Des 2026): "Nama#IISSHH", HH = HP
+// 0..100 base36. Decoder tetap membaca format lama "Nama#IISS"
+// agar pemain versi lama tidak tampil rusak.
+function mpEncodeNama(nama, indeksItem, bitKeadaan, hp = 100) {
   const ii = (indeksItem + 1).toString(36).padStart(2, '0');
   const ss = bitKeadaan.toString(36).padStart(2, '0');
-  return `${nama}#${ii}${ss}`;
+  const hh = Math.max(0, Math.min(100, Math.round(hp)))
+    .toString(36).padStart(2, '0');
+  return `${nama}#${ii}${ss}${hh}`;
 }
 function mpDecodeNama(namaMentah) {
-  const cocok = /^([^#]{1,16})#([0-9a-z]{2})([0-9a-z]{2})$/.exec(namaMentah || '');
-  if (!cocok) return { nama: String(namaMentah || 'Pemain').slice(0, 16), indeksItem: -1, bit: 0 };
+  const cocok = /^([^#]{1,16})#([0-9a-z]{2})([0-9a-z]{2})([0-9a-z]{2})?$/
+    .exec(namaMentah || '');
+  if (!cocok) {
+    return { nama: String(namaMentah || 'Pemain').slice(0, 16),
+      indeksItem: -1, bit: 0, hp: 100 };
+  }
   return {
     nama: cocok[1],
     indeksItem: parseInt(cocok[2], 36) - 1,
-    bit: parseInt(cocok[3], 36)
+    bit: parseInt(cocok[3], 36),
+    hp: cocok[4] ? Math.min(100, parseInt(cocok[4], 36)) : 100
   };
 }
 function mpEncodeOleh(jenisId, orientasi, dimensiBlok) {
@@ -3962,11 +4878,54 @@ function mpKirimChat(teks) {
     waktu: serverTimestamp()
   }).catch(mpTandaiGagal);
 }
+function mpKirimChatMentah(teks) {
+  if (!mpAktif || !mpUid) return;
+  addDoc(collection(mpDbSiap(), 'chat'), {
+    nama: playerName.slice(0, 24),
+    teks: teks.slice(0, 60),
+    dari: 'player',
+    sesi: mpUid,
+    posisi: {
+      x: mpBulat(player.position.x - originDimensi()),
+      y: mpBulat(player.position.y),
+      z: mpBulat(player.position.z)
+    },
+    waktu: serverTimestamp()
+  }).catch(mpTandaiGagal);
+}
+function mpKirimDamage(uidTarget, damage, senjataId) {
+  mpKirimChatMentah(`@dmg|${uidTarget}|${damage}|${senjataId}`);
+}
+function mpKirimMati(uidPembunuh, senjataId) {
+  mpKirimChatMentah(`@mati|${uidPembunuh}|${senjataId}`);
+}
 function mpTerimaChat(data) {
   if (!data || data.dari !== 'player' || data.sesi === mpUid) return;
   const nama = String(data.nama || 'Pemain').slice(0, 24);
   const teks = String(data.teks || '').slice(0, 60);
   if (!teks) return;
+  // Pesan sistem senjata, tidak ditampilkan sebagai chat.
+  if (teks.startsWith('@dmg|')) {
+    const [, uidTarget, dmg, senjataId] = teks.split('|');
+    if (uidTarget === mpUid && SENJATA[senjataId]) {
+      const penyerang = mpRemote.get(data.sesi);
+      lukaiPlayer(Number(dmg),
+        penyerang ? penyerang.group.position : null,
+        nama, senjataId, data.sesi);
+    }
+    return;
+  }
+  if (teks.startsWith('@mati|')) {
+    const [, uidPembunuh, senjataId] = teks.split('|');
+    const namaSenjata = SENJATA[senjataId] ? SENJATA[senjataId].nama : 'senjata';
+    const namaPembunuh = uidPembunuh === mpUid ? playerName
+      : (mpRemote.get(uidPembunuh)?.nama || 'Pemain lain');
+    showToast(`${nama} dikalahkan ${namaPembunuh} pakai ${namaSenjata}.`);
+    tampilkanPesan({ nama: 'Kampung',
+      teks: `${nama} dikalahkan ${namaPembunuh} pakai ${namaSenjata}`,
+      lokal: false });
+    return;
+  }
   tampilkanPesan({ nama, teks, lokal: false });
   const remote = mpRemote.get(data.sesi);
   if (remote) {
@@ -4026,6 +4985,7 @@ function mpHapusRemote(uid, umumkan) {
   scene.remove(remote.group);
   remote.namaEl?.remove();
   remote.bubbleEl?.remove();
+  remote.healthBarEl?.remove();
   if (umumkan) showToast(`${remote.nama} keluar dari kampung.`);
 }
 function mpTerimaPemain(uid, data, awal = false) {
@@ -4035,7 +4995,7 @@ function mpTerimaPemain(uid, data, awal = false) {
     if (mpRemote.has(uid)) mpHapusRemote(uid, false);
     return;
   }
-  const { nama, indeksItem, bit } = mpDecodeNama(data.nama);
+  const { nama, indeksItem, bit, hp } = mpDecodeNama(data.nama);
   const dimensiRemote = (bit & MP_BIT.nether) ? 'nether' : 'kampung';
   const asal = dimensiRemote === 'nether' ? NETHER_X : 0;
   let remote = mpRemote.get(uid);
@@ -4054,6 +5014,7 @@ function mpTerimaPemain(uid, data, awal = false) {
       bubbleTimer: 0, bubbleTeks: '', terakhirDilihat: Date.now(),
       dimensi: dimensiRemote, posisiRender: null,
       sayap: null, butuhSayap: false, flyBlend: 0, bukaSayap: 0,
+      hp: 100, healthBarEl: null, tembakTimer: 0, aimBlend: 0,
       kepakPhase: Math.random() * Math.PI * 2, ampKepak: 0,
       pitchBadan: 0, bankBadan: 0, hadapLalu: data.hadap || 0,
       kecepatanY: 0
@@ -4068,6 +5029,10 @@ function mpTerimaPemain(uid, data, awal = false) {
     remote.bubbleEl = document.createElement('div');
     remote.bubbleEl.className = 'bubble-npc hidden';
     document.getElementById('ui').appendChild(remote.bubbleEl);
+    remote.healthBarEl = document.createElement('div');
+    remote.healthBarEl.className = 'bar-health-kepala hidden';
+    remote.healthBarEl.innerHTML = '<div></div>';
+    document.getElementById('ui').appendChild(remote.healthBarEl);
     mpRemote.set(uid, remote);
     mpBuatKarakterRemote(remote);
     showToast(awal
@@ -4078,6 +5043,7 @@ function mpTerimaPemain(uid, data, awal = false) {
       lokal: false });
   }
   remote.nama = nama;
+  remote.hp = hp;
   if (remote.namaEl) remote.namaEl.textContent = nama;
   const butuhSayap = (bit & MP_BIT.sayap) !== 0;
   if (butuhSayap !== remote.butuhSayap) {
@@ -4253,6 +5219,48 @@ function updatePlayerRemote(dt, t) {
           * (1 - remote.flyBlend), t: t + remote.phase
       });
     }
+    // Senjata pemain lain: pose membidik, efek tembakan saat bit
+    // tembak menyala, badan jatuh saat HP habis lalu bangun respawn.
+    const itemRemote = render.indeksItem >= 0
+      ? ITEM_CATALOG[render.indeksItem] : null;
+    const senjataRemote = itemRemote && itemRemote.senjata
+      ? itemRemote.senjata : null;
+    remote.aimBlend += ((senjataRemote && remote.hp > 0 ? 1 : 0)
+      - remote.aimBlend) * Math.min(1, dt * 10);
+    if (remote.aimBlend > 0.01) {
+      const ab = remote.aimBlend;
+      if (remote.armR) {
+        remote.armR.rotation.x = THREE.MathUtils.lerp(
+          remote.armR.rotation.x, -1.32, ab);
+        remote.armR.rotation.z = THREE.MathUtils.lerp(
+          remote.armR.rotation.z, -0.06, ab);
+      }
+      if (remote.armL && senjataRemote && senjataRemote !== 'pistol') {
+        remote.armL.rotation.x = THREE.MathUtils.lerp(
+          remote.armL.rotation.x, -1.12, ab);
+        remote.armL.rotation.z = THREE.MathUtils.lerp(
+          remote.armL.rotation.z, 0.38, ab);
+      }
+    }
+    if (senjataRemote && (render.bit & MP_BIT.tembak) && remote.hp > 0) {
+      remote.tembakTimer -= dt;
+      if (remote.tembakTimer <= 0) {
+        remote.tembakTimer = SENJATA[senjataRemote].jeda;
+        efekTembakRemote(remote, senjataRemote);
+        if (remote.pegangan) {
+          remote.pegangan.rotation.x = -SENJATA[senjataRemote].kick * 0.14;
+        }
+      }
+    } else {
+      remote.tembakTimer = 0;
+    }
+    if (remote.pegangan && remote.pegangan.rotation.x !== 0) {
+      remote.pegangan.rotation.x *= Math.exp(-dt * 11);
+    }
+    if (remote.hp <= 0 || (render.bit & MP_BIT.mati)) {
+      remote.model.rotation.x += (-Math.PI / 2 + 0.12
+        - remote.model.rotation.x) * Math.min(1, dt * 7);
+    }
     if (remote.eyePivots.length) {
       if (remote.blinkPhase < 0) {
         remote.blinkTimer -= dt;
@@ -4288,6 +5296,17 @@ function proyeksiPlayerRemote() {
     };
     const tinggiNama = remote.pendamping ? 1.12 : 1.94 - remote.sneakBlend * 0.24;
     proyeksi(tinggiNama, remote.namaEl, 0);
+    if (remote.healthBarEl) {
+      const tampilBar = tampil && !remote.pendamping
+        && remote.hp < HP_MAKS && remote.hp > 0;
+      remote.healthBarEl.classList.toggle('hidden', !tampilBar);
+      if (tampilBar) {
+        const isi = remote.healthBarEl.firstChild;
+        isi.style.width = Math.max(0, remote.hp) + '%';
+        isi.classList.toggle('rendah', remote.hp <= 30);
+        proyeksi(tinggiNama + 0.16, remote.healthBarEl, 0);
+      }
+    }
     if (remote.bubbleTimer > 0) {
       proyeksi(remote.pendamping ? 1.42 : 2.3 - remote.sneakBlend * 0.24, remote.bubbleEl, 14);
     } else if (remote.bubbleEl) {
@@ -4311,6 +5330,10 @@ function mpKeadaanSendiri() {
   if (!grounded) bit |= MP_BIT.udara;
   if (sayapDipakai) bit |= MP_BIT.sayap;
   if (terbang) bit |= MP_BIT.terbang;
+  if (triggerTembak || performance.now() - terakhirTembak < 160) {
+    bit |= MP_BIT.tembak;
+  }
+  if (playerMati) bit |= MP_BIT.mati;
   const itemId = itemAktifId();
   const indeksItem = itemId ? ITEM_CATALOG.findIndex(i => i.id === itemId) : -1;
   return {
@@ -4318,7 +5341,7 @@ function mpKeadaanSendiri() {
     x: mpBulat(player.position.x - originDimensi()),
     y: mpBulat(player.position.y),
     z: mpBulat(player.position.z),
-    hadap: mpBulat(facing), bit, indeksItem
+    hadap: mpBulat(facing), bit, indeksItem, hp: Math.round(hpPlayer)
   };
 }
 function mpKirimPosisi(paksa = false) {
@@ -4329,13 +5352,14 @@ function mpKirimPosisi(paksa = false) {
     || Math.hypot(kini.xAbs - lalu.xAbs, kini.zAbs - lalu.zAbs) > 0.02
     || Math.abs(kini.y - lalu.y) > 0.02
     || Math.abs(mpLerpSudut(lalu.hadap, kini.hadap, 1) - lalu.hadap) > 0.03
-    || kini.bit !== lalu.bit || kini.indeksItem !== lalu.indeksItem;
+    || kini.bit !== lalu.bit || kini.indeksItem !== lalu.indeksItem
+    || kini.hp !== lalu.hp;
   const heartbeat = performance.now() - mpWaktuKirimTerakhir > 4000;
   if (!paksa && !berubah && !heartbeat) return;
   mpTerakhirKirim = kini;
   mpWaktuKirimTerakhir = performance.now();
   setDoc(doc(mpDbSiap(), 'pemain', mpUid), {
-    nama: mpEncodeNama(playerName.slice(0, 16), kini.indeksItem, kini.bit),
+    nama: mpEncodeNama(playerName.slice(0, 16), kini.indeksItem, kini.bit, kini.hp),
     karakter: mpGender,
     x: kini.x, y: kini.y, z: kini.z, hadap: kini.hadap,
     waktu: serverTimestamp()
@@ -4553,7 +5577,8 @@ function animate() {
   sneakBlend += ((sneakHeld && started && !terbang ? 1 : 0) - sneakBlend)
     * Math.min(1, dt * 12);
   const speed = THREE.MathUtils.lerp(WALK_SPEED, RUN_SPEED, runBlend)
-    * THREE.MathUtils.lerp(1, 0.42, sneakBlend); // jongkok jalan lebih pelan
+    * THREE.MathUtils.lerp(1, 0.42, sneakBlend) // jongkok jalan lebih pelan
+    * (bidikAktif() && !terbang ? 0.55 : 1); // membidik jalan lebih pelan
 
   if (terbang && started) {
     // Terbang mengikuti POV asli: arah horizontal dari input relatif
@@ -4783,6 +5808,26 @@ function animate() {
     if (limbs.legR) limbs.legR.rotation.x = THREE.MathUtils.lerp(
       limbs.legR.rotation.x, 0.68 - flutter * 0.6, fb);
   }
+  // Pose membidik senjata: lengan kanan terangkat lurus ke arah
+  // bidikan kamera (mengikuti pitch), senjata panjang ditopang
+  // lengan kiri. Recoil mengangkat lengan sesaat (kickSenjata).
+  if (limbs && aimBlend > 0.01) {
+    const ab = aimBlend;
+    const pitchLengan = -1.32 + camPitch * 0.78 - kickSenjata * 0.13;
+    if (limbs.armR) {
+      limbs.armR.rotation.x = THREE.MathUtils.lerp(
+        limbs.armR.rotation.x, pitchLengan, ab);
+      limbs.armR.rotation.z = THREE.MathUtils.lerp(
+        limbs.armR.rotation.z, -0.06, ab);
+    }
+    const idSenjata = senjataAktifId();
+    if (limbs.armL && idSenjata && idSenjata !== 'pistol') {
+      limbs.armL.rotation.x = THREE.MathUtils.lerp(
+        limbs.armL.rotation.x, -1.12 + camPitch * 0.72, ab);
+      limbs.armL.rotation.z = THREE.MathUtils.lerp(
+        limbs.armL.rotation.z, 0.38, ab);
+    }
+  }
   if (model) {
     // Bobbing ringan saat jalan, lebih terasa saat berlari; saat
     // terbang bobbing mengikuti kepakan sayap.
@@ -4822,6 +5867,17 @@ function animate() {
   // Tiap bot pola waktunya beda agar tidak bergerak kompak. Tanpa tabrakan,
   // jadi tidak mengganggu gerak player, dan selalu di dalam batas peta.
   for (const bot of bots) {
+    if (bot.mati) {
+      // NPC mati: badan jatuh miring ke tanah lalu hilang.
+      bot.matiTimer -= dt;
+      bot.model.rotation.x += (-Math.PI / 2 + 0.12 - bot.model.rotation.x)
+        * Math.min(1, dt * 7);
+      bot.model.position.y = Math.max(0.12, bot.model.position.y);
+      if (bot.bubbleEl) bot.bubbleEl.classList.add('hidden');
+      if (bot.healthBarEl) bot.healthBarEl.classList.add('hidden');
+      if (bot.matiTimer <= 0) bot.hapusNanti = true;
+      continue;
+    }
     let botMoving = false;
     bot.breakCooldown = Math.max(0, bot.breakCooldown - dt);
     bot.buildCooldown = Math.max(0, bot.buildCooldown - dt);
@@ -5129,6 +6185,9 @@ function animate() {
     }
   }
 
+  for (const bot of [...bots]) {
+    if (bot.hapusNanti) { hapusBot(bot); updateModMenu(); }
+  }
   // Berkedip: tiap 2-5 detik acak, mata menutup sebentar lalu terbuka
   if (eyePivots.length) {
     if (blinkPhase < 0) {
@@ -5152,7 +6211,11 @@ function animate() {
     0, 1.45 - sneakBlend * 0.24 - flyBlend * 0.30, 0));
   const rawBlend = THREE.MathUtils.clamp(
     (POV_BLEND_DIST - camDist) / (POV_BLEND_DIST - POV_FULL_DIST), 0, 1);
-  const targetBlend = started ? rawBlend * rawBlend * (3 - 2 * rawBlend) : 0; // smoothstep
+  // Scope sniper masuk POV penuh agar badan sendiri tidak menutupi
+  // lingkaran scope; lepas scope kamera kembali ke jarak semula.
+  const scopeZoom = senjataAktifId() === 'sniper' && bidikAktif();
+  const targetBlend = started
+    ? (scopeZoom ? 1 : rawBlend * rawBlend * (3 - 2 * rawBlend)) : 0;
   povBlend += (targetBlend - povBlend) * Math.min(1, dt * 10);
   if (Math.abs(targetBlend - povBlend) < 0.001) povBlend = targetBlend;
   povActive = povBlend > 0.8;
@@ -5177,13 +6240,17 @@ function animate() {
   // TTP bebas: kamera mengikuti pitch penuh, boleh di bawah target
   // (melihat ke atas) maupun hampir tegak di atas. Satu-satunya batas:
   // kamera tidak masuk tanah/pijakan player.
+  // Recoil menggeser kamera sesaat: pitch efektif naik (kick) lalu
+  // pulih; sebagian kenaikan permanen sudah masuk camPitch sendiri.
+  const pitchKam = camPitch - recoilPitch;
+  const yawKam = camYaw + recoilYaw;
   const orbitPos = new THREE.Vector3(
-    target.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-    target.y + Math.sin(camPitch) * camDist,
-    target.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+    target.x + Math.sin(yawKam) * Math.cos(pitchKam) * camDist,
+    target.y + Math.sin(pitchKam) * camDist,
+    target.z + Math.cos(yawKam) * Math.cos(pitchKam) * camDist
   );
   orbitPos.y = Math.max(orbitPos.y, player.position.y + 0.3);
-  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+  const fx = -Math.sin(yawKam), fz = -Math.cos(yawKam);
   const bobPov = terbang
     ? Math.sin(kepakPhase) * 0.035 * ampKepak
     : moving ? Math.abs(Math.sin(walkPhase)) * 0.035 : Math.sin(t * 1.9) * 0.006;
@@ -5196,15 +6263,16 @@ function animate() {
     1.58 - sneakBlend * 0.26 - flyBlend * 0.45 + bobPov,
     fz * eyeMaju)); // POV ikut turun saat jongkok dan condong terbang
   const lookDir = new THREE.Vector3(
-    fx * Math.cos(camPitch), -Math.sin(camPitch), fz * Math.cos(camPitch));
+    fx * Math.cos(pitchKam), -Math.sin(pitchKam), fz * Math.cos(pitchKam));
   const povLook = eyePos.clone().add(lookDir.multiplyScalar(10));
   camera.position.lerpVectors(orbitPos, eyePos, povBlend);
   camera.lookAt(target.clone().lerp(povLook, povBlend));
   // Kamera ikut miring banking sebagian (orang ketiga dan POV),
   // dan FOV melebar halus saat terbang cepat agar terasa meluncur.
   if (flyBlend > 0.01) camera.rotateZ(bankBadan * 0.25 * flyBlend);
-  const targetFov = 55 + flyBlend
-    * THREE.MathUtils.clamp((kecepatanMaju - 5) * 1.1, 0, 8);
+  const targetFov = scopeZoom ? 22
+    : bidikAktif() ? 46
+    : 55 + flyBlend * THREE.MathUtils.clamp((kecepatanMaju - 5) * 1.1, 0, 8);
   if (Math.abs(camera.fov - targetFov) > 0.02) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
@@ -5253,6 +6321,24 @@ function animate() {
     };
     if (museBot) proyeksiBot(museBot, 1.94 - museBot.sneakBlend * 0.24, museBot.namaEl, 0);
     for (const bot of bots) {
+      const tampilBar = !bot.mati && (bot.hp ?? HP_MAKS) < HP_MAKS;
+      if (tampilBar && !bot.healthBarEl) {
+        bot.healthBarEl = document.createElement('div');
+        bot.healthBarEl.className = 'bar-health-kepala';
+        bot.healthBarEl.innerHTML = '<div></div>';
+        document.getElementById('ui').appendChild(bot.healthBarEl);
+      }
+      if (bot.healthBarEl) {
+        bot.healthBarEl.classList.toggle('hidden', !tampilBar);
+        if (tampilBar) {
+          const isi = bot.healthBarEl.firstChild;
+          isi.style.width = Math.max(0, bot.hp) + '%';
+          isi.classList.toggle('rendah', bot.hp <= 30);
+          proyeksiBot(bot, 2.08 - bot.sneakBlend * 0.24, bot.healthBarEl, 0);
+        }
+      }
+    }
+    for (const bot of bots) {
       if (bot.bubbleTimer > 0) {
         proyeksiBot(bot, 2.3 - bot.sneakBlend * 0.24, bot.bubbleEl, 14);
       }
@@ -5288,7 +6374,7 @@ function animate() {
 
   // ---------- Target blok, highlight, hancur, pasang, partikel ----------
   // Crosshair hanya saat POV; orang ketiga memakai highlight blok target.
-  crosshairEl.classList.toggle('hidden', !(started && povActive));
+  crosshairEl.classList.toggle('hidden', !(started && (povActive || senjataAktifId()) && !scopeZoom));
   placeCooldown = Math.max(0, placeCooldown - dt);
   flintCooldown = Math.max(0, flintCooldown - dt);
   if (started) {
@@ -5419,6 +6505,7 @@ function animate() {
     cahayaBlokTerakhir = t;
     segarkanCahayaBlok();
   }
+  updateSenjata(dt);
   renderer.render(scene, camera);
 }
 

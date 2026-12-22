@@ -3,6 +3,97 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 22 Desember 2026, 14.26 WIB — Senjata tembak: pistol, SMG, rifle, shotgun, sniper + fire button, health, damage, recoil
+- Permintaan Haru 14.12 WIB: "tambahkan senjata pistol, SMG, Refill,
+  shotgun, sniper tambahkan fire button, health, damage (seusai
+  Senjata)" + "jangan lupa soal recoill". "Refill" ditafsirkan rifle.
+- Fitur ditambah:
+  - 5 senjata di katalog tab Alat (katalog 500 -> 505 item: 469 blok
+    + 36 alat; senjata ditambah di akhir katalog agar indeks item
+    multiplayer lama tidak bergeser). Ambil dari tas tab Alat, taruh
+    di hotbar, pilih slotnya. Model 3D low-poly prosedural di tangan
+    kanan (pistol, SMG bersuppressor, rifle, shotgun kayu, sniper
+    berscope + bipod), ikon katalog/hotbar digambar prosedural,
+    terlihat pemain lain lewat indeks item presence yang sudah ada.
+  - Fire button: tombol lingkaran merah transparan besar di kanan,
+    di atas tombol jongkok/punch dan di kiri-atas tombol lompat,
+    tidak menutupi hotbar; hanya tampil saat senjata dipilih.
+    Ikon garis crosshair custom, tanpa emoji. Tombol aksi/punch juga
+    berubah jadi ikon senjata dan ikut menembak. Sniper dapat tombol
+    Scope bulat di tepi kanan tengah layar.
+  - Statistik (health semua karakter 100, headshot x1,8, damage
+    menurun sampai 35% di jarak maksimum, cadangan peluru tak
+    terbatas, magasin + reload tetap ada):
+    Pistol 18 dmg, semi 5/dtk, magasin 12, reload 1,1 dtk, jarak 70.
+    SMG 9 dmg, otomatis 12/dtk, magasin 32, reload 1,6 dtk, jarak 50.
+    Rifle 16 dmg, otomatis 8/dtk, magasin 30, reload 1,8 dtk, jarak 95.
+    Shotgun 9x8 pellet, semi 1,1/dtk, magasin 6, reload 2,3 dtk, jarak 34.
+    Sniper 90 dmg, semi 0,55/dtk, magasin 5, reload 2,6 dtk, jarak 170,
+    scope zoom FOV 22 + overlay lingkaran scope masuk POV penuh.
+  - Recoil per senjata: kamera terdorong naik (pistol 0,014 rad,
+    SMG 0,009, rifle 0,017, shotgun 0,055, sniper 0,10 per tembakan)
+    plus goyang menyamping acak kecil, 35% dorongan jadi kenaikan
+    bidikan permanen yang harus ditarik turun pemain, sisanya pulih
+    bertahap; senjata di tangan menyentak mundur-naik lalu kembali;
+    tembakan otomatis berkelanjutan makin menyebar (bloom), bidik
+    (klik kanan/Q/Scope) mengurangi sebaran dan recoil, lari/terbang
+    menambah sebaran, jongkok mengurangi.
+  - Arah tembakan mengikuti POV asli kamera/crosshair termasuk saat
+    terbang Sayap Arutala Putih. Muzzle flash, tracer singkat, suara
+    tembakan sintesis berbeda tiap senjata, partikel kena blok/badan,
+    hitmarker (putih/kuning headshot/merah kill), angka damage
+    melayang. Menembak blok tidak menghancurkan blok.
+  - Health: bar HP + angka di atas hotbar, pil amunisi (tap = reload),
+    overlay merah + indikator arah kena, regen 14 HP/dtk setelah
+    6 dtk tidak kena, mati -> overlay "Kamu mati" -> respawn di spawn
+    Kampung health penuh + perlindungan 3 dtk (mati di Nether kembali
+    ke Kampung). NPC punya HP 100, bar HP di atas kepala saat terluka,
+    kabur saat ditembak, mati jatuh lalu hilang; Muse NPC respawn.
+  - Multiplayer: senjata di tangan, pose membidik dua tangan (pistol
+    satu tangan), bit menembak + HP di presence (format nama v2
+    Nama#IISSHH, klien lama tetap terbaca), visual tembakan pemain
+    lain (tracer/flash/suara melemah jarak), damage antar pemain
+    lewat jalur chat terenkode @dmg (digabung maks tiap 0,15 dtk per
+    target) dan kill feed @mati di riwayat Kampung. Semua muat di
+    field rules Firestore yang sudah terpasang, rules tidak diubah.
+  - Desktop: klik kiri tahan tembak, klik kanan tahan bidik, R reload,
+    Q bidik, F tembak; R/Q masuk pengaturan hotkey dan bisa diganti.
+    Info Desktop/Mobile diperbarui, toast petunjuk sekali saat mulai.
+- Fitur dirubah: crosshair sekarang tampil juga di orang ketiga saat
+  senjata dipilih (sebelumnya hanya POV); tombol punch/F/klik layar
+  mode crosshair menembak bila senjata dipilih; jalan melambat 0,55x
+  saat membidik di darat; teks katalog 500 -> 505 item.
+- Fitur dihapus: tidak ada. Login, gender terkunci, inventory, portal
+  Nether, Sayap Arutala Putih + terbang, multiplayer, preset grafik,
+  panel, dan layout kontrol lama tidak diubah selain tombol baru di
+  atas. Engine pendamping Muse dan paket 70 update lama tetap mati.
+- Kendala/error: tes headless pertama menemukan error TDZ
+  ("Cannot access 'started' before initialization") karena pilihSlot(0)
+  awal memanggil segarkan HUD senjata sebelum `started` dideklarasikan;
+  diperbaiki dengan membaca status mulai dari visibilitas HUD health.
+  Scope awalnya menzoom punggung sendiri di orang ketiga; diperbaiki
+  scope masuk POV penuh dan crosshair biasa disembunyikan saat scope.
+  Chrome sistem VM terblokir policy WebGL, tes memakai
+  chrome-headless-shell + SwiftShader (2-12 FPS, waktu game ikut
+  melambat karena cap dt), jadi laju tembak terukur lebih lambat dari
+  HP asli; angka statistik di atas dari kode, bukan FPS headless.
+- Verifikasi lokal (salinan tes, Firebase di-stub, bukan game live):
+  katalog 505, fire button + HUD ammo/HP tampil, pistol 18 dmg,
+  SMG otomatis 19 peluru keluar dan NPC 100 -> 46 HP, rifle 16 dmg,
+  shotgun 72 dmg jarak dekat, sniper kill NPC, recoil pitch permanen
+  terukur sesuai rumus, reload mengisi magasin penuh, scope overlay +
+  POV, player 100 -> 65 -> mati -> overlay -> respawn (0,0,0) HP 100,
+  bounding box model senjata menghadap depan, screenshot profil
+  rifle + scope POV, nol error konsol/pageerror.
+- Batas belum terverifikasi: rasa recoil dan posisi fire button/Scope
+  di HP Haru, FPS saat tembak-menembak di HP, damage multiplayer dua
+  perangkat asli (tracer pemain lain arahnya mendatar mengikuti hadap
+  karena pitch tidak tersinkron; damage bersifat client-authoritative
+  untuk main santai antar teman, bukan anti-cheat), kuota Firestore
+  saat SMG menembak terus, dan klien versi lama akan menampilkan
+  pesan @dmg/@mati sebagai chat biasa. Cadangan peluru tak terbatas
+  dipilih agar tahap ini tidak menyulitkan; magasin/reload tetap ada.
+
 ## 22 Desember 2026, 13.15 WIB — Perbaikan tempelan Sayap Arutala Putih (screenshot Haru)
 - Masalah: dari screenshot HP Haru, pangkal sayap terlihat melayang
   terpisah dari punggung saat terbang. Penyebabnya sayap menempel di

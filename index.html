@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612221315">
+<link rel="stylesheet" href="src/style.css?v=202612221426">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -99,13 +99,24 @@
   <div id="nama-kepala" class="hidden" aria-hidden="true"></div>
   <div id="chat-bubble" class="hidden" aria-live="polite"></div>
   <div id="pov-indikator" class="hidden" aria-live="polite"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>POV</span></div>
-  <div id="petunjuk">Tombol tas / E: buka katalog 500 item &nbsp;•&nbsp; Slot kosong = tangan &nbsp;•&nbsp; Info lengkap ada di menu</div>
+  <div id="petunjuk">Tombol tas / E: buka katalog 505 item &nbsp;•&nbsp; Slot kosong = tangan &nbsp;•&nbsp; Info lengkap ada di menu</div>
   <nav id="hotbar" class="hidden" aria-label="Hotbar"></nav>
   <button id="btn-tas" class="hidden" type="button" aria-label="Buka tas" aria-expanded="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8a7 7 0 0 1 14 0v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9 13h6v4H9z"/></svg></button>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
   <button id="btn-punch" class="hidden" type="button" aria-label="Punch"><img class="ikon-aksi" src="assets/ui/ikon-punch.png?v=202612221315" alt="" draggable="false"></button>
   <button id="btn-lompat" class="hidden" type="button" aria-label="Lompat"><img class="ikon-aksi" src="assets/ui/ikon-lompat.png?v=202612221315" alt="" draggable="false"></button>
   <button id="btn-jongkok" class="hidden" type="button" aria-label="Jongkok"><img class="ikon-aksi" src="assets/ui/ikon-jongkok.png?v=202612221315" alt="" draggable="false"></button>
+  <button id="btn-tembak" class="hidden" type="button" aria-label="Tembak"><svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></button>
+  <button id="btn-bidik" class="hidden" type="button" aria-label="Bidik scope sniper" aria-pressed="false"><svg class="ikon-aksi ikon-svg-aksi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4"/><path d="M12 12h.01" stroke-width="3"/></svg><span>Scope</span></button>
+  <div id="hud-status" class="hidden" aria-label="Health dan amunisi">
+    <div id="hud-health-wrap"><span id="hud-health-label">HP</span><div id="hud-health-bar"><div id="hud-health-isi"></div></div><span id="hud-health-angka">100</span></div>
+    <button id="hud-ammo" class="hidden" type="button" aria-label="Amunisi, tap untuk reload"></button>
+  </div>
+  <div id="hitmarker" class="hidden" aria-hidden="true"></div>
+  <div id="indikator-kena" class="hidden" aria-hidden="true"></div>
+  <div id="overlay-kena" aria-hidden="true"></div>
+  <div id="overlay-scope" class="hidden" aria-hidden="true"><div class="scope-garis scope-vertikal"></div><div class="scope-garis scope-horizontal"></div></div>
+  <div id="overlay-mati" class="hidden" role="alertdialog" aria-label="Kamu mati"><div id="overlay-mati-judul">Kamu mati</div><div id="overlay-mati-sub">Respawn di spawn…</div></div>
   <div id="loading" class="hidden">Memuat karakter…</div>
   <div id="vignette" aria-hidden="true"></div>
   <div id="portal-overlay" aria-hidden="true"></div>
@@ -141,6 +152,7 @@
           <li><b>E</b> — buka/tutup tas &amp; katalog &nbsp;•&nbsp; <b>Esc</b> — tutup panel</li>
           <li><b>1–9</b> — pilih slot hotbar</li>
           <li><b>F</b> — pakai item terpilih: slot kosong/alat = pukul &amp; hancurkan blok (tahan), slot blok = pasang blok, flint and steel = nyalakan api</li>
+          <li><b>Senjata</b> — ambil pistol/SMG/rifle/shotgun/sniper di tab <b>Alat</b>, taruh di hotbar. <b>Klik kiri tahan / F</b> = tembak (semi-otomatis tap berulang), <b>klik kanan tahan / Q</b> = bidik (sniper jadi scope zoom), <b>R</b> = reload. Recoil mendorong bidikan naik, tahan mouse ke bawah untuk mengimbanginya. Health 100, mati = respawn di spawn.</li>
           <li><b>Seret mouse</b> — putar kamera &nbsp;•&nbsp; <b>Roda mouse</b> — zoom, zoom sangat dekat jadi POV</li>
           <li>Di katalog: klik item untuk mengangkatnya, lalu klik slot tas/hotbar untuk menaruhnya. Klik item yang sama untuk membatalkan.</li>
           <li>Semua tombol di atas bisa diubah di menu ☰ → <b>Pengaturan Hotkey</b>.</li>
@@ -156,9 +168,10 @@
           <li><b>Sayap Arutala Putih</b> — pakai/lepas di menu ☰. Di darat sayap jadi perisai di punggung. <b>Tap lompat dua kali</b> (tap lagi di udara) untuk terbang: joystick mengarahkan terbang mengikuti kamera, seret layar ke atas untuk naik, ke bawah untuk menukik. Tahan tombol lompat naik lebih kuat, tahan tombol jongkok turun, tap lompat sekali di udara = kepakan pendorong. Mendarat pelan untuk berhenti terbang.</li>
           <li><b>Tombol jongkok</b> — tahan untuk jongkok</li>
           <li><b>Tombol aksi</b> — berubah sesuai slot: tangan/alat = pukul &amp; hancurkan blok (tahan), blok = pasang blok, flint and steel = nyalakan api</li>
+          <li><b>Senjata</b> — ambil pistol/SMG/rifle/shotgun/sniper di tab <b>Alat</b>, taruh di hotbar. Tombol <b>tembak</b> besar kanan muncul saat senjata dipilih: tahan untuk SMG/rifle, tap berulang untuk pistol/shotgun/sniper. <b>Tap angka amunisi</b> di atas hotbar = reload. Sniper ada tombol <b>Scope</b> di kanan layar. Recoil mendorong bidikan naik sesuai senjata. Health 100, mati = respawn di spawn.</li>
           <li><b>Seret layar</b> — putar kamera &nbsp;•&nbsp; <b>Cubit dua jari</b> — zoom, zoom sangat dekat jadi POV</li>
           <li><b>Hotbar bawah</b> — tap slot untuk memilih item</li>
-          <li><b>Tombol tas</b> kiri atas — buka tas &amp; katalog 500 item. Tap item untuk mengangkatnya, lalu tap slot tas/hotbar untuk menaruhnya. Tap item yang sama untuk membatalkan.</li>
+          <li><b>Tombol tas</b> kiri atas — buka tas &amp; katalog 505 item. Tap item untuk mengangkatnya, lalu tap slot tas/hotbar untuk menaruhnya. Tap item yang sama untuk membatalkan.</li>
           <li><b>Menu ☰</b> kiri atas — grafik, MOD Menu, suara, layar penuh, info, hotkey, keluar</li>
           <li>Pasang blok di bawah kaki: lompat, arahkan kamera ke bawah, tap tombol pasang.</li>
           <li>Portal: rangka obsidian 4 lebar x 5 tinggi, lubang tengah 2x3 kosong, nyalakan pakai flint and steel.</li>
@@ -219,6 +232,6 @@
 </div>
 <canvas id="game"></canvas>
 <script type="module" src="src/auth.js?v=202612221315"></script>
-<script type="module" src="src/main.js?v=202612221315"></script>
+<script type="module" src="src/main.js?v=202612221426"></script>
 </body>
 </html>
