@@ -396,3 +396,18 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .bar-health-kepala{position:absolute;z-index:23;left:0;top:0;will-change:transform;transform:translate3d(-200px,-200px,0) translate(-50%,-100%);width:64px;height:8px;border-radius:99px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.6);overflow:hidden;pointer-events:none}
 .bar-health-kepala>div{height:100%;background:#4ade80;border-radius:99px}
 .bar-health-kepala>div.rendah{background:#ef4444}
+
+/* ===== Desktop mouse+keyboard ala Minecraft (22 Des 2026) ===== */
+/* Kontrol sentuh tidak pernah tampil di mode desktop, apa pun jalur
+   JS yang mencoba menampilkannya. Mode ditentukan pointer utama +
+   input nyata terakhir (sentuhan memunculkan lagi, mouse/keyboard
+   menyembunyikan lagi), bukan lebar layar/ontouchstart. */
+body.mode-desktop #joystick,
+body.mode-desktop #btn-punch,
+body.mode-desktop #btn-lompat,
+body.mode-desktop #btn-jongkok,
+body.mode-desktop #btn-tembak,
+body.mode-desktop #btn-bidik{display:none!important}
+/* Petunjuk kunci mouse: hanya desktop, sudah main, belum terkunci,
+   tidak ada panel/chat terbuka. Hilang begitu mouse terkunci. */
+#petunjuk-kunci-mouse{position:absolute;z-index:27;left:50%;bottom:calc(clamp(38px,11vmin,52px) + 78px + var(--safe-b));transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font-size:14px;font-weight:700;padding:9px 16px;border-radius:99px;pointer-events:none;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}

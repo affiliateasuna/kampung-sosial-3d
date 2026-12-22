@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <title>Kampung Sosial 3D — Beta</title>
-<link rel="stylesheet" href="src/style.css?v=202612221426">
+<link rel="stylesheet" href="src/style.css?v=202612221429">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -96,10 +96,11 @@
     </div>
   </section>
   <div id="crosshair" class="hidden" aria-hidden="true"></div>
+  <div id="petunjuk-kunci-mouse" class="hidden" role="status">Klik game untuk mengunci mouse &nbsp;•&nbsp; ESC untuk melepas</div>
   <div id="nama-kepala" class="hidden" aria-hidden="true"></div>
   <div id="chat-bubble" class="hidden" aria-live="polite"></div>
   <div id="pov-indikator" class="hidden" aria-live="polite"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>POV</span></div>
-  <div id="petunjuk">Tombol tas / E: buka katalog 505 item &nbsp;•&nbsp; Slot kosong = tangan &nbsp;•&nbsp; Info lengkap ada di menu</div>
+  <div id="petunjuk">E / tombol tas: buka katalog 505 item &nbsp;•&nbsp; Slot kosong = tangan &nbsp;•&nbsp; Info lengkap ada di menu</div>
   <nav id="hotbar" class="hidden" aria-label="Hotbar"></nav>
   <button id="btn-tas" class="hidden" type="button" aria-label="Buka tas" aria-expanded="false"><svg class="ikon-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8a7 7 0 0 1 14 0v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9 13h6v4H9z"/></svg></button>
   <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
@@ -149,11 +150,13 @@
           <li><b>W A S D</b> — jalan &nbsp;•&nbsp; <b>Space</b> — lompat (tahan = lompat terus)</li>
           <li><b>Sayap Arutala Putih</b> — pakai/lepas di menu ☰. Di darat sayap jadi perisai di punggung. <b>Lompat dua kali</b> (Space lagi di udara) untuk terbang: arah terbang mengikuti arah pandang kamera, lihat ke atas untuk naik, lihat ke bawah untuk menukik. Tahan <b>Space</b> naik lebih kuat, tahan <b>C/Ctrl</b> turun, Space sekali di udara = kepakan pendorong. Mendarat pelan di tanah/blok untuk berhenti terbang.</li>
           <li><b>Shift</b> — lari &nbsp;•&nbsp; <b>C / Ctrl</b> — jongkok (tahan)</li>
-          <li><b>E</b> — buka/tutup tas &amp; katalog &nbsp;•&nbsp; <b>Esc</b> — tutup panel</li>
+          <li><b>Klik game</b> — kunci mouse ala Minecraft: cursor hilang jadi crosshair di tengah, gerak mouse langsung putar kamera. <b>Esc</b> — lepas cursor (klik game lagi untuk mengunci lagi). Membuka tas/chat/menu melepas kunci otomatis.</li>
+          <li><b>Klik kiri</b> — punch / hancurkan blok (tahan sampai hancur), termasuk saat slot blok terpilih. <b>Klik kanan</b> — pasang blok / pakai item: slot blok = pasang di sisi yang dibidik (tahan = pasang berulang, lompat + lihat bawah + klik kanan = pasang di bawah kaki), flint and steel = nyalakan api. Pintu belum bisa dibuka-tutup, masih blok biasa.</li>
+          <li><b>E</b> — buka/tutup tas &amp; katalog &nbsp;•&nbsp; <b>T</b> — chat &nbsp;•&nbsp; <b>Esc</b> — lepas cursor / tutup panel</li>
           <li><b>1–9</b> — pilih slot hotbar</li>
-          <li><b>F</b> — pakai item terpilih: slot kosong/alat = pukul &amp; hancurkan blok (tahan), slot blok = pasang blok, flint and steel = nyalakan api</li>
-          <li><b>Senjata</b> — ambil pistol/SMG/rifle/shotgun/sniper di tab <b>Alat</b>, taruh di hotbar. <b>Klik kiri tahan / F</b> = tembak (semi-otomatis tap berulang), <b>klik kanan tahan / Q</b> = bidik (sniper jadi scope zoom), <b>R</b> = reload. Recoil mendorong bidikan naik, tahan mouse ke bawah untuk mengimbanginya. Health 100, mati = respawn di spawn.</li>
-          <li><b>Seret mouse</b> — putar kamera &nbsp;•&nbsp; <b>Roda mouse</b> — zoom, zoom sangat dekat jadi POV</li>
+          <li><b>F</b> — alternatif klik kiri (punch/hancurkan/tembak, tahan bisa)</li>
+          <li><b>Senjata</b> — ambil pistol/SMG/rifle/shotgun/sniper di tab <b>Alat</b>, taruh di hotbar. <b>Klik kiri tahan / F</b> = tembak (semi-otomatis tap berulang), <b>klik kanan tahan / Q</b> = bidik (sniper jadi scope zoom), <b>R</b> = reload. Recoil mendorong bidikan naik, gerakkan mouse ke bawah untuk mengimbanginya. Health 100, mati = respawn di spawn.</li>
+          <li><b>Roda mouse</b> — zoom, zoom sangat dekat jadi POV. Di desktop tidak ada tombol sentuh: semua pakai keyboard + mouse.</li>
           <li>Di katalog: klik item untuk mengangkatnya, lalu klik slot tas/hotbar untuk menaruhnya. Klik item yang sama untuk membatalkan.</li>
           <li>Semua tombol di atas bisa diubah di menu ☰ → <b>Pengaturan Hotkey</b>.</li>
           <li>Portal: buat rangka obsidian 4 lebar x 5 tinggi, lubang tengah 2x3 kosong, nyalakan pakai flint and steel.</li>
@@ -232,6 +235,6 @@
 </div>
 <canvas id="game"></canvas>
 <script type="module" src="src/auth.js?v=202612221315"></script>
-<script type="module" src="src/main.js?v=202612221426"></script>
+<script type="module" src="src/main.js?v=202612221429"></script>
 </body>
 </html>

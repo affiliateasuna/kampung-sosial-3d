@@ -18,6 +18,122 @@ document.addEventListener('contextmenu', e => {
 document.addEventListener('selectstart', e => {
   if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
 });
+
+// ---------- Mode input desktop vs sentuh + kunci mouse (22 Des 2026) ----------
+// Haru main di Windows: cursor harus hilang menyatu jadi crosshair ala
+// Minecraft (Pointer Lock), dan tombol sentuh punch/jongkok/lompat/
+// joystick/tembak/scope tidak boleh tampil di desktop. Mode awal dari
+// pointer utama (fine + hover = mouse/trackpad), BUKAN lebar layar dan
+// BUKAN 'ontouchstart' (Windows touchscreen punya ontouchstart, itu
+// penyebab tombol sentuh muncul di Windows). Sentuhan nyata memunculkan
+// kontrol sentuh lagi, gerakan mouse/keyboard menyembunyikannya lagi,
+// jadi laptop touchscreen tetap benar di kedua cara main.
+let modeInputDesktop = matchMedia('(pointer: fine)').matches
+  && matchMedia('(hover: hover)').matches;
+let sudahMulaiMain = false;
+let pointerTerkunci = false;
+let klikKiriDesktopDitahan = false;   // klik kiri terkunci: punch/break
+let klikKananDesktopDitahan = false;  // klik kanan terkunci: pasang/pakai
+let pukulKeyboardDitahan = false;     // F di desktop = alternatif klik kiri
+const klikPengunciMouse = new Map();  // pointerId -> button klik pengunci
+function adaPanelTerbuka() {
+  return ['panel-inventory', 'panel-hotkey', 'panel-grafik', 'hud',
+    'mod-menu', 'chat-bar', 'layar-login', 'pilih', 'rotate-overlay']
+    .some(id => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('hidden');
+    });
+}
+function segarkanPetunjukKunciMouse() {
+  const el = document.getElementById('petunjuk-kunci-mouse');
+  if (!el) return;
+  const tampil = sudahMulaiMain && modeInputDesktop && !pointerTerkunci
+    && !adaPanelTerbuka();
+  if (el.classList.contains('hidden') === tampil) {
+    el.classList.toggle('hidden', !tampil);
+  }
+}
+// Satu-satunya jalur menampilkan/menyembunyikan kontrol sentuh, agar
+// mulai game / mode punch / HUD senjata tidak memunculkannya lagi di
+// desktop. CSS body.mode-desktop jadi pengaman kedua.
+function segarkanKontrolSentuh() {
+  document.body.classList.toggle('mode-desktop', modeInputDesktop);
+  document.body.classList.toggle('mode-sentuh', !modeInputDesktop);
+  const tampilSentuh = sudahMulaiMain && !modeInputDesktop;
+  for (const id of ['joystick', 'btn-lompat', 'btn-jongkok']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.classList.toggle('hidden', !tampilSentuh);
+    el.style.display = tampilSentuh && id !== 'joystick' ? 'flex' : '';
+  }
+  if (sudahMulaiMain) { terapkanModePunch(); segarkanHudSenjata(); }
+  segarkanPetunjukKunciMouse();
+}
+function hentikanAksiDesktop() {
+  klikPengunciMouse.clear();
+  klikKiriDesktopDitahan = false;
+  klikKananDesktopDitahan = false;
+  pukulKeyboardDitahan = false;
+  bidikMouseDitahan = false;
+  segarkanBidik();
+  lepasTembak('mouse');
+  lepasTembak('keyboard');
+}
+function aturModeInput(desktop) {
+  if (modeInputDesktop === desktop) { segarkanPetunjukKunciMouse(); return; }
+  modeInputDesktop = desktop;
+  if (!desktop) { lepasKunciMouse(); hentikanAksiDesktop(); }
+  else joyEnd(); // joystick sentuh tidak boleh nyangkut saat pindah mouse
+  segarkanKontrolSentuh();
+}
+function kunciMouse() {
+  if (pointerTerkunci || !canvas.requestPointerLock) return;
+  try {
+    const hasil = canvas.requestPointerLock();
+    // Penolakan (cooldown Chrome sesudah ESC, iframe tanpa izin, dll)
+    // diam saja tanpa error mengganggu: petunjuk tetap tampil, user
+    // bisa klik lagi, dan seret kamera fallback tetap jalan.
+    if (hasil && hasil.catch) hasil.catch(() => segarkanPetunjukKunciMouse());
+  } catch (e) { segarkanPetunjukKunciMouse(); }
+}
+function lepasKunciMouse() {
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+document.addEventListener('pointerlockchange', () => {
+  pointerTerkunci = document.pointerLockElement === canvas;
+  if (pointerTerkunci) {
+    // Seret fallback dari klik pengunci dibersihkan: mulai sekarang
+    // gerakan mouse murni memutar kamera lewat movementX/Y.
+    pointers.clear();
+    lastPinch = 0;
+    tapCandidate = null;
+    clearTimeout(punchHoldTimer);
+  } else {
+    // ESC / panel dibuka / fokus hilang: aksi tahan berhenti bersih.
+    hentikanAksiDesktop();
+  }
+  segarkanPetunjukKunciMouse();
+});
+document.addEventListener('pointerlockerror', segarkanPetunjukKunciMouse);
+addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') aturModeInput(false);
+  else if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+    aturModeInput(true);
+  }
+}, true);
+addEventListener('pointermove', e => {
+  if ((e.pointerType === 'mouse' || e.pointerType === 'pen')
+      && !modeInputDesktop) aturModeInput(true);
+}, true);
+addEventListener('keydown', e => {
+  // Keyboard fisik (bukan keyboard virtual HP yang code-nya kosong)
+  // berarti mode desktop: tombol sentuh disembunyikan lagi.
+  if (!modeInputDesktop
+      && /^(Key[A-Z]|Digit[1-9]|Space|Shift|Control|Escape|Arrow)/
+        .test(e.code || '')) aturModeInput(true);
+}, true);
+setInterval(segarkanPetunjukKunciMouse, 300);
+segarkanKontrolSentuh();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -1859,7 +1975,12 @@ let kebalSampai = 0;          // performance.now() batas kebal spawn
 let terakhirKena = -99999;    // performance.now() terakhir kena damage
 let triggerTembak = false;    // tombol tembak / klik / F ditahan
 let tembakTepi = false;       // baru ditekan (untuk senjata semi)
-let bidikDitahan = false;     // klik kanan / Q ditahan
+let bidikDitahan = false;     // hasil gabungan klik kanan + Q di bawah
+let bidikMouseDitahan = false;
+let bidikKeyboardDitahan = false;
+function segarkanBidik() {
+  bidikDitahan = bidikMouseDitahan || bidikKeyboardDitahan;
+}
 let scopeAktif = false;       // toggle Scope sniper di HP
 let cooldownTembak = 0;
 let reloadSisa = 0;           // >0 sedang reload
@@ -1900,11 +2021,13 @@ function segarkanHudSenjata() {
   // jadi status mulai dibaca dari HUD health yang tampil saat start().
   const sudahMulai = hudStatus && !hudStatus.classList.contains('hidden');
   if (btnTembak) {
-    btnTembak.classList.toggle('hidden', !(sudahMulai && id));
-    btnTembak.style.display = sudahMulai && id ? 'flex' : '';
+    // Desktop menembak pakai klik kiri, tombol tembak sentuh disembunyikan.
+    const tampilTembak = sudahMulai && id && !modeInputDesktop;
+    btnTembak.classList.toggle('hidden', !tampilTembak);
+    btnTembak.style.display = tampilTembak ? 'flex' : '';
   }
   if (btnBidik) {
-    const tampil = sudahMulai && id === 'sniper';
+    const tampil = sudahMulai && id === 'sniper' && !modeInputDesktop;
     btnBidik.classList.toggle('hidden', !tampil);
     btnBidik.style.display = tampil ? 'flex' : '';
     btnBidik.classList.toggle('aktif', scopeAktif);
@@ -1920,7 +2043,8 @@ function segarkanHudSenjata() {
         : `${s.nama}  ${ammoSenjata[id]} / ${s.magasin}  ∞`;
       hudAmmo.classList.toggle('reload', reloadSisa > 0);
       hudAmmo.setAttribute('aria-label',
-        `Amunisi ${s.nama} ${ammoSenjata[id]} dari ${s.magasin}, tap untuk reload`);
+        `Amunisi ${s.nama} ${ammoSenjata[id]} dari ${s.magasin}, `
+        + (modeInputDesktop ? 'tekan R untuk reload' : 'tap untuk reload'));
     }
   }
   segarkanHudHealth();
@@ -2384,29 +2508,36 @@ function mulaiReload(id = senjataAktifId()) {
   suaraKlikSenjata('reload');
   segarkanHudSenjata();
 }
-function tekanTembak() {
+// Sumber tembak dipisah (tombol sentuh / klik mouse / F / tap) agar
+// melepas satu jalur tidak menghentikan tembakan jalur lain yang
+// masih ditahan. lepasTembak() tanpa sumber = berhenti semua.
+const sumberTembak = new Set();
+function tekanTembak(sumber = 'umum') {
   if (!started || pausedPortrait || panelInventoryTerbuka || playerMati) return;
   if (!senjataAktifId()) return;
+  sumberTembak.add(sumber);
   triggerTembak = true;
   tembakTepi = true;
   if (btnTembak) btnTembak.classList.add('aktif');
 }
-function lepasTembak() {
-  triggerTembak = false;
+function lepasTembak(sumber) {
+  if (sumber) sumberTembak.delete(sumber);
+  else sumberTembak.clear();
+  triggerTembak = sumberTembak.size > 0;
   // tembakTepi sengaja tidak dihapus di sini: tap sangat singkat
   // (tekan+lepas sebelum frame berikutnya) tetap harus menembak
   // sekali untuk senjata semi-otomatis. updateSenjata menghabiskannya.
-  if (btnTembak) btnTembak.classList.remove('aktif');
+  if (!triggerTembak && btnTembak) btnTembak.classList.remove('aktif');
 }
 if (btnTembak) {
   btnTembak.addEventListener('pointerdown', e => {
     e.preventDefault();
     btnTembak.setPointerCapture(e.pointerId);
     siapkanAudio();
-    tekanTembak();
+    tekanTembak('tombol');
   });
-  btnTembak.addEventListener('pointerup', lepasTembak);
-  btnTembak.addEventListener('pointercancel', lepasTembak);
+  btnTembak.addEventListener('pointerup', () => lepasTembak('tombol'));
+  btnTembak.addEventListener('pointercancel', () => lepasTembak('tombol'));
 }
 if (btnBidik) {
   btnBidik.addEventListener('click', () => {
@@ -2554,11 +2685,91 @@ const pointers = new Map();
 let lastPinch = 0;
 
 let tapCandidate = null; // tap singkat tanpa geser = punch (mode Crosshair)
+
+// ---------- Aksi klik desktop ala Minecraft (22 Des 2026) ----------
+// Klik kiri = punch/break (termasuk slot blok: TIDAK memasang blok),
+// klik kanan = pasang blok / pakai item (flint). Senjata pengecualian:
+// klik kiri tembak, klik kanan tahan bidik/scope. Jalur tombol sentuh
+// HP (punch()/mulaiPunchHold) tidak diubah sama sekali.
+function pukulDesktopSekali() {
+  if (!started || pausedPortrait || panelInventoryTerbuka
+      || adaPanelTerbuka()) return;
+  ayunTangan();
+  // Tap sekali memberi kemajuan retak; tahan klik menghancurkan terus
+  // di loop sampai blok hancur atau klik dilepas.
+  if (targetBlock) {
+    if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
+    breakProgress += 0.3 * kecepatanPukul()
+      / BLOCK_TYPES[targetBlock.userData.jenis].keras;
+    spawnPartikel(targetBlock.position, targetBlock.userData.jenis, 5);
+    if (breakProgress >= 1) hancurkanBlok(targetBlock);
+  }
+}
+function pakaiKananDesktopSekali() {
+  if (!started || pausedPortrait || panelInventoryTerbuka
+      || adaPanelTerbuka()) return;
+  if (senjataAktifId()) return; // klik kanan senjata = bidik, bukan pasang
+  if (itemAktifFlint()) { ayunTangan(); pakaiFlintSteel(); }
+  else if (itemAktifBlok()) { ayunTangan(); pasangBlok(); }
+  // Blok dengan interaksi khusus (pintu buka-tutup dll) belum ada di
+  // game ini, jadi klik kanan tangan kosong/alat tidak melakukan
+  // apa-apa. Pintu saat ini hanya blok yang bisa dipasang/dihancurkan.
+}
+function mulaiKlikKiriDesktop() {
+  siapkanAudio();
+  if (senjataAktifId()) { tekanTembak('mouse'); return; }
+  klikKiriDesktopDitahan = true;
+  pukulDesktopSekali();
+}
+function mulaiKlikKananDesktop() {
+  siapkanAudio();
+  if (senjataAktifId()) {
+    bidikMouseDitahan = true;
+    segarkanBidik();
+    return;
+  }
+  klikKananDesktopDitahan = true;
+  pakaiKananDesktopSekali();
+}
+
 canvas.addEventListener('pointerdown', e => {
+  const mouseDesktop = (e.pointerType === 'mouse' || e.pointerType === 'pen')
+    && modeInputDesktop;
+  if (mouseDesktop && sudahMulaiMain) {
+    // Panel/chat/menu terbuka: klik area game tidak mengunci mouse dan
+    // tidak menembus jadi aksi game (cursor bebas untuk klik UI).
+    if (pausedPortrait || adaPanelTerbuka()) return;
+    if (pointerTerkunci) {
+      e.preventDefault();
+      if (e.button === 0) mulaiKlikKiriDesktop();
+      else if (e.button === 2) mulaiKlikKananDesktop();
+      return;
+    }
+    if (canvas.requestPointerLock) {
+      // Klik ini HANYA mengunci mouse: tidak punch/tembak/pasang blok.
+      // Pointer tetap dicatat agar seret kamera fallback jalan bila
+      // kunci ditolak (mis. cooldown Chrome sesudah ESC); begitu
+      // terkunci, pointerlockchange membersihkan catatan seret ini.
+      klikPengunciMouse.set(e.pointerId, e.button);
+      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      tapCandidate = null;
+      kunciMouse();
+      return;
+    }
+    // Browser tanpa Pointer Lock: klik kiri/kanan tetap ala Minecraft,
+    // kamera diseret sambil klik ditahan (cursor tetap terlihat).
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    tapCandidate = null;
+    if (e.button === 0) mulaiKlikKiriDesktop();
+    else if (e.button === 2) mulaiKlikKananDesktop();
+    return;
+  }
   if (e.pointerType === 'mouse' && started && senjataAktifId()
       && !panelInventoryTerbuka && !pausedPortrait) {
-    if (e.button === 0) { siapkanAudio(); tekanTembak(); }
-    if (e.button === 2) bidikDitahan = true;
+    if (e.button === 0) { siapkanAudio(); tekanTembak('mouse'); }
+    if (e.button === 2) { bidikMouseDitahan = true; segarkanBidik(); }
   }
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2574,12 +2785,25 @@ canvas.addEventListener('pointerdown', e => {
     punchHoldTimer = setTimeout(() => {
       if (tapCandidate === kandidat && pointers.size === 1) {
         kandidat.held = true;
-        mulaiPunchHold();
+        mulaiPunchHold('sentuh');
       }
     }, 200);
   }
 });
 canvas.addEventListener('pointermove', e => {
+  if (pointerTerkunci
+      && (e.pointerType === 'mouse' || e.pointerType === 'pen')) {
+    // Terkunci ala Minecraft: cursor Windows hilang, gerakan mouse
+    // langsung memutar kamera tanpa drag/tahan klik. Sensitivitas dan
+    // arah sama persis dengan seret kamera (0,005 rad/px).
+    if (!sudahMulaiMain || pausedPortrait || adaPanelTerbuka()) return;
+    camYaw -= (e.movementX || 0) * 0.005;
+    if (camYaw > Math.PI) camYaw -= Math.PI * 2;
+    if (camYaw < -Math.PI) camYaw += Math.PI * 2;
+    camPitch = THREE.MathUtils.clamp(
+      camPitch + (e.movementY || 0) * 0.005, -1.45, 1.45);
+    return;
+  }
   if (!pointers.has(e.pointerId)) return;
   const prev = pointers.get(e.pointerId);
   const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
@@ -2588,7 +2812,7 @@ canvas.addEventListener('pointermove', e => {
   if (tapCandidate && tapCandidate.id === e.pointerId
       && Math.hypot(e.clientX - tapCandidate.x, e.clientY - tapCandidate.y) >= 12) {
     clearTimeout(punchHoldTimer);
-    if (tapCandidate.held) berhentiPunchHold();
+    if (tapCandidate.held) berhentiPunchHold('sentuh');
     tapCandidate = null;
   }
   if (pointers.size === 1) {
@@ -2606,17 +2830,35 @@ canvas.addEventListener('pointermove', e => {
     lastPinch = d;
   }
 });
-canvas.addEventListener('pointerup', e => {
-  if (e.pointerType !== 'mouse') return;
-  if (e.button === 0) lepasTembak();
-  if (e.button === 2) bidikDitahan = false;
-});
+const lepasKlikDesktop = e => {
+  if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+  // Klik pengunci dilepas: bukan aksi, jangan punch/tembak/pasang.
+  // Button lain dengan pointerId mouse yang sama tetap dilepas normal.
+  if (klikPengunciMouse.get(e.pointerId) === e.button) return;
+  if (e.button === 0) {
+    klikKiriDesktopDitahan = false;
+    lepasTembak('mouse');
+  }
+  if (e.button === 2) {
+    klikKananDesktopDitahan = false;
+    bidikMouseDitahan = false;
+    segarkanBidik();
+  }
+};
+canvas.addEventListener('pointerup', lepasKlikDesktop);
+canvas.addEventListener('pointercancel', lepasKlikDesktop);
 const endPointer = e => {
+  if (klikPengunciMouse.get(e.pointerId) === e.button) {
+    klikPengunciMouse.delete(e.pointerId);
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastPinch = 0;
+    return;
+  }
   // Tap singkat (<250ms, geser <12px) di mode Crosshair = punch.
   // Seret lebih jauh/lama tetap murni gerakan kamera, tidak punch.
   clearTimeout(punchHoldTimer);
   if (tapCandidate && tapCandidate.id === e.pointerId && tapCandidate.held) {
-    berhentiPunchHold(); // layar dilepas = punch berulang berhenti
+    berhentiPunchHold('sentuh'); // layar dilepas = punch berulang berhenti
   } else if (e.type === 'pointerup' && tapCandidate && tapCandidate.id === e.pointerId
       && modePunch === 'crosshair'
       && performance.now() - tapCandidate.waktu < 250
@@ -2673,10 +2915,14 @@ addEventListener('keydown', e => {
   if (sedangAturHotkey) return; // ditangani penangkap hotkey di panel
   keys[e.code] = true;
   if (e.code === hotkeys.tutup && !e.repeat) {
+    // Saat mouse terkunci, ESC pertama dipakai browser melepas kunci
+    // (cursor kembali); ESC berikutnya menutup panel seperti biasa.
     if (panelInventoryTerbuka) { tutupPanelInventory(); return; }
-    const panelHotkey = document.getElementById('panel-hotkey');
-    if (panelHotkey && !panelHotkey.classList.contains('hidden')) {
-      panelHotkey.classList.add('hidden'); return;
+    for (const id of ['panel-hotkey', 'panel-grafik', 'mod-menu']) {
+      const panel = document.getElementById(id);
+      if (panel && !panel.classList.contains('hidden')) {
+        panel.classList.add('hidden'); return;
+      }
     }
     document.getElementById('hud')?.classList.add('hidden');
     return;
@@ -2692,14 +2938,35 @@ addEventListener('keydown', e => {
     }
     return;
   }
+  // T membuka chat ala Minecraft (bila T tidak dipakai hotkey lain);
+  // membuka chat melepas kunci mouse agar cursor bisa mengetik/klik.
+  if (started && !e.repeat && e.code === 'KeyT'
+      && !Object.values(hotkeys).includes('KeyT')) {
+    const chatBarEl = document.getElementById('chat-bar');
+    if (chatBarEl && chatBarEl.classList.contains('hidden')) {
+      e.preventDefault();
+      bukaChat();
+      return;
+    }
+  }
   if (e.code === hotkeys.lompat) {
     e.preventDefault();
     jumpHeld = true; // ditahan = mendarat langsung lompat lagi
     if (!e.repeat) jump();
   }
-  if (e.code === hotkeys.pakai && !e.repeat) mulaiPunchHold(); // ditahan = punch/tembak terus
+  if (e.code === hotkeys.pakai && !e.repeat) {
+    // F tetap alternatif klik kiri: di desktop punch/break/tembak
+    // (tidak memasang blok), di mode sentuh perilaku lama persis.
+    if (modeInputDesktop) {
+      if (started && !pausedPortrait && !adaPanelTerbuka()) {
+        siapkanAudio();
+        if (senjataAktifId()) tekanTembak('keyboard');
+        else { pukulKeyboardDitahan = true; pukulDesktopSekali(); }
+      }
+    } else mulaiPunchHold('keyboard');
+  }
   if (e.code === hotkeys.reload && !e.repeat) mulaiReload();
-  if (e.code === hotkeys.bidik) bidikDitahan = true;
+  if (e.code === hotkeys.bidik) { bidikKeyboardDitahan = true; segarkanBidik(); }
   if (e.code === hotkeys.jongkok
       || (hotkeys.jongkok === 'KeyC'
         && (e.code === 'ControlLeft' || e.code === 'ControlRight'))) {
@@ -2712,15 +2979,26 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => {
   keys[e.code] = false;
   if (e.code === hotkeys.lompat) jumpHeld = false;
-  if (e.code === hotkeys.pakai) berhentiPunchHold();
-  if (e.code === hotkeys.bidik) bidikDitahan = false;
+  if (e.code === hotkeys.pakai) {
+    pukulKeyboardDitahan = false;
+    lepasTembak('keyboard');
+    berhentiPunchHold('keyboard');
+  }
+  if (e.code === hotkeys.bidik) { bidikKeyboardDitahan = false; segarkanBidik(); }
   if (e.code === hotkeys.jongkok
       || (hotkeys.jongkok === 'KeyC'
         && (e.code === 'ControlLeft' || e.code === 'ControlRight'))) {
     sneakHeld = false;
   }
 });
-addEventListener('blur', () => { jumpHeld = false; sneakHeld = false; bidikDitahan = false; berhentiPunchHold(); clearTimeout(punchHoldTimer); for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => {
+  jumpHeld = false; sneakHeld = false;
+  bidikKeyboardDitahan = false; segarkanBidik();
+  hentikanAksiDesktop();
+  berhentiPunchHold();
+  clearTimeout(punchHoldTimer);
+  for (const k in keys) keys[k] = false;
+});
 
 // Lompat dari tanah; lompat lagi di udara (double jump) membuka
 // Sayap Arutala Putih dan mulai terbang. Saat sudah terbang, tap
@@ -2780,7 +3058,7 @@ function ayunTangan() {
 }
 function punch() {
   if (!started || pausedPortrait || panelInventoryTerbuka) return;
-  if (senjataAktifId()) { tekanTembak(); lepasTembak(); return; }
+  if (senjataAktifId()) { tekanTembak('tap'); lepasTembak('tap'); return; }
   ayunTangan();
   if (itemAktifFlint()) { pakaiFlintSteel(); return; }
   if (itemAktifBlok()) { pasangBlok(); return; }
@@ -3370,23 +3648,30 @@ bangunNether();
 
 // Ditahan (tombol Punch / layar mode Crosshair / F) = ayunan berulang
 // terus-menerus tanpa jeda sampai dilepas, seperti menahan klik di Minecraft.
-function mulaiPunchHold() {
+const sumberPunchHold = new Set();
+function mulaiPunchHold(sumber = 'sentuh') {
   if (!started || pausedPortrait || panelInventoryTerbuka) return;
-  if (senjataAktifId()) { tekanTembak(); return; }
+  if (senjataAktifId()) { tekanTembak(sumber); return; }
+  sumberPunchHold.add(sumber);
   punchHeld = true;
   if (punchPhase < 0) punchPhase = 0;
   if (itemAktifFlint()) pakaiFlintSteel();
   else if (itemAktifBlok()) pasangBlok();
 }
-function berhentiPunchHold() { punchHeld = false; lepasTembak(); }
+function berhentiPunchHold(sumber) {
+  if (sumber) sumberPunchHold.delete(sumber);
+  else sumberPunchHold.clear();
+  punchHeld = sumberPunchHold.size > 0;
+  lepasTembak(sumber);
+}
 const btnPunch = document.getElementById('btn-punch');
 btnPunch.addEventListener('pointerdown', e => {
   e.preventDefault();
   btnPunch.setPointerCapture(e.pointerId);
-  mulaiPunchHold();
+  mulaiPunchHold('sentuh');
 });
-btnPunch.addEventListener('pointerup', berhentiPunchHold);
-btnPunch.addEventListener('pointercancel', berhentiPunchHold);
+btnPunch.addEventListener('pointerup', () => berhentiPunchHold('sentuh'));
+btnPunch.addEventListener('pointercancel', () => berhentiPunchHold('sentuh'));
 
 // Tombol jongkok gaya Minecraft: tahan = jongkok, lepas = berdiri lagi.
 const btnJongkok = document.getElementById('btn-jongkok');
@@ -3599,7 +3884,10 @@ function bukaPanelInventory(tab) {
   if (tab) tabInventory = tab;
   panelInventoryTerbuka = true;
   itemTerangkat = null;
-  bidikDitahan = false;
+  lepasKunciMouse(); // cursor bebas untuk klik tas/katalog
+  hentikanAksiDesktop();
+  bidikKeyboardDitahan = false;
+  segarkanBidik();
   berhentiPunchHold();
   tembakTepi = false;
   jumpHeld = false;
@@ -3631,7 +3919,7 @@ document.addEventListener('pointerdown', e => {
 }, true);
 document.getElementById('btn-info').addEventListener('click', () => {
   document.getElementById('hud').classList.add('hidden');
-  bukaPanelInventory('ontouchstart' in window ? 'info-mobile' : 'info-desktop');
+  bukaPanelInventory(modeInputDesktop ? 'info-desktop' : 'info-mobile');
 });
 
 // ---------- Panel Pengaturan Hotkey ----------
@@ -3701,6 +3989,7 @@ addEventListener('keydown', e => {
   renderHotkey();
 }, true);
 document.getElementById('btn-hotkey').addEventListener('click', () => {
+  lepasKunciMouse();
   document.getElementById('hud').classList.add('hidden');
   panelHotkey.classList.remove('hidden');
   renderHotkey();
@@ -3730,11 +4019,15 @@ const crosshairEl = document.getElementById('crosshair');
 const btnModeTombol = document.getElementById('btn-mode-tombol');
 const btnModeCrosshair = document.getElementById('btn-mode-crosshair');
 function terapkanModePunch() {
-  const tombolTampil = started && modePunch === 'tombol';
+  // Desktop tidak pernah menampilkan tombol punch sentuh, mode apa pun:
+  // klik kiri punch/break, klik kanan pasang/pakai ala Minecraft.
+  const tombolTampil = started && !modeInputDesktop && modePunch === 'tombol';
   btnPunch.classList.toggle('hidden', !tombolTampil);
   btnPunch.style.display = tombolTampil ? 'flex' : '';
-  // Crosshair hanya tampil saat POV; di orang ketiga diganti highlight blok.
-  crosshairEl.classList.toggle('hidden', !(started && povActive));
+  // Crosshair tampil saat POV dan selama mouse terkunci (termasuk
+  // orang ketiga) agar cursor terasa menyatu jadi crosshair.
+  crosshairEl.classList.toggle('hidden',
+    !(started && (povActive || pointerTerkunci)));
   btnModeTombol.classList.toggle('terpilih', modePunch === 'tombol');
   btnModeCrosshair.classList.toggle('terpilih', modePunch === 'crosshair');
   btnModeTombol.setAttribute('aria-pressed', String(modePunch === 'tombol'));
@@ -3744,9 +4037,11 @@ function pilihModePunch(mode) {
   modePunch = mode;
   try { localStorage.setItem('ks3d-mode-punch', mode); } catch (e) { /* abaikan */ }
   terapkanModePunch();
-  showToast(mode === 'crosshair'
-    ? 'Mode punch: Crosshair. Tap layar untuk punch.'
-    : 'Mode punch: Tombol. Pencet tombol Punch ya.');
+  showToast(modeInputDesktop
+    ? 'Di desktop klik kiri punch/break, klik kanan pasang/pakai item.'
+    : mode === 'crosshair'
+      ? 'Mode punch: Crosshair. Tap layar untuk punch.'
+      : 'Mode punch: Tombol. Pencet tombol Punch ya.');
 }
 btnModeTombol.addEventListener('click', () => pilihModePunch('tombol'));
 btnModeCrosshair.addEventListener('click', () => pilihModePunch('crosshair'));
@@ -3808,6 +4103,8 @@ btnChatKirim.addEventListener('click', kirimChat);
 // atau batal, kolom tertutup dan keyboard otomatis off (blur).
 function bukaChat() {
   if (!started) return;
+  lepasKunciMouse(); // cursor bebas untuk mengetik/klik chat
+  hentikanAksiDesktop();
   chatBar.classList.remove('hidden');
   btnChat.setAttribute('aria-expanded', 'true');
   for (const k in keys) keys[k] = false;
@@ -3940,6 +4237,7 @@ function tutupModMenu() {
 }
 btnMod.addEventListener('click', () => {
   const buka = modMenu.classList.toggle('hidden') === false;
+  if (buka) lepasKunciMouse();
   btnMod.setAttribute('aria-expanded', String(buka));
   if (buka) updateModMenu();
 });
@@ -4519,21 +4817,22 @@ async function start(kind) {
   tutupModMenu();
   updateModMenu();
   chatHistory.classList.remove('hidden');
-  if ('ontouchstart' in window) joyEl.classList.remove('hidden');
-  btnLompat.classList.remove('hidden');
-  btnLompat.style.display = 'flex'; // selalu tampil saat game jalan, semua perangkat
-  btnJongkok.classList.remove('hidden');
-  btnJongkok.style.display = 'flex';
   hotbarEl.classList.remove('hidden');
   btnTas.classList.remove('hidden');
   btnTas.style.display = 'flex';
   started = true;
+  sudahMulaiMain = true;
+  // Joystick/lompat/jongkok/punch/tembak/scope hanya di mode sentuh;
+  // desktop memakai WASD/Space/Shift/C-Ctrl + klik kiri/kanan.
+  segarkanKontrolSentuh();
   hudStatus.classList.remove('hidden');
   segarkanHudSenjata();
   try {
     if (!localStorage.getItem('ks3d-senjata-petunjuk')) {
       localStorage.setItem('ks3d-senjata-petunjuk', '1');
-      setTimeout(() => showToast('Senjata baru! Buka tas tab Alat: pistol, SMG, rifle, shotgun, sniper. Taruh di hotbar, tombol tembak muncul di kanan.'), 900);
+      setTimeout(() => showToast(modeInputDesktop
+        ? 'Senjata baru! Buka tas tab Alat: pistol, SMG, rifle, shotgun, sniper. Taruh di hotbar, klik kiri tembak, klik kanan bidik, R reload.'
+        : 'Senjata baru! Buka tas tab Alat: pistol, SMG, rifle, shotgun, sniper. Taruh di hotbar, tombol tembak muncul di kanan.'), 900);
     }
   } catch (e) {}
   terapkanModePunch(); // tombol punch/crosshair sesuai mode tersimpan
@@ -5326,7 +5625,7 @@ function mpKeadaanSendiri() {
   if (bergerak) bit |= MP_BIT.gerak;
   if (bergerak && runBlend > 0.5) bit |= MP_BIT.lari;
   if (sneakBlend > 0.5) bit |= MP_BIT.jongkok;
-  if (punchPhase >= 0 || punchHeld) bit |= MP_BIT.punch;
+  if (punchPhase >= 0 || punchHeld || klikKiriDesktopDitahan || pukulKeyboardDitahan) bit |= MP_BIT.punch;
   if (!grounded) bit |= MP_BIT.udara;
   if (sayapDipakai) bit |= MP_BIT.sayap;
   if (terbang) bit |= MP_BIT.terbang;
@@ -5741,7 +6040,7 @@ function animate() {
   if (punchPhase >= 0) {
     punchPhase += dt / PUNCH_DURASI;
     if (punchPhase >= 1) {
-      punchPhase = (punchHeld || punchQueued) ? 0 : -1;
+      punchPhase = (punchHeld || klikKiriDesktopDitahan || pukulKeyboardDitahan || punchQueued) ? 0 : -1;
       punchQueued = false;
     }
     if (punchPhase >= 0) {
@@ -6374,7 +6673,7 @@ function animate() {
 
   // ---------- Target blok, highlight, hancur, pasang, partikel ----------
   // Crosshair hanya saat POV; orang ketiga memakai highlight blok target.
-  crosshairEl.classList.toggle('hidden', !(started && (povActive || senjataAktifId()) && !scopeZoom));
+  crosshairEl.classList.toggle('hidden', !(started && (povActive || senjataAktifId() || pointerTerkunci) && !scopeZoom));
   placeCooldown = Math.max(0, placeCooldown - dt);
   flintCooldown = Math.max(0, flintCooldown - dt);
   if (started) {
@@ -6410,7 +6709,11 @@ function animate() {
   }
   // Tahan punch dengan slot tangan ke blok: retak bertahap + partikel +
   // getaran halus, lalu hancur dengan ledakan partikel warna blok.
-  if (punchHeld && bisaPukul() && targetBlock) {
+  // Klik kiri desktop menghancurkan apa pun slotnya (blok/flint/alat/
+  // tangan) kecuali senjata; jalur sentuh tetap hanya tangan/alat.
+  const pukulTerusDesktop = (klikKiriDesktopDitahan || pukulKeyboardDitahan)
+    && !senjataAktifId();
+  if (((punchHeld && bisaPukul()) || pukulTerusDesktop) && targetBlock) {
     if (breakTarget !== targetBlock) { breakTarget = targetBlock; breakProgress = 0; }
     breakProgress += dt * kecepatanPukul() / BLOCK_TYPES[targetBlock.userData.jenis].keras;
     particleTimer -= dt;
@@ -6426,7 +6729,7 @@ function animate() {
     if (breakProgress >= 1) hancurkanBlok(targetBlock);
   } else if (breakTarget) {
     breakTarget.position.copy(breakTarget.userData.posisiAwal);
-    if (!punchHeld) { breakProgress = 0; breakTarget = null; }
+    if (!punchHeld && !pukulTerusDesktop) { breakProgress = 0; breakTarget = null; }
   }
   if (breakTarget && breakProgress > 0 && blocks.has(breakTarget.userData.kunci)) {
     const tahap = Math.min(4, Math.floor(breakProgress * 5));
@@ -6449,6 +6752,15 @@ function animate() {
   // Tahan di slot flint: percikan berulang dengan jeda cooldown-nya.
   if (punchHeld && itemAktifFlint()) pakaiFlintSteel();
   else if (punchHeld && itemAktifBlok()) pasangBlok();
+  // Tahan klik kanan desktop: pasang/pakai berulang dengan cooldown
+  // yang ada (termasuk pasang di bawah kaki saat lompat + lihat bawah
+  // lewat pasangBawahTimer). Bila slot berganti senjata saat ditahan,
+  // klik kanan berubah jadi bidik sampai dilepas.
+  if (klikKananDesktopDitahan) {
+    if (senjataAktifId()) {
+      if (!bidikMouseDitahan) { bidikMouseDitahan = true; segarkanBidik(); }
+    } else pakaiKananDesktopSekali();
+  }
   // Animasi blok baru dipasang: pop membesar halus.
   for (let i = placingAnims.length - 1; i >= 0; i--) {
     const a = placingAnims[i];
@@ -6519,6 +6831,7 @@ function tutupMenuUtama() {
 }
 btnMenu.addEventListener('click', () => {
   const buka = menuUtama.classList.toggle('hidden') === false;
+  if (buka) lepasKunciMouse();
   btnMenu.setAttribute('aria-expanded', String(buka));
   if (buka) panelGrafik.classList.add('hidden');
 });
@@ -6526,6 +6839,7 @@ for (const id of ['btn-fullscreen', 'btn-mod']) {
   document.getElementById(id).addEventListener('click', tutupMenuUtama);
 }
 document.getElementById('btn-grafik').addEventListener('click', () => {
+  lepasKunciMouse();
   tutupMenuUtama();
   panelGrafik.classList.remove('hidden');
 });

@@ -3,6 +3,102 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 22 Desember 2026, 14.42 WIB — Desktop ala Minecraft: cursor terkunci jadi crosshair, tombol sentuh hilang, klik kiri punch/break, klik kanan pasang/pakai
+- Permintaan Haru 14.19 WIB: "saat aku main di windows cursor di game
+  kampung 3d gak hilang dan menyatu di dalam game, buat kaya
+  minecraft" + 14.26 WIB: "terus kok masih ada button punch, jongkok,
+  lompat? harus nya kan gada di rubah jadi shortcut di keyboard?? aku
+  mau punch / break itu klik kiri place block atau interact block
+  klik kanan".
+- Fitur ditambah:
+  - Pointer Lock ala Minecraft di desktop: klik area game mengunci
+    mouse, cursor Windows hilang, crosshair tampil di tengah layar
+    (termasuk orang ketiga), gerakan mouse langsung memutar kamera
+    tanpa drag/tahan klik. Sensitivitas/arah sama dengan seret kamera
+    lama (0,005 rad/px, pitch clamp -1,45..1,45, yaw bebas 360°).
+    Klik yang mengunci tidak ikut punch/tembak/pasang blok. ESC
+    melepas kunci dan cursor kembali; petunjuk "Klik game untuk
+    mengunci mouse • ESC untuk melepas" tampil saat sudah main di
+    desktop, belum terkunci, dan tidak ada panel/chat terbuka, lalu
+    hilang saat terkunci. Penolakan requestPointerLock (termasuk
+    cooldown Chrome sesudah ESC) ditangani diam-diam: petunjuk tetap
+    tampil, klik lagi untuk mencoba, seret kamera fallback tetap
+    jalan selama belum terkunci.
+  - Membuka tas (E/tombol), chat (T/tombol), menu, MOD menu,
+    Pengaturan Grafik, atau Pengaturan Hotkey melepas kunci mouse
+    agar cursor bisa klik UI. Menutup panel tidak memaksa kunci dari
+    keyboard; klik game lagi untuk mengunci. Klik tombol UI/hotbar
+    tidak mengunci mouse dan tidak menembus jadi aksi game.
+  - T membuka chat ala Minecraft (bila T tidak dipakai hotkey lain).
+- Fitur dirubah:
+  - Mode input desktop vs sentuh ditentukan pointer utama
+    (pointer: fine + hover: hover) dan input nyata terakhir, bukan
+    lebar layar dan bukan 'ontouchstart' (penyebab tombol sentuh
+    muncul di Windows touchscreen). Di desktop tombol punch, jongkok,
+    lompat, joystick, tombol tembak, dan tombol scope tidak tampil
+    sama sekali; yang tampil hanya HUD desktop (hotbar, menu, chat,
+    tas, health/amunisi, FPS, crosshair, petunjuk kunci mouse).
+    Sentuhan nyata di laptop touchscreen memunculkan kontrol sentuh
+    lagi, gerakan mouse/keyboard menyembunyikannya lagi. Semua jalur
+    yang menampilkan ulang tombol (mulai game, mode punch, HUD
+    senjata) menghormati mode desktop, ditambah pengaman CSS
+    body.mode-desktop. Di HP/touch semua tombol tetap tampil dan
+    berfungsi seperti sebelumnya.
+  - Klik desktop dipisah ala Minecraft: klik kiri = punch/break
+    (tap sekali satu ayunan + kemajuan retak, tahan menghancurkan
+    terus sampai blok hancur/lepas klik), termasuk saat slot blok
+    terpilih — klik kiri tidak lagi memasang blok di desktop. Klik
+    kanan = pasang blok di hologram/sisi yang dibidik (tahan pasang
+    berulang dengan cooldown yang ada, termasuk pasang di bawah kaki
+    saat lompat + kamera ke bawah) atau pakai item (flint and steel
+    sekarang klik kanan, bukan klik kiri). Pengecualian senjata:
+    klik kiri tembak, klik kanan tahan bidik/scope, R reload, Q
+    bidik alternatif. F tetap alternatif klik kiri di desktop
+    (punch/break/tembak). WASD gerak, Space lompat + double jump
+    sayap, Shift lari, C/Ctrl jongkok (mapping lama yang disetujui
+    Haru, tidak ditukar), E tas, 1-9 slot. Menu konteks klik kanan
+    tetap tidak muncul. Jalur tombol sentuh HP tidak diubah: tombol
+    punch/tap layar di HP tetap seperti sebelumnya, termasuk pasang
+    blok dari slot blok.
+  - Info Desktop diperbarui: klik kunci mouse, gerak mouse putar
+    kamera, ESC lepas cursor, klik kiri punch/break, klik kanan
+    pasang/pakai, T chat; petunjuk "seret mouse" dan F pasang blok
+    dihapus. Toast senjata dan mode punch menyesuaikan mode desktop.
+  - Sumber aksi tahan dipisah (klik mouse / F / tombol sentuh / tap,
+    klik kanan vs Q) agar melepas satu jalur tidak menghentikan
+    jalur lain yang masih ditahan; lepas klik/ESC/panel/blur
+    menghentikan aksi bersih.
+- Fitur dihapus: tombol sentuh di desktop (punch, jongkok, lompat,
+  joystick, tembak, scope) dan petunjuk seret mouse di Info Desktop.
+  Tidak ada fitur gameplay yang dihapus; di HP semuanya tetap ada.
+- Kendala/error: tidak ada error sintaks (node --check lolos).
+  Tes lokal Chrome headless (CDN disajikan lokal + stub Firebase
+  khusus harness tes, repo tidak berubah): 30/31 cek desktop lolos
+  (mode desktop dari pointer fine, semua tombol sentuh sembunyi,
+  HUD tampil, klik mengunci pointerLockElement=game, crosshair
+  tampil, petunjuk hilang/tampil lagi, gerak mouse memutar kamera,
+  E membuka tas + melepas kunci, tombol tembak/scope tetap sembunyi
+  saat pistol terpilih, klik pengunci tidak menembak, klik kiri
+  menembak amunisi 12->11, WASD/Shift/Space/Ctrl jalan, T membuka
+  chat + melepas kunci) dan 12/12 cek blok/mode (klik kanan slot
+  tanah memasang blok terbukti screenshot, sentuhan nyata
+  memunculkan tombol lagi, gerakan mouse menyembunyikan lagi, HP
+  emulasi mode sentuh dengan joystick/lompat/jongkok/punch tampil
+  dan tanpa petunjuk kunci mouse). R reload terpicu (status
+  "reload…") tetapi selesai reload belum teramati karena FPS
+  headless cuma ~3 (waktu game berjalan ~0,15x). ESC asli tidak bisa
+  disimulasikan CDP headless, diganti exitPointerLock() untuk
+  melanjutkan tes; ESC melepas pointer lock adalah perilaku browser.
+- Batas jujur yang belum terverifikasi: rasa pointer lock, sensitivitas,
+  dan klik kiri menghancurkan blok sampai hancur di Windows Haru
+  belum terverifikasi (di headless bidikan blok + FPS ~3 membuat
+  hancur-sampai-selesai tidak teramati visual; jalur retak yang
+  dipakai sama dengan punch lama, dan klik kiri slot blok terbukti
+  tidak memasang). Blok interaktif khusus belum ada di game: pintu
+  masih blok biasa yang bisa dipasang/dihancurkan, belum bisa
+  dibuka-tutup, jadi klik kanan tangan kosong/alat tidak melakukan
+  apa-apa. Cache-bust ?v=202612221429.
+
 ## 22 Desember 2026, 14.26 WIB — Senjata tembak: pistol, SMG, rifle, shotgun, sniper + fire button, health, damage, recoil
 - Permintaan Haru 14.12 WIB: "tambahkan senjata pistol, SMG, Refill,
   shotgun, sniper tambahkan fire button, health, damage (seusai
