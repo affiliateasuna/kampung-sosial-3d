@@ -1294,6 +1294,20 @@ let punchHoldTimer = null; // tahan layar mode Crosshair sebentar sebelum punch 
 const PUNCH_DURASI = 0.26; // ayunan singkat khas Minecraft
 let sneakHeld = false;    // tombol Jongkok / C / Ctrl ditahan
 let sneakBlend = 0;       // 0 berdiri, 1 jongkok penuh (transisi halus)
+// Sayap Arutala Putih (22 Des 2026, design disetujui Haru): di darat
+// terlipat jadi perisai di punggung, double jump membuka sayap dan
+// terbang mengikuti POV asli kamera. Badan ikut condong natural.
+let sayapDipakai = false;
+try { sayapDipakai = localStorage.getItem('ks3d-sayap-dipakai') === '1'; } catch (e) {}
+let terbang = false;      // sedang terbang pakai sayap
+let flyBlend = 0;         // 0 pose darat, 1 pose terbang (transisi badan)
+let bukaSayap = 0;        // 0 perisai terlipat, 1 sayap terbuka penuh
+let kepakPhase = 0;       // fase kepakan sayap
+let ampKepak = 0;         // amplitudo kepakan halus mengikuti keadaan
+let pitchBadan = 0;       // condong badan terbang (rad, + = ke depan)
+let bankBadan = 0;        // miring banking saat berbelok (rad)
+let kecepatanMaju = 0;    // kecepatan terbang ke depan (momentum)
+const velTerbangXZ = { x: 0, z: 0 }; // kecepatan horizontal terbang halus
 
 const loader = new GLTFLoader();
 // Material tak terlihat kamera tapi tetap melempar bayangan penuh (POV).
@@ -1405,6 +1419,7 @@ async function loadCharacter(kind) {
     peganganId = undefined;
     segarkanPegangan();
     player.add(model);
+    pasangSayapLokal(); // sayap menempel lagi bila karakter dimuat ulang
   } catch (e) {
     console.error('Gagal memuat karakter', e);
     loading.textContent = 'Gagal memuat karakter, coba muat ulang halaman.';
@@ -1501,6 +1516,121 @@ function segarkanPeganganBot(bot, id) {
   bot.pegangan.clear();
   const isi = buatPegangan(id);
   if (isi) bot.pegangan.add(isi);
+}
+
+// ---------- Sayap Arutala Putih (22 Des 2026) ----------
+// Model satu berkas ringan (tools/buat-sayap-arutala-game.py dari
+// design Sculta natural yang disetujui Haru): pose dasar perisai,
+// morph target "terbang" pose terbuka, bulu digabung 6 segmen
+// (kiri/kanan x pangkal/tengah/ujung) agar kepakan bergelombang
+// pangkal ke ujung. Dimuat malas hanya saat ada yang memakai sayap,
+// jadi preset Ringan dan pemain tanpa sayap tidak terbebani.
+const SAYAP_FILE = 'assets/props/sayap-arutala-putih.glb?v=202612221300';
+let sayapTemplate = null;   // grup template hasil muat GLB
+let sayapMemuat = null;     // promise muat yang sedang berjalan
+let sayapLokal = null;      // record sayap karakter sendiri
+function muatSayapTemplate() {
+  if (sayapTemplate) return Promise.resolve(sayapTemplate);
+  if (!sayapMemuat) {
+    sayapMemuat = loader.loadAsync(SAYAP_FILE).then(gltf => {
+      sayapTemplate = gltf.scene;
+      return sayapTemplate;
+    }).catch(e => {
+      console.warn('Gagal memuat Sayap Arutala Putih', e);
+      sayapMemuat = null;
+      return null;
+    });
+  }
+  return sayapMemuat;
+}
+// Buat salinan sayap untuk satu karakter (lokal / pemain lain).
+function buatSayap() {
+  if (!sayapTemplate) return null;
+  const group = sayapTemplate.clone(true);
+  group.position.set(0, 1.42, -0.14); // tengah punggung setinggi bahu
+  group.scale.setScalar(0.94);
+  const segmen = [];
+  group.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.userData.sayapPov = true; // ujung sayap boleh terlihat di tepi POV
+    o.userData.matAsli = o.material;
+    const cocok = /^sayap_(kiri|kanan)_seg(\d)$/.exec(o.name);
+    if (cocok) {
+      segmen.push({ mesh: o, sisi: cocok[1] === 'kanan' ? 1 : -1,
+        seg: Number(cocok[2]) });
+      if (o.morphTargetInfluences) o.morphTargetInfluences[0] = 0;
+    }
+    if (o.name === 'rangka_tengah_permata') group.userData.permata = o;
+  });
+  return { group, segmen };
+}
+// Animasikan satu sayap: buka 0=perisai 1=terbuka, kepakan
+// bergelombang pangkal->ujung, banking, goyangan hidup halus.
+function animasiSayap(sayap, { buka, fase, amp, bank, goyang, t }) {
+  if (!sayap) return;
+  const bukaHalus = buka * buka * (3 - 2 * buka); // smoothstep
+  for (const s of sayap.segmen) {
+    if (s.mesh.morphTargetInfluences) {
+      s.mesh.morphTargetInfluences[0] = bukaHalus;
+    }
+    // Kepakan: segmen ujung tertinggal fase dari pangkal (gelombang).
+    const kepak = Math.sin(fase - s.seg * 0.85) * 0.40 * amp
+      + Math.sin(fase * 0.5 - s.seg * 0.4) * 0.05 * bukaHalus;
+    s.mesh.rotation.z = s.sisi * kepak;
+    // Sapuan ke belakang mengikuti kepakan, tidak kaku lurus.
+    s.mesh.rotation.x = -Math.cos(fase - s.seg * 0.85) * 0.10 * amp;
+    s.mesh.rotation.y = s.sisi * Math.sin(fase - s.seg * 0.85) * 0.05 * amp;
+  }
+  // Pose perisai ikut napas/langkah; terbang ikut banking badan.
+  sayap.group.rotation.z = bank + goyang;
+  sayap.group.rotation.x = Math.sin(t * 1.9) * 0.018 * (1 - bukaHalus)
+    - bukaHalus * 0.06;
+  const permata = sayap.group.userData.permata;
+  if (permata) {
+    const denyut = 1 + (0.10 * bukaHalus + 0.16 * amp)
+      * (0.5 + 0.5 * Math.sin(fase));
+    permata.scale.setScalar(denyut);
+  }
+}
+async function pasangSayapLokal() {
+  if (!sayapDipakai || !model) return;
+  await muatSayapTemplate();
+  if (!sayapDipakai || !model) return;
+  if (!sayapLokal) sayapLokal = buatSayap();
+  if (sayapLokal && sayapLokal.group.parent !== model) {
+    model.add(sayapLokal.group);
+  }
+}
+const btnSayap = document.getElementById('btn-sayap');
+function segarkanTombolSayap() {
+  if (!btnSayap) return;
+  const label = btnSayap.querySelector('.label-tombol');
+  if (label) {
+    label.textContent = sayapDipakai
+      ? 'Sayap Arutala Putih: dipakai' : 'Sayap Arutala Putih';
+  }
+  btnSayap.setAttribute('aria-pressed', String(sayapDipakai));
+  btnSayap.setAttribute('aria-label', sayapDipakai
+    ? 'Lepas Sayap Arutala Putih' : 'Pakai Sayap Arutala Putih');
+}
+if (btnSayap) {
+  btnSayap.addEventListener('click', () => {
+    sayapDipakai = !sayapDipakai;
+    try {
+      localStorage.setItem('ks3d-sayap-dipakai', sayapDipakai ? '1' : '0');
+    } catch (e) {}
+    segarkanTombolSayap();
+    if (sayapDipakai) {
+      pasangSayapLokal();
+      showToast('Sayap Arutala Putih dipakai. Lompat dua kali untuk terbang!');
+    } else {
+      if (sayapLokal) sayapLokal.group.removeFromParent();
+      if (terbang) { terbang = false; velY = Math.min(velY, 0); }
+      showToast('Sayap Arutala Putih dilepas.');
+    }
+  });
+  segarkanTombolSayap();
 }
 
 // ---------- Kamera orbit (drag) + zoom, zoom sangat dekat = POV ----------
@@ -1673,13 +1803,39 @@ addEventListener('keyup', e => {
 });
 addEventListener('blur', () => { jumpHeld = false; sneakHeld = false; berhentiPunchHold(); clearTimeout(punchHoldTimer); for (const k in keys) keys[k] = false; });
 
-// Lompat: hanya dari tanah, gravitasi menarik turun lagi (tidak terbang/double jump)
+// Lompat dari tanah; lompat lagi di udara (double jump) membuka
+// Sayap Arutala Putih dan mulai terbang. Saat sudah terbang, tap
+// lompat sekali = kepakan pendorong ke atas.
 const GRAVITY = -18;
 const JUMP_VEL = 6.9; // tinggi lompat +-1,32 blok: cukup pasang blok di bawah kaki
 function jump() {
-  if (!started || pausedPortrait || panelInventoryTerbuka || !grounded) return;
-  velY = JUMP_VEL;
-  grounded = false;
+  if (!started || pausedPortrait || panelInventoryTerbuka) return;
+  if (grounded) {
+    velY = JUMP_VEL;
+    grounded = false;
+    return;
+  }
+  if (!sayapDipakai) return;
+  if (!terbang) {
+    terbang = true;
+    velY = Math.max(velY, 3.4);
+    kecepatanMaju = Math.max(kecepatanMaju, runBlend > 0.5 ? 6.4 : 4.8);
+    velTerbangXZ.x = Math.sin(facing) * kecepatanMaju * 0.7;
+    velTerbangXZ.z = Math.cos(facing) * kecepatanMaju * 0.7;
+    kepakPhase = -Math.PI / 2; // mulai dari kepakan turun yang kuat
+    pasangSayapLokal();
+    try {
+      if (!localStorage.getItem('ks3d-sayap-petunjuk')) {
+        localStorage.setItem('ks3d-sayap-petunjuk', '1');
+        showToast('Terbang! Arah mengikuti kamera: lihat atas naik, lihat bawah menukik. Tahan lompat naik, tahan jongkok turun.');
+      }
+    } catch (e) {}
+  } else {
+    // Kepakan pendorong: dorongan naik + sedikit kecepatan maju.
+    velY = Math.max(velY, 3.6);
+    kecepatanMaju = Math.min(kecepatanMaju + 0.9, 12);
+    kepakPhase = -Math.PI / 2;
+  }
 }
 const btnLompat = document.getElementById('btn-lompat');
 btnLompat.addEventListener('pointerdown', e => {
@@ -2148,6 +2304,8 @@ function teleportPortal(portal) {
   const titik = titikTibaAman(tiba);
   player.position.set(titik.x, tiba.y, titik.z);
   velY = 0;
+  terbang = false; // teleport portal mengakhiri terbang dengan aman
+  kecepatanMaju = 0;
   grounded = tiba.y <= 0.01;
   facing = Math.atan2(tiba.nx, tiba.nz);
   camYaw = Math.atan2(-tiba.nx, -tiba.nz); // kamera di belakang, portal di belakang player
@@ -3502,7 +3660,8 @@ document.getElementById('btn-mulai').onclick = async () => {
 // [tes-multiplayer-mulai]
 // Logika murni encode/decode + interpolasi (tanpa THREE/DOM) agar
 // bisa dites headless.
-const MP_BIT = { nether: 1, gerak: 2, lari: 4, jongkok: 8, punch: 16, udara: 32 };
+const MP_BIT = { nether: 1, gerak: 2, lari: 4, jongkok: 8, punch: 16, udara: 32,
+  sayap: 64, terbang: 128 };
 function mpEncodeNama(nama, indeksItem, bitKeadaan) {
   const ii = (indeksItem + 1).toString(36).padStart(2, '0');
   const ss = bitKeadaan.toString(36).padStart(2, '0');
@@ -3811,9 +3970,18 @@ async function mpBuatKarakterRemote(remote) {
     if (remote.armR) remote.armR.add(remote.pegangan);
     remote.group.add(botModel);
     remote.siap = true;
+    if (remote.butuhSayap) pasangSayapRemote(remote);
   } catch (e) {
     console.warn('Gagal memuat karakter pemain lain', e);
     remote.memuat = false;
+  }
+}
+async function pasangSayapRemote(remote) {
+  await muatSayapTemplate();
+  if (remote.dihapus || !remote.model || !remote.butuhSayap) return;
+  if (!remote.sayap) remote.sayap = buatSayap();
+  if (remote.sayap && remote.sayap.group.parent !== remote.model) {
+    remote.model.add(remote.sayap.group);
   }
 }
 function mpHapusRemote(uid, umumkan) {
@@ -3850,7 +4018,11 @@ function mpTerimaPemain(uid, data, awal = false) {
       blinkTimer: 1 + Math.random() * 3, blinkPhase: -1,
       phase: Math.random() * Math.PI * 2,
       bubbleTimer: 0, bubbleTeks: '', terakhirDilihat: Date.now(),
-      dimensi: dimensiRemote, posisiRender: null
+      dimensi: dimensiRemote, posisiRender: null,
+      sayap: null, butuhSayap: false, flyBlend: 0, bukaSayap: 0,
+      kepakPhase: Math.random() * Math.PI * 2, ampKepak: 0,
+      pitchBadan: 0, bankBadan: 0, hadapLalu: data.hadap || 0,
+      kecepatanY: 0
     };
     remote.group.position.set((data.x || 0) + asal, data.y || 0, data.z || 0);
     remote.group.rotation.y = data.hadap || 0;
@@ -3873,6 +4045,12 @@ function mpTerimaPemain(uid, data, awal = false) {
   }
   remote.nama = nama;
   if (remote.namaEl) remote.namaEl.textContent = nama;
+  const butuhSayap = (bit & MP_BIT.sayap) !== 0;
+  if (butuhSayap !== remote.butuhSayap) {
+    remote.butuhSayap = butuhSayap;
+    if (butuhSayap && remote.siap) pasangSayapRemote(remote);
+    if (!butuhSayap && remote.sayap) remote.sayap.group.removeFromParent();
+  }
   remote.terakhirDilihat = Date.now();
   const sampel = {
     t: performance.now(),
@@ -3915,6 +4093,10 @@ function updatePlayerRemote(dt, t) {
     remote.group.rotation.y = render.hadap;
     const kecepatan = sebelum && dt > 0
       ? Math.hypot(render.x - sebelum.x, render.z - sebelum.z) / dt : 0;
+    const kecepatanYMentah = sebelum && dt > 0
+      ? (render.y - sebelum.y) / dt : 0;
+    remote.kecepatanY += (kecepatanYMentah - remote.kecepatanY)
+      * Math.min(1, dt * 6);
     const bergerak = (render.bit & MP_BIT.gerak) !== 0 && kecepatan > 0.25;
     const lari = (render.bit & MP_BIT.lari) !== 0;
     remote.moveBlend += ((bergerak ? 1 : 0) - remote.moveBlend) * Math.min(1, dt * 8);
@@ -3976,6 +4158,67 @@ function updatePlayerRemote(dt, t) {
     remote.model.rotation.x = remote.runBlend * remote.moveBlend * 0.17
       * (1 - remote.sneakBlend) * (remote.pendamping ? 0.4 : 1);
     terapkanJongkok(remote.grupAtas, remote.sneakBlend);
+    // Sayap + badan terbang pemain lain: condong mengikuti kecepatan
+    // dan arah vertikal, banking dari laju belok, tidak tegak patung.
+    const remoteTerbang = (render.bit & MP_BIT.terbang) !== 0;
+    remote.flyBlend += ((remoteTerbang ? 1 : 0) - remote.flyBlend)
+      * Math.min(1, dt * 3.5);
+    remote.bukaSayap += (((remoteTerbang || (render.bit & MP_BIT.udara))
+      ? 1 : 0) - remote.bukaSayap) * Math.min(1, dt * (remoteTerbang ? 4 : 2.5));
+    let lajuBelok = 0;
+    if (dt > 0) {
+      let diffHadap = render.hadap - remote.hadapLalu;
+      while (diffHadap > Math.PI) diffHadap -= Math.PI * 2;
+      while (diffHadap < -Math.PI) diffHadap += Math.PI * 2;
+      lajuBelok = diffHadap / dt;
+    }
+    remote.hadapLalu = render.hadap;
+    const bankTarget = remoteTerbang
+      ? THREE.MathUtils.clamp(lajuBelok * 0.40, -0.55, 0.55) : 0;
+    remote.bankBadan += (bankTarget - remote.bankBadan) * Math.min(1, dt * 5);
+    const pitchTarget = THREE.MathUtils.clamp(
+      0.68 + kecepatan * 0.035 - remote.kecepatanY * 0.07, 0.30, 1.20);
+    remote.pitchBadan += (pitchTarget - remote.pitchBadan)
+      * Math.min(1, dt * 4);
+    const ampTarget = remoteTerbang
+      ? (remote.kecepatanY > 0.6 ? 1 : remote.kecepatanY < -2.5 ? 0.12 : 0.32)
+      : 0;
+    remote.ampKepak += (ampTarget - remote.ampKepak) * Math.min(1, dt * 5);
+    remote.kepakPhase += dt * (6 + remote.ampKepak * 5);
+    if (remote.flyBlend > 0.01) {
+      const fb = remote.flyBlend;
+      const goyang = Math.sin(remote.kepakPhase) * 0.03 * remote.ampKepak;
+      remote.model.rotation.x = THREE.MathUtils.lerp(
+        remote.model.rotation.x, remote.pitchBadan + goyang, fb);
+      remote.model.rotation.z = remote.bankBadan * fb;
+      remote.model.position.y += 0.9 * (1 - Math.cos(remote.pitchBadan)) * fb;
+      remote.model.position.z = -Math.sin(remote.pitchBadan) * 0.9 * fb;
+      if (remote.grupAtas) remote.grupAtas.rotation.x -= fb * 0.24;
+      const flutter = Math.sin(remote.kepakPhase - 0.6) * 0.08;
+      if (remote.armL) {
+        remote.armL.rotation.x = THREE.MathUtils.lerp(remote.armL.rotation.x, 0.18 + flutter, fb);
+        remote.armL.rotation.z = THREE.MathUtils.lerp(remote.armL.rotation.z, -0.58, fb);
+      }
+      if (remote.armR && punchEnv <= 0) {
+        remote.armR.rotation.x = THREE.MathUtils.lerp(remote.armR.rotation.x, 0.18 - flutter, fb);
+        remote.armR.rotation.z = THREE.MathUtils.lerp(remote.armR.rotation.z, 0.58, fb);
+      }
+      if (remote.legL) remote.legL.rotation.x = THREE.MathUtils.lerp(
+        remote.legL.rotation.x, 0.55 + flutter * 0.6, fb);
+      if (remote.legR) remote.legR.rotation.x = THREE.MathUtils.lerp(
+        remote.legR.rotation.x, 0.68 - flutter * 0.6, fb);
+    } else {
+      remote.model.rotation.z = 0;
+      remote.model.position.z = 0;
+    }
+    if (remote.sayap && remote.butuhSayap) {
+      animasiSayap(remote.sayap, {
+        buka: remote.bukaSayap, fase: remote.kepakPhase,
+        amp: remote.ampKepak, bank: remote.bankBadan * remote.flyBlend,
+        goyang: Math.sin(remote.walkPhase) * 0.04 * remote.moveBlend
+          * (1 - remote.flyBlend), t: t + remote.phase
+      });
+    }
     if (remote.eyePivots.length) {
       if (remote.blinkPhase < 0) {
         remote.blinkTimer -= dt;
@@ -4032,6 +4275,8 @@ function mpKeadaanSendiri() {
   if (sneakBlend > 0.5) bit |= MP_BIT.jongkok;
   if (punchPhase >= 0 || punchHeld) bit |= MP_BIT.punch;
   if (!grounded) bit |= MP_BIT.udara;
+  if (sayapDipakai) bit |= MP_BIT.sayap;
+  if (terbang) bit |= MP_BIT.terbang;
   const itemId = itemAktifId();
   const indeksItem = itemId ? ITEM_CATALOG.findIndex(i => i.id === itemId) : -1;
   return {
@@ -4266,15 +4511,95 @@ function animate() {
   // Berlari: joystick didorong penuh sampai tepi, atau Shift di keyboard.
   // runBlend mengejar targetnya pelan-pelan supaya transisi jalan<->lari halus.
   const joyMag = joy.active ? Math.hypot(joy.x, joy.y) : 0;
-  const mauLari = moving && !sneakHeld && (joyMag > 0.92 || keys[hotkeys.lari]
+  const mauLari = moving && !terbang && !sneakHeld && (joyMag > 0.92 || keys[hotkeys.lari]
     || (hotkeys.lari === 'ShiftLeft' && keys['ShiftRight']));
   runBlend += ((mauLari ? 1 : 0) - runBlend) * Math.min(1, dt * 6);
   if (Math.abs(runBlend - (mauLari ? 1 : 0)) < 0.001) runBlend = mauLari ? 1 : 0;
-  sneakBlend += ((sneakHeld && started ? 1 : 0) - sneakBlend) * Math.min(1, dt * 12);
+  // Saat terbang tombol jongkok = turun, badan tidak ikut jongkok.
+  sneakBlend += ((sneakHeld && started && !terbang ? 1 : 0) - sneakBlend)
+    * Math.min(1, dt * 12);
   const speed = THREE.MathUtils.lerp(WALK_SPEED, RUN_SPEED, runBlend)
     * THREE.MathUtils.lerp(1, 0.42, sneakBlend); // jongkok jalan lebih pelan
 
-  if (moving) {
+  if (terbang && started) {
+    // Terbang mengikuti POV asli: arah horizontal dari input relatif
+    // kamera, naik-turun mengikuti pitch kamera saat maju (lihat atas
+    // naik, lihat bawah menukik), ditambah tahan lompat/jongkok.
+    const fxT = -Math.sin(camYaw), fzT = -Math.cos(camYaw);
+    const rxT = -fzT, rzT = fxT;
+    let arahX = Math.sin(facing), arahZ = Math.cos(facing);
+    if (moving) {
+      const nx = ix / Math.max(mag, 1), nz = iz / Math.max(mag, 1);
+      arahX = fxT * nz + rxT * nx;
+      arahZ = fzT * nz + rzT * nx;
+      const panjang = Math.hypot(arahX, arahZ) || 1;
+      arahX /= panjang; arahZ /= panjang;
+    }
+    const majuInput = moving ? THREE.MathUtils.clamp(iz, -1, 1) : 0;
+    const menukik = Math.max(0, Math.sin(camPitch)) * Math.max(0, majuInput);
+    const mendaki = Math.max(0, -Math.sin(camPitch)) * Math.max(0, majuInput);
+    // Momentum: menukik menambah kecepatan, mendaki menguranginya,
+    // tanpa input meluncur santai, joystick penuh/Shift lebih cepat.
+    const targetMaju = THREE.MathUtils.clamp(
+      (moving ? 5.4 + Math.min(mag, 1) * 2.2 : 3.9)
+      + (joyMag > 0.92 || keys[hotkeys.lari] ? 2.4 : 0)
+      + menukik * 5.0 - mendaki * 2.2, 2.6, 13);
+    kecepatanMaju += (targetMaju - kecepatanMaju) * Math.min(1, dt * 1.1);
+    const targetVelX = arahX * kecepatanMaju * Math.cos(camPitch * Math.max(0, majuInput));
+    const targetVelZ = arahZ * kecepatanMaju * Math.cos(camPitch * Math.max(0, majuInput));
+    velTerbangXZ.x += (targetVelX - velTerbangXZ.x) * Math.min(1, dt * 3.2);
+    velTerbangXZ.z += (targetVelZ - velTerbangXZ.z) * Math.min(1, dt * 3.2);
+    const terhalangTerbang = gerakHorizontal(player.position,
+      velTerbangXZ.x * dt, velTerbangXZ.z * dt);
+    if (terhalangTerbang) kecepatanMaju *= Math.max(0, 1 - dt * 2.5);
+    player.position.x = THREE.MathUtils.clamp(player.position.x,
+      originDimensi() - BOUND, originDimensi() + BOUND);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, -BOUND, BOUND);
+    // Hadap + banking mengikuti belokan.
+    const targetHadap = Math.atan2(velTerbangXZ.x, velTerbangXZ.z);
+    let diffHadap = targetHadap - facing;
+    while (diffHadap > Math.PI) diffHadap -= Math.PI * 2;
+    while (diffHadap < -Math.PI) diffHadap += Math.PI * 2;
+    const langkahHadap = diffHadap * Math.min(1, dt * 5);
+    facing += langkahHadap;
+    const bankTarget = THREE.MathUtils.clamp(
+      (dt > 0 ? langkahHadap / dt : 0) * 0.38, -0.55, 0.55);
+    bankBadan += (bankTarget - bankBadan) * Math.min(1, dt * 5);
+    // Vertikal: pitch kamera + tombol, meluncur turun pelan bila diam.
+    let targetVelY = -Math.sin(camPitch) * kecepatanMaju
+      * Math.max(0, majuInput) - 0.55;
+    if (jumpHeld) targetVelY = Math.max(targetVelY, 3.6);
+    if (sneakHeld) targetVelY = Math.min(targetVelY, -4.4);
+    targetVelY = THREE.MathUtils.clamp(targetVelY, -8, 5.5);
+    velY += (targetVelY - velY) * Math.min(1, dt * 3.4);
+    player.position.y += velY * dt;
+    if (player.position.y > 42) { // langit-langit lembut di atas map
+      player.position.y = 42;
+      velY = Math.min(velY, 0);
+    }
+    if (velY > 0 && blokBertabrakan(
+        player.position.x, player.position.y, player.position.z)) {
+      const mentok = blokBertabrakan(
+        player.position.x, player.position.y, player.position.z);
+      player.position.y = mentok.userData.posisiAwal.y
+        + mentok.userData.tabrak.y0 - BADAN_TINGGI;
+      velY = 0;
+    }
+    const pijakanTerbang = tinggiPijakan(
+      player.position.x, player.position.y, player.position.z);
+    if (player.position.y <= pijakanTerbang + 0.02 && velY <= 0.6) {
+      // Mendarat mulus: berhenti terbang, sayap kembali jadi perisai.
+      if (velY < -2.2) {
+        mainkanSfx('mendarat', { volume: 0.5, pitch: 0.85 + Math.random() * 0.2 });
+      }
+      player.position.y = pijakanTerbang;
+      velY = 0;
+      terbang = false;
+      grounded = true;
+      kecepatanMaju = 0;
+      velTerbangXZ.x = 0; velTerbangXZ.z = 0;
+    }
+  } else if (moving) {
     const nx = ix / Math.max(mag, 1), nz = iz / Math.max(mag, 1);
     // forward kamera di bidang tanah
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
@@ -4318,8 +4643,10 @@ function animate() {
   // atas blok, jatuh dari blok, dan blok yang dihancurkan di bawah
   // kaki membuat karakter jatuh natural ke pijakan berikutnya.
   const pijakan = tinggiPijakan(player.position.x, player.position.y, player.position.z);
-  if (grounded && player.position.y > pijakan + 0.02) grounded = false; // pijakan hilang/pergi
-  if (!grounded) {
+  if (!terbang && grounded && player.position.y > pijakan + 0.02) grounded = false; // pijakan hilang/pergi
+  if (terbang) {
+    // Vertikal sudah ditangani fisika terbang di atas.
+  } else if (!grounded) {
     const kecepatanJatuh = velY;
     velY += GRAVITY * dt;
     player.position.y += velY * dt;
@@ -4387,17 +4714,73 @@ function animate() {
     const amp = moving ? 0.006 : 0.018;
     torso.scale.set(1 + breath * amp, 1, 1 + breath * amp * 1.4);
   }
+  // Keadaan sayap + badan terbang, semua transisi delta-time agar
+  // mulus sama di 60/90/120 FPS. Badan tidak tegak patung: condong
+  // mengikuti kecepatan dan arah vertikal, banking saat berbelok,
+  // kepala menengadah, kaki menjuntai, lengan rileks tertinggal.
+  flyBlend += ((terbang ? 1 : 0) - flyBlend) * Math.min(1, dt * 3.5);
+  if (!terbang) bankBadan += (0 - bankBadan) * Math.min(1, dt * 5);
+  const targetBuka = terbang ? (sneakHeld ? 0.55 : 1)
+    : (!grounded && sayapDipakai ? 0.30 : 0);
+  bukaSayap += (targetBuka - bukaSayap)
+    * Math.min(1, dt * (terbang ? 4.5 : 2.6));
+  const targetAmp = terbang
+    ? (jumpHeld || velY > 1.2 ? 1
+      : velY < -2.5 ? 0.12 : 0.32)
+    : 0;
+  ampKepak += (targetAmp - ampKepak) * Math.min(1, dt * 5);
+  kepakPhase += dt * (6 + ampKepak * 5);
+  const targetPitch = THREE.MathUtils.clamp(
+    0.68 + kecepatanMaju * 0.035 - velY * 0.07, 0.30, 1.20);
+  pitchBadan += (targetPitch - pitchBadan) * Math.min(1, dt * 4);
+  if (limbs && flyBlend > 0.01) {
+    const fb = flyBlend;
+    const flutter = Math.sin(kepakPhase - 0.6) * 0.08;
+    if (limbs.armL) {
+      limbs.armL.rotation.x = THREE.MathUtils.lerp(limbs.armL.rotation.x, 0.18 + flutter, fb);
+      limbs.armL.rotation.z = THREE.MathUtils.lerp(limbs.armL.rotation.z, -0.58, fb);
+    }
+    if (limbs.armR && punchEnv <= 0) {
+      limbs.armR.rotation.x = THREE.MathUtils.lerp(limbs.armR.rotation.x, 0.18 - flutter, fb);
+      limbs.armR.rotation.z = THREE.MathUtils.lerp(limbs.armR.rotation.z, 0.58, fb);
+    }
+    if (limbs.legL) limbs.legL.rotation.x = THREE.MathUtils.lerp(
+      limbs.legL.rotation.x, 0.55 + flutter * 0.6, fb);
+    if (limbs.legR) limbs.legR.rotation.x = THREE.MathUtils.lerp(
+      limbs.legR.rotation.x, 0.68 - flutter * 0.6, fb);
+  }
   if (model) {
-    // Bobbing ringan saat jalan, lebih terasa saat berlari.
-    model.position.y = moving
+    // Bobbing ringan saat jalan, lebih terasa saat berlari; saat
+    // terbang bobbing mengikuti kepakan sayap.
+    const bobDarat = moving && !terbang
       ? Math.abs(Math.sin(walkPhase)) * THREE.MathUtils.lerp(0.05, 0.095, runBlend)
       : (breath * 0.5 + 0.5) * 0.012;
-    // Condong lari saja di model; jongkok ditangani grup badan atas.
-    model.rotation.x = runBlend * 0.17 * (1 - sneakBlend);
+    const bobTerbang = Math.sin(kepakPhase) * 0.045 * ampKepak
+      + Math.sin(t * 2.3) * 0.02;
+    model.position.y = THREE.MathUtils.lerp(bobDarat, bobTerbang, flyBlend)
+      + 0.9 * (1 - Math.cos(pitchBadan)) * flyBlend;
+    // Condong lari di darat; condong terbang mengikuti pitch badan
+    // dengan poros pinggul (kompensasi posisi di atas/bawah).
+    const goyangKepak = Math.sin(kepakPhase) * 0.03 * ampKepak;
+    model.rotation.x = THREE.MathUtils.lerp(
+      runBlend * 0.17 * (1 - sneakBlend), pitchBadan + goyangKepak, flyBlend);
+    model.rotation.z = bankBadan * flyBlend;
     terapkanJongkok(grupAtas, sneakBlend);
+    // Kepala + dada menengadah melawan condong badan agar pandangan
+    // tetap ke arah terbang, bukan menunduk ke tanah.
+    if (grupAtas) grupAtas.rotation.x -= flyBlend * 0.24;
     // Badan diam saat punch, seperti Minecraft: hanya lengan kanan bergerak.
     model.rotation.y = 0;
-    model.position.z = 0;
+    model.position.z = -Math.sin(pitchBadan) * 0.9 * flyBlend;
+  }
+  if (sayapLokal && sayapDipakai) {
+    animasiSayap(sayapLokal, {
+      buka: bukaSayap, fase: kepakPhase, amp: ampKepak,
+      bank: bankBadan * flyBlend,
+      goyang: Math.sin(walkPhase) * 0.04 * (moving && !terbang ? 1 : 0)
+        * (1 - flyBlend),
+      t
+    });
   }
 
   // NPC spawn bergerak bebas di peta 12x12: idle sebentar (napas/kedip),
@@ -4731,7 +5114,8 @@ function animate() {
 
   // Kamera: orang ketiga mengelilingi karakter, zoom sangat dekat berubah
   // halus jadi POV orang pertama dari mata karakter.
-  const target = player.position.clone().add(new THREE.Vector3(0, 1.45 - sneakBlend * 0.24, 0));
+  const target = player.position.clone().add(new THREE.Vector3(
+    0, 1.45 - sneakBlend * 0.24 - flyBlend * 0.30, 0));
   const rawBlend = THREE.MathUtils.clamp(
     (POV_BLEND_DIST - camDist) / (POV_BLEND_DIST - POV_FULL_DIST), 0, 1);
   const targetBlend = started ? rawBlend * rawBlend * (3 - 2 * rawBlend) : 0; // smoothstep
@@ -4750,7 +5134,7 @@ function animate() {
       // POV: badan tidak digambar ke kamera (colorWrite/depthWrite mati)
       // tapi castShadow tetap, jadi bayangan SELURUH karakter tampil di
       // tanah, bukan cuma tangan. Lengan tetap terlihat untuk punch.
-      o.material = (badanTerlihat || o.userData.lenganPov)
+      o.material = (badanTerlihat || o.userData.lenganPov || o.userData.sayapPov)
         ? o.userData.matAsli : matBayanganSaja;
       o.castShadow = true;
     });
@@ -4766,13 +5150,31 @@ function animate() {
   );
   orbitPos.y = Math.max(orbitPos.y, player.position.y + 0.3);
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
-  const bobPov = moving ? Math.abs(Math.sin(walkPhase)) * 0.035 : Math.sin(t * 1.9) * 0.006;
-  const eyePos = player.position.clone().add(new THREE.Vector3(fx * 0.12, 1.58 - sneakBlend * 0.26 + bobPov, fz * 0.12)); // POV ikut turun saat jongkok
+  const bobPov = terbang
+    ? Math.sin(kepakPhase) * 0.035 * ampKepak
+    : moving ? Math.abs(Math.sin(walkPhase)) * 0.035 : Math.sin(t * 1.9) * 0.006;
+  // POV asli: mata mengikuti badan yang condong terbang (maju dan
+  // turun), sayap terlihat di tepi layar saat mengepak tanpa
+  // menghalangi crosshair di tengah.
+  const eyeMaju = 0.12 + flyBlend * 0.28;
+  const eyePos = player.position.clone().add(new THREE.Vector3(
+    fx * eyeMaju,
+    1.58 - sneakBlend * 0.26 - flyBlend * 0.45 + bobPov,
+    fz * eyeMaju)); // POV ikut turun saat jongkok dan condong terbang
   const lookDir = new THREE.Vector3(
     fx * Math.cos(camPitch), -Math.sin(camPitch), fz * Math.cos(camPitch));
   const povLook = eyePos.clone().add(lookDir.multiplyScalar(10));
   camera.position.lerpVectors(orbitPos, eyePos, povBlend);
   camera.lookAt(target.clone().lerp(povLook, povBlend));
+  // Kamera ikut miring banking sebagian (orang ketiga dan POV),
+  // dan FOV melebar halus saat terbang cepat agar terasa meluncur.
+  if (flyBlend > 0.01) camera.rotateZ(bankBadan * 0.25 * flyBlend);
+  const targetFov = 55 + flyBlend
+    * THREE.MathUtils.clamp((kecepatanMaju - 5) * 1.1, 0, 8);
+  if (Math.abs(camera.fov - targetFov) > 0.02) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
+    camera.updateProjectionMatrix();
+  }
   // Nama/bubble harus fixed menempel di kepala pada frame yang sama.
   // Matriks kamera diperbarui SEKARANG setelah posisi kamera final;
   // tanpa ini project() memakai kamera frame sebelumnya sehingga nama

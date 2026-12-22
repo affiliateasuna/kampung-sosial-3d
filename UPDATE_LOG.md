@@ -3,6 +3,52 @@
 > **Aturan tetap:** setiap update atau revisi game ini WAJIB dicatat di file ini,
 > lengkap dengan tanggal dan jam (WIB) serta fitur yang diubah. Entri terbaru di paling atas.
 
+## 22 Desember 2026, 12.58 WIB — Sayap Arutala Putih + terbang double jump (design disetujui Haru)
+- Fitur ditambah: item Sayap Arutala Putih bisa dipakai/dilepas
+  dari menu ☰ (tersimpan di perangkat). Di darat sayap putih besar
+  berbulu terlipat memanjang menutupi punggung seperti perisai,
+  mengikuti napas dan langkah. Lompat dua kali (tap lompat lagi di
+  udara) membuka sayap dan mulai terbang; tap lompat sekali di
+  udara = kepakan pendorong, tahan lompat naik lebih kuat, tahan
+  jongkok turun, mendarat pelan di tanah/blok berhenti terbang dan
+  sayap kembali jadi perisai. Model dibuat dari design Sculta
+  natural yang disetujui Haru, disederhanakan jadi satu berkas
+  ringan 287 KB / 8 bagian / ±4,7 ribu segitiga dengan morph
+  perisai-terbuka (generator di tools/buat-sayap-arutala-game.py),
+  dimuat malas hanya saat ada yang memakai sayap.
+- Animasi natural: sayap membuka bertahap dari perisai, mengepak
+  bergelombang pangkal ke ujung saat naik, terbentang bergoyang
+  halus saat meluncur, menutup sebagian saat menukik/turun,
+  banking saat berbelok. Badan ikut terbang, tidak tegak patung:
+  condong ke depan mengikuti kecepatan (makin cepat makin
+  condong, naik lebih tegak, menukik lebih miring), kepala
+  menengadah, kaki menjuntai rileks ke belakang, lengan menyebar
+  rileks dengan gerakan tertinggal, goyangan mengikuti kepakan.
+  Semua transisi delta-time, mulus di 60/90/120 FPS tanpa kunci FPS.
+- Kamera mengikuti POV asli: arah terbang dan naik-turun mengikuti
+  pitch kamera (lihat atas naik, lihat bawah menukik seperti
+  elytra), POV orang pertama dari mata karakter yang condong
+  terbang dengan crosshair bebas, kamera orang ketiga ikut miring
+  banking sebagian dan FOV melebar halus saat terbang cepat.
+  Zoom dekat tetap beralih ke POV seperti sebelumnya.
+- Multiplayer: bit sayap + terbang dikirim lewat presence yang
+  ada, pemain lain terlihat memakai sayap perisai/terbuka, mengepak,
+  badan condong dan banking saat terbang. Katalog tetap 500 item.
+- Fitur dirubah: tombol jongkok saat terbang berfungsi turun
+  (badan tidak jongkok di udara); info Desktop/Mobile ditambah
+  petunjuk sayap. Layout kontrol tidak diubah, double jump memakai
+  tombol lompat yang ada. Tidak ada fitur yang dihapus; login,
+  gender terkunci, inventory, portal Nether, hotkey, panel, dan
+  preset grafik tidak diubah. Fitur asisten/pendamping Muse dan
+  paket 70 update lama tetap mati.
+- Verifikasi: sintaks valid, katalog 500 item/469 blok, game lokal
+  dijalankan Chrome headless (SwiftShader, Firebase/CDN diganti
+  stub lokal khusus tes): sayap perisai tampil di punggung, double
+  jump memicu terbang, sayap terbuka, badan condong dan banking,
+  POV bersih, tanpa error konsol. Rasa terbang, FPS, dan tampilan
+  akhir di HP Haru belum terverifikasi; uji dengan muat ulang,
+  menu ☰ pakai sayap, lalu lompat dua kali.
+
 ## 21 Desember 2026, 23.21 WIB — Grafik aesthetic preset Tinggi (sesuai pratinjau yang disetujui Haru)
 - Haru menyetujui gambar pratinjau render asli grafik baru
   ("boleh deh") dan grafik itu sekarang diterapkan ke game,
